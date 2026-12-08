@@ -234,7 +234,7 @@ in a feature.
 ## Code style
 
 - Kotlin official style, 120 columns, trailing commas. Enforced by **Spotless (ktlint)** and **Detekt**:
-  run `./gradlew spotlessApply` before committing; CI runs `./scripts/run_pr_checks.sh`.
+  run `./gradlew spotlessApply` before committing; CI (`.github/workflows/ci.yml`) runs `./scripts/run_pr_checks.sh` on Linux plus the iOS link and tests on macOS.
 - **Explicit API mode** is on in every library: declare `public`/`internal` explicitly. Default to `internal`;
   only what another module needs is `public`.
 - Import types in the file's import block; use a fully qualified name in code only when two imports clash.
