@@ -39,6 +39,7 @@ ktor = "3.6.0"
 # Chess
 # Move generation only, wrapped by libs/chess (ADR-0005). Apache-2.0, KMP fork of bhlangonijr/chesslib.
 kchesslib = "1.0.5"
+stockfish-multiplatform = "0.2.0"
 
 # Images
 coil = "3.6.3"
@@ -118,6 +119,7 @@ ktor-client-js = { group = "io.ktor", name = "ktor-client-js", version.ref = "kt
 
 # --- Chess ---
 kchesslib = { group = "io.github.cvb941", name = "kchesslib", version.ref = "kchesslib" }
+stockfish-multiplatform-lite = { group = "fr.axl-lvy", name = "stockfish-multiplatform-lite", version.ref = "stockfish-multiplatform" }
 
 # --- Images ---
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }

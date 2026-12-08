@@ -41,21 +41,20 @@ public data class BotProfile(
 ## Tareas
 
 ### 2.1 Spike Stockfish-Multiplatform (1 día)
-- [ ] Añadir `fr.axl-lvy:stockfish-multiplatform-lite` y obtener `bestmove` en **Android, Desktop y Web**; compilar
-      para iOS.
-- [ ] Medir: tamaño añadido al APK/IPA/wasm, tiempo a profundidad 10, memoria.
-- [ ] Web: servir con cabeceras COOP/COEP en el dev server (webpack config) y anotar lo necesario para Cloudflare
-      Pages (`_headers`).
-- [ ] Si falla en algún target: plan B (NDK en Android, `stockfish.wasm` en web) documentado en `PHASE_LOG`.
+- [x] `fr.axl-lvy:stockfish-multiplatform-lite` en Android, Desktop e iOS (compila; enlazar necesita Mac → CI).
+- [x] Medido: ver `PHASE_LOG/2026-12-08_engine-stockfish-and-kotlin-bots.md`.
+- [x] Web: **no** hace falta COOP/COEP. Usamos el build *single-threaded lite* de npm en un Web Worker propio,
+      servido por nuestra web (la librería lo descargaba de un CDN de terceros y necesitaba SharedArrayBuffer).
+- [ ] Probar en un móvil Android real (tiempo de arranque y memoria).
 
 ### 2.2 `libs/engine`
-- [ ] `ChessEngine`, `SearchLimits` (profundidad, nodos, tiempo), `PrincipalVariation` (jugadas + `Score.Cp`/
-      `Score.Mate`).
-- [ ] `StockfishEngine` (adaptador UCI: `UCI_LimitStrength`, `UCI_Elo`, `Skill Level`, `MultiPV`).
-- [ ] `WinProbability` (fórmula Lichess) — la reutiliza el entrenador.
-- [ ] `KotlinBots`: aleatorio ponderado, greedy material, minimax 2-ply + PeSTO, alfa-beta 3–4 ply + quiescencia.
-- [ ] `SampledStockfishBot`: MultiPV + softmax con temperatura + "despistes" configurables.
-- [ ] `FakeChessEngine` en `testFixtures`/`commonTest` para tests de ViewModels.
+- [x] `ChessEngine`, `SearchLimits` (profundidad, nodos, tiempo), `EngineLine` (jugadas + `EngineScore`).
+- [x] `StockfishChessEngine` (UCI: `UCI_LimitStrength`, `UCI_Elo`, `MultiPV`; cancelación con `stop`).
+- [x] `WinProbability` (fórmula Lichess) — la reutiliza el entrenador.
+- [x] Bots Kotlin: aleatorio ponderado, 1–2 plies con ruido y "despistes", quiescencia opcional (tablas
+      simplificadas de Michniewski en lugar de PeSTO: suficiente para ≤ 850).
+- [x] `SampledStockfishBot`: MultiPV + softmax con temperatura + "despistes" configurables.
+- [x] `FakeChessEngine` / `FakeUciBackend` en `commonTest`.
 
 ### 2.3 Galería de bots (UI)
 - [ ] 8–10 personajes con avatar, nombre, frase y Elo orientativo (≈ 150, 300, 450, 650, 850, 1100, 1350, 1600,

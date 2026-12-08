@@ -46,6 +46,7 @@ kotlin {
                 api(projects.libs.coroutines)
                 api(projects.libs.designsystem)
                 api(projects.libs.di)
+                api(projects.libs.engine)
                 api(projects.libs.logging)
                 api(projects.libs.navigation)
                 api(projects.libs.network)
