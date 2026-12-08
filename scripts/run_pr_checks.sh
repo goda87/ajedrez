@@ -14,6 +14,8 @@ TASKS=(
   ":apps:android-app:assembleDebug"
   ":apps:desktop-app:compileKotlin"
   ":apps:web-app:compileKotlinWasmJs"
+  # The chess rules also run on wasm (Node, no browser needed): the web app depends on them.
+  ":libs:chess:wasmJsNodeTest"
 )
 
 if [[ "$(uname -s)" == "Darwin" ]]; then
