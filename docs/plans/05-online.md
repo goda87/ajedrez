@@ -1,0 +1,130 @@
+# Fase 5 — Backend y juego online cerrado
+
+**Objetivo:** el niño reta a un compañero de clase o amigo cercano y juegan desde casa, cada uno en su
+dispositivo, sin que nadie de fuera pueda verlos ni contactarlos.
+
+Requisitos de seguridad: `docs/SAFETY_PRIVACY.md` (obligatorio leerlo antes de tocar esta fase).
+Hosting: `docs/research/hosting-backend.md`. Decisión: ADR-0007 (propuesta).
+
+## Arquitectura
+
+```
+┌────────── Apps KMP (Android · iOS · Desktop · Web) ──────────┐
+│ features/account   features/online   libs/api-client (Ktor)  │
+└──────────────┬────────────────────────────────┬──────────────┘
+               │ HTTPS (REST/JSON)              │ WSS (partida en vivo / eventos)
+┌──────────────▼────────────────────────────────▼──────────────┐
+│ :server  — Ktor (JVM) en Docker                              │
+│   auth (tokens de dispositivo) · clubs · invitaciones        │
+│   retos · partidas (valida con libs/chess) · eventos         │
+│   SQLite (WAL) ──Litestream──▶ Cloudflare R2 (backup)        │
+└──────────────────────────────────────────────────────────────┘
+       libs/api-contract (KMP, incluye jvm): DTOs + rutas compartidas
+```
+
+- **`libs/api-contract`**: DTOs `@Serializable`, rutas tipadas y mensajes WebSocket, compartidos por cliente y
+  servidor → un cambio de contrato rompe la compilación en ambos lados.
+- **`libs/api-client`**: cliente Ktor sobre `libs/network` (motor por plataforma, ya resuelto en la plantilla);
+  WebSockets de Ktor funcionan en los 4 targets.
+- **`:server`**: módulo JVM en este mismo build (plugin `kotlin("jvm")` + Ktor server), dependiendo de
+  `libs/chess` y `libs/api-contract` (target jvm). Persistencia con **SQLite** vía Exposed o SQLDelight (decidir en
+  5.1; SQLDelight permitiría reutilizar en cliente).
+
+## Modelo de datos (borrador)
+
+```
+account(id, email_hash?, created_at)                       -- adulto
+profile(id, account_id, nickname, avatar_id, role, created_at, deleted_at?)
+device_session(id, profile_id, token_hash, platform, created_at, last_seen_at, revoked_at?)
+club(id, name, allowed_email_domains?, created_by)
+club_member(club_id, profile_id, role, joined_at)          -- role: CLUB_ADMIN | MEMBER
+invite(code_hash, club_id, created_by, expires_at, max_uses, uses, revoked_at?)
+block(blocker_profile_id, blocked_profile_id, created_at)
+report(id, reporter_profile_id, target_profile_id, game_id?, reason_code, created_at, resolved_at?)
+challenge(id, from_profile_id, to_profile_id, club_id, mode, color, time_control?, status, created_at)
+game(id, white_profile_id, black_profile_id, mode, time_control?, status, result?, pgn, fen, updated_at)
+game_move(game_id, ply, uci, san, fen_after, played_at)
+reaction(game_id, profile_id, reaction_id, created_at)
+```
+
+## API (borrador)
+
+| Método | Ruta | Quién |
+|---|---|---|
+| POST | `/v1/invites/{code}/redeem` (crea cuenta familiar + perfil + sesión) | anónimo, con rate limit |
+| POST | `/v1/devices/link-code` → código 6 dígitos · `POST /v1/devices/link` | padre · nuevo dispositivo |
+| GET | `/v1/me`, `/v1/clubs`, `/v1/clubs/{id}/members` | miembro |
+| POST | `/v1/clubs/{id}/invites` · `DELETE /v1/invites/{id}` | admin de club |
+| POST | `/v1/challenges` · `POST /v1/challenges/{id}/accept|decline` | miembro (club compartido, no bloqueado) |
+| GET | `/v1/games?status=active` · `/v1/games/{id}` | jugador de la partida |
+| POST | `/v1/games/{id}/moves` (`{ply, uci}`) — idempotente por `ply` | jugador con turno |
+| POST | `/v1/games/{id}/resign` · `/draw-offer` · `/reactions` | jugador |
+| WS | `/v1/events` — retos recibidos, jugadas del rival, reacciones | sesión válida |
+| POST | `/v1/blocks` · `/v1/reports` | miembro |
+
+Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la consulta SQL (no en memoria).
+
+## Modos de juego
+
+- **Por turnos** (por defecto): sin reloj o con "1 día por jugada". La app muestra "Te toca" en la lista de
+  partidas. Encaja con niños que juegan a ratos.
+- **En vivo**: ambos conectados al WebSocket; reloj opcional (10+5 por defecto). Si alguien se desconecta > 2 min,
+  la partida pasa a modo por turnos en lugar de perderse.
+- Sincronización: el cliente envía `{ply, uci}`; el servidor valida con `libs/chess`, persiste y emite el evento. El
+  cliente reconcilia por `ply` (reintentos idempotentes, reconexión con "dame las jugadas desde el ply N").
+
+## Tareas
+
+### 5.0 Control parental y "solo offline" (ADR-0008) — **antes de cualquier código online**
+- [ ] `libs/parental`: `ParentalPinRepository` (hash PBKDF2 + sal, bloqueo progresivo), `ParentalGate`
+      (`suspend fun requestUnlock(reason): Boolean`), `OnlineAccessGate` (`StateFlow<Boolean>`, por defecto `false`).
+- [ ] Persistencia local del ajuste y del hash (misma solución que `settings`, fase 1).
+- [ ] Diálogo de PIN en `designsystem` (teclado numérico grande o contraseña), pantalla de crear/cambiar/olvidar PIN
+      en `features/settings`.
+- [ ] `TopLevelDestination.requiresOnline` en `libs/navigation`; el nav host filtra por `OnlineAccessGate`.
+- [ ] `libs/api-client`: plugin de Ktor que falla con `OnlineDisabledException` si el gate está cerrado; cierre del
+      WebSocket al cerrarse el gate.
+- [ ] Enlaces externos (créditos, privacidad) pasan por `ParentalGate`.
+- [ ] Tests: hash/verificación, bloqueo progresivo con reloj falso, api-client no hace peticiones con el gate
+      cerrado (`MockEngine` sin llamadas), restablecer PIN borra sesión y cierra el gate.
+
+### 5.1 Servidor base
+- [ ] Módulo `:server` (Ktor, Netty/CIO, ContentNegotiation, StatusPages, CallLogging, RateLimit, WebSockets).
+- [ ] SQLite (WAL) + migraciones; elegir Exposed vs SQLDelight (→ `PHASE_LOG`).
+- [ ] Auth por bearer token de dispositivo (hash SHA-256 en BD); plugin de autorización por rol/club.
+- [ ] Tests con `testApplication` de Ktor + SQLite en memoria.
+- [ ] `Dockerfile` (multi-stage, JRE 21 slim), `docker-compose.yml` local con Caddy.
+
+### 5.2 Cuentas, clubs e invitaciones
+- [ ] Canje de invitación con consentimiento parental (versión de términos aceptada guardada).
+- [ ] Perfiles de niño (apodo con filtro de palabras, avatar de catálogo).
+- [ ] Vincular dispositivo por código de 6 dígitos.
+- [ ] CLI/admin mínimo: crear club y generar invitaciones (`./gradlew :server:run --args="invite create …"` o
+      endpoint protegido de `OWNER`). Sin panel web en el MVP.
+
+### 5.3 Retos y partidas
+- [ ] Retos, aceptación, creación de partida, jugadas validadas, fin de partida, abandono, tablas.
+- [ ] WebSocket de eventos con reconexión y backoff en cliente.
+- [ ] Reacciones predefinidas.
+
+### 5.4 Cliente
+- [ ] `libs/api-contract`, `libs/api-client`; `APP_API_BASE_URL` en `gradle.properties` por entorno.
+- [ ] `features/account`: canjear invitación (escaneo QR en móvil = fase posterior; tecleo de código en MVP),
+      perfiles, dispositivos, cerrar sesión.
+- [ ] `features/online`: lista de compañeros del club, retar, "Te toca", partida online (reutiliza
+      `libs/chessboard` y el ViewModel de partida con una fuente de jugadas remota).
+- [ ] Bloquear/reportar.
+- [ ] Almacenamiento seguro del token por plataforma (interfaz `SecureStore` contribuida por cada shell).
+
+### 5.5 Despliegue
+- [ ] Desplegar en el host elegido (ADR-0007), TLS, Litestream → R2, healthcheck, alertas mínimas (UptimeRobot o
+      similar gratuito).
+- [ ] `docs/runbooks/backend.md`: desplegar, restaurar backup, rotar secretos, crear club.
+- [ ] `/security-review` antes de invitar a la primera familia ajena.
+
+## Criterios de aceptación
+- Instalación nueva: ninguna pestaña online visible y cero peticiones de red al backend hasta introducir el PIN.
+- Dos dispositivos (p. ej. Android + Web) juegan una partida en vivo y otra por turnos de principio a fin.
+- Un perfil sin club compartido **no** aparece en ninguna respuesta (test de autorización).
+- Una jugada ilegal enviada a mano con `curl` se rechaza (422).
+- Restaurar el backup de R2 en una máquina limpia recupera todas las partidas.

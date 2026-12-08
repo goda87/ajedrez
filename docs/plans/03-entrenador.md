@@ -1,0 +1,69 @@
+# Fase 3 — Entrenador ("Coach")
+
+**Objetivo:** que el niño **aprenda mientras juega**, como con el Coach de chess.com: le avisa cuando va a regalar
+una pieza, le da pistas cuando se atasca y, al acabar, le explica con palabras sencillas qué pasó.
+
+## Alcance
+
+- `libs/coach`: análisis y explicaciones (Kotlin puro + `ChessEngine`).
+- Integración en la partida contra bots y en la partida local (opcional por jugador).
+- `features/review`: revisión de partida terminada.
+
+## Componentes
+
+### 3.1 Clasificación de jugadas
+Por cada jugada, analizar con Stockfish (MultiPV 2–3, profundidad fija ~12–14, cacheado por FEN) antes y después:
+
+| Clasificación | Criterio (Δ = pérdida de probabilidad de victoria, en puntos %) |
+|---|---|
+| Mejor | Coincide con la mejor jugada |
+| Excelente | Δ ≤ 2 |
+| Buena | Δ ≤ 5 |
+| Imprecisión | 5 < Δ ≤ 10 |
+| Error | 10 < Δ ≤ 20 |
+| Error grave | Δ > 20 |
+| Oportunidad perdida | Había ganancia decisiva (mate o ≥ +3) y no se jugó |
+| Brillante | Mejor jugada **y** sacrificio de material que el motor confirma (heurística: material baja ≥ 2 y eval ≥ antes) |
+
+- Precisión por jugada (fórmula de Lichess): `acc = 103.1668 · e^(−0.04354·Δ) − 3.1669`, acotada a [0, 100].
+- Umbrales en un único objeto configurable; probarlos con partidas reales del niño.
+
+### 3.2 Detectores de motivos (explicaciones por reglas)
+Funciones puras `(Position, Move, Analysis) -> List<Motif>`, cada una con tests:
+
+- `HangingPiece` — pieza propia atacada y no defendida (o defendida por menos valor).
+- `MissedCapture` — había una captura gratis.
+- `MissedMateInOne` / `AllowedMateInOne`.
+- `Fork`, `Pin`, `Skewer`, `DiscoveredAttack` (básicos).
+- `BadTrade` — cambiar pieza de más valor por una de menos.
+- Principios de apertura: desarrollar piezas menores, controlar el centro, enrocar pronto, no sacar la dama
+  pronto, no mover la misma pieza dos veces sin motivo.
+
+`Motif` → texto con **plantillas** en `composeResources` (`values-es`), con variables (pieza, casilla). Tono:
+segunda persona, positivo, frases cortas. Ejemplo: *"¡Ojo! Tu alfil en c4 está solo y el peón negro puede
+comérselo. ¿Puedes protegerlo o moverlo?"*
+
+### 3.3 Durante la partida (modo entrenador activo)
+- **Aviso preventivo**: si la jugada que el niño acaba de soltar es *Error grave*, el entrenador pregunta
+  "¿Seguro?" con la explicación del motivo y ofrece **deshacer** (configurable: siempre / solo errores graves /
+  nunca).
+- **Pistas progresivas** (botón 💡): 1) qué pieza mover → 2) resalta zona/casilla → 3) flecha con la jugada.
+- **Amenazas** (opcional): flecha roja a la pieza propia atacada sin defensa.
+- **Personaje entrenador** con avatar y bocadillo de texto; nunca bloquea el tablero.
+
+### 3.4 Revisión de partida (`features/review`)
+- Lista de jugadas con iconos de clasificación, gráfico de evaluación, precisión de cada jugador.
+- "Momentos clave": las 3 jugadas con mayor Δ, con explicación y botón **"Reintentar este momento"** (convierte la
+  posición en un mini-puzzle).
+- Nombre de la apertura (dataset CC0 de Lichess).
+- El análisis se ejecuta en segundo plano tras la partida con barra de progreso; resultados cacheados.
+
+### 3.5 (Fase 7) Explicaciones con LLM
+Solo si las plantillas se quedan cortas: el backend recibe **solo** FEN + jugada + motivos detectados (ningún dato
+personal) y devuelve una explicación infantil. Desactivado por defecto, con límite de coste. Ver
+`plans/07-opcionales.md`.
+
+## Criterios de aceptación
+- Tests de cada detector con posiciones FEN concretas (≥ 3 positivos y ≥ 2 negativos por detector).
+- En una partida de prueba, un error grave real dispara el aviso con un motivo correcto.
+- La revisión de una partida de 40 jugadas termina en < 30 s en un móvil medio (Android) y < 60 s en web.

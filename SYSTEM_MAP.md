@@ -1,6 +1,18 @@
 # SYSTEM_MAP.md
 
-Where things live. Read this before exploring — it answers *where*; `docs/adr/` answers *why*.
+Where things live. Read this before exploring — it answers *where*; `docs/adr/` answers *why*; `docs/plans/`
+answers *what's next*.
+
+## Project docs
+
+| File | Purpose |
+|---|---|
+| `docs/PRODUCT.md` | Vision, users, features, non-goals |
+| `docs/ROADMAP.md` | Phases, status, pending owner decisions |
+| `docs/plans/01…07-*.md` | Task lists per phase |
+| `docs/SAFETY_PRIVACY.md` | Child-safety and privacy requirements (accounts, clubs, online) |
+| `docs/research/motores-ajedrez.md` | Engines, chess libraries, open datasets |
+| `docs/research/hosting-backend.md` | Backend options and hosting costs |
 
 ## Entry points
 
@@ -34,6 +46,23 @@ Where things live. Read this before exploring — it answers *where*; `docs/adr/
 |---|---|---|
 | `home` | `domain`, `data`, `presentation` | **Sample** remote list + detail (`/posts` of `APP_API_BASE_URL`). Shows Ktor, caching, assisted ViewModel, pull-to-refresh |
 | `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`), app version. In-memory storage — swap for DataStore to persist |
+
+## Planned modules (not created yet)
+
+| Module | Phase | Responsibility |
+|---|---|---|
+| `libs/chess` | 1 | Pure-Kotlin rules, FEN/SAN/PGN, results (ADR-0005). Shared with `server` |
+| `libs/chessboard` | 1 | Stateless Compose chess board, arrows/highlights, promotion picker |
+| `features/play` | 1–2 | Local pass-and-play, bot gallery, games vs bots. Replaces `features/home` |
+| `libs/engine` | 2 | `ChessEngine`, Stockfish adapter, Kotlin bots, bot profiles (ADR-0006) |
+| `tools/bot-arena` | 2 | Bot calibration matches |
+| `libs/coach` | 3 | Move classification, motif detectors, explanation templates |
+| `features/review` | 3 | Post-game review |
+| `features/puzzles`, `tools/puzzle-pack` | 4 | Puzzles from the Lichess DB, lessons |
+| `libs/parental` | 5.0 | Parental PIN, `ParentalGate`, `OnlineAccessGate` (offline-only by default, ADR-0008) |
+| `libs/api-contract`, `libs/api-client` | 5 | Shared DTOs/routes; Ktor client gated by `OnlineAccessGate` |
+| `features/account`, `features/online` | 5 | Invitations, profiles, devices; clubs, challenges, online games |
+| `server` | 5 | Ktor + SQLite backend, Docker (ADR-0007) |
 
 ## Libraries (`libs/`)
 

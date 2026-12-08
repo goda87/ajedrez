@@ -1,10 +1,27 @@
-# Agent guidelines
+# Agent guidelines — Ajedrez
 
-Compose Multiplatform application template — **Android, iOS, Desktop (JVM) and Web (wasmJs)** from one
-Kotlin codebase. The UI, ViewModels, navigation and DI graph contributions all live in `commonMain`; each
-platform owns only a thin *shell* that builds the dependency graph and hosts `App()`.
+**Ajedrez** is a family chess app built with Compose Multiplatform — **Android, iOS, Desktop (JVM) and Web
+(wasmJs)** from one Kotlin codebase: a parent plays with their child, the child plays bots of every level and
+learns with a chess.com-style **coach**, and — later — plays remotely with classmates and close friends inside
+**closed, invitation-only clubs**. Users are **children**: child safety and privacy rules are product requirements.
+
+The project was created from `goda87/template_cmp`: UI, ViewModels, navigation and DI graph contributions live in
+`commonMain`; each platform owns only a thin *shell* that builds the dependency graph and hosts `App()`.
 
 `CLAUDE.md` is a symlink to this file. Keep one source of truth.
+
+## Project context — read first
+
+| Doc | What it answers |
+|---|---|
+| `docs/PRODUCT.md` | What we build, for whom, and what is explicitly out of scope |
+| `docs/ROADMAP.md` | Phases, status, and **decisions still pending from the owner** |
+| `docs/plans/NN-*.md` | The task list of each phase. Work from the plan; tick boxes as tasks land |
+| `docs/SAFETY_PRIVACY.md` | Non-negotiable rules for anything that touches accounts, clubs or online play |
+| `docs/research/` | Engines/libraries/datasets (`motores-ajedrez.md`) and hosting (`hosting-backend.md`) |
+
+Language: **code, identifiers, commits, ADR/PHASE_LOG in English; product docs and UI text in Spanish** (UI
+strings in `values-es`, English in `values` as fallback). The owner writes in Spanish — answer in Spanish.
 
 ## Context system
 
@@ -82,6 +99,36 @@ features/<name>/ One vertical slice per feature: domain/ → data/ → presentat
 libs/            Cross-cutting building blocks: di, coroutines, logging, network, navigation, designsystem
 build-logic/     Convention plugins (`template.*`). Module build files stay a few lines long.
 ```
+
+Planned modules (see `SYSTEM_MAP.md` → *Planned*; create them as their phase starts, not before):
+
+```
+libs/chess          Pure-Kotlin chess rules: Position, Move, FEN/SAN/PGN, legal moves, results. Also on the server.
+libs/chessboard     Stateless Compose board: pieces, legal-move dots, drag/tap, arrows, highlights, promotion
+libs/engine         ChessEngine interface, Stockfish adapter, Kotlin bots, bot profiles, win-probability
+libs/coach          Move classification, tactical motif detectors, kid-friendly explanation templates
+libs/api-contract   DTOs + routes + WebSocket messages shared by app and server (KMP incl. jvm)
+libs/api-client     Ktor client for the backend, on top of libs/network; enforces OnlineAccessGate
+libs/parental       Parental PIN/password (hashed), ParentalGate, OnlineAccessGate — offline-only by default
+features/play       Local pass-and-play and games vs bots (tab "Jugar")
+features/review     Post-game review with the coach
+features/puzzles    Lichess puzzles + lessons
+features/account    Invitation redeem, family profiles, linked devices
+features/online     Club members, challenges, online games
+server/             Ktor (JVM) + SQLite backend, Docker image
+tools/              JVM utilities: puzzle-pack builder, bot-arena calibration
+```
+
+### Chess-specific rules
+
+- **All chess rules live in `libs/chess`** (ADR-0005). No feature re-implements move legality, check detection or
+  notation. External chess-library types never leak outside `libs/chess`.
+- **Engines only through `ChessEngine`** (ADR-0006). One Stockfish instance per app; every search is cancellable
+  and runs off the main thread. Tests use a `FakeChessEngine`.
+- `libs/chess`, `libs/coach` and `libs/api-contract` must stay free of Compose and Ktor: the server consumes them.
+- Every rules change comes with tests: **perft** for move generation, FEN round-trips, SAN edge cases. Every coach
+  motif detector has positive and negative FEN-based tests.
+- The board is stateless (`ChessBoard(state, onMove…)`); game state lives in ViewModels / `Game`.
 
 ### Dependency rules
 
@@ -218,16 +265,6 @@ in a feature.
 5. Verify: `./gradlew :apps:desktop-app:compileKotlin :apps:android-app:assembleDebug` and the module's `jvmTest`.
 6. Update `SYSTEM_MAP.md` (features table). Add a `PHASE_LOG` entry only if you introduced a constraint.
 
-## Starting a new project from this template
-
-```bash
-./scripts/rename_project.sh com.acme.myapp "My App"
-```
-
-Rewrites the base package (`com.goda87.ajedrez`), source directories, the application id and the app name
-(Android, iOS bundle, desktop, web). Then review `gradle.properties` (`APP_*` keys) and delete the sample
-`features/home` content once the first real feature exists.
-
 ## Do not
 
 - Do not add a module to `apps/app` with `implementation` — see DI.
@@ -236,3 +273,14 @@ Rewrites the base package (`com.goda87.ajedrez`), source directories, the applic
   do.
 - Do not hand-edit generated code (`build/generated/**`, `AppBuildConfig`).
 - Do not commit secrets: `local.properties`, `secrets/`, keystores and `*.jks` are git-ignored for a reason.
+- Do not add open discovery, global search, public profiles, free-text chat, ads, third-party analytics or
+  in-app purchases — see `docs/SAFETY_PRIVACY.md`. Relaxing a safety rule needs a new ADR and the owner's approval.
+- Do not return profiles or games that the caller does not share a club with; filter in the query, not in memory.
+- Do not trust the client in online games: the server validates every move with `libs/chess`.
+- Do not add a client SDK that lacks a wasmJs target for online features (ADR-0007).
+- Do not make network calls outside `libs/api-client`, bypass `OnlineAccessGate`, or ship online enabled by
+  default (ADR-0008). External links go through `ParentalGate`.
+- The repo is **public** (GPL-3.0-or-later, ADR-0006): never commit secrets, real invite codes, `TEAM_ID`-style
+  personal identifiers you are unsure about, or data about real children.
+- Do not commit the full Lichess puzzle database or engine binaries/NNUE files by hand; they come from
+  dependencies or `tools/` scripts.

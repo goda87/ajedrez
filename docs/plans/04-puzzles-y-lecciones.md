@@ -1,0 +1,31 @@
+# Fase 4 — Puzzles y lecciones
+
+**Objetivo:** práctica corta y diaria adaptada al nivel del niño.
+
+## Puzzles
+
+- Fuente: base de puzzles de Lichess (dominio público / CC0): `PuzzleId, FEN, Moves, Rating, RatingDeviation,
+  Popularity, NbPlays, Themes, GameUrl, OpeningTags`.
+- `tools/puzzle-pack`: script JVM que filtra (rating ≤ 1600, popularidad alta, temas útiles para niños:
+  `mateIn1`, `mateIn2`, `hangingPiece`, `fork`, `pin`, `short`…) y genera un paquete compacto (~30–50 k puzzles,
+  JSON/CBOR comprimido) en `composeResources/files/`.
+- El repo **no** guarda la base completa; el script documenta la versión y fecha de descarga.
+- Rating de puzzles del niño con Glicko-2 simplificado, local.
+- Modos: "Puzzle del día", "Por tema", "Racha" (sin tiempo).
+- Reutiliza `libs/chessboard` (flechas/resaltados) y el entrenador (explicación de la solución).
+
+## Lecciones
+
+- Contenido propio y declarativo (JSON/YAML en recursos): cada lección = lista de pasos
+  `{texto, FEN, objetivo (mover pieza a X / dar mate / capturar), pistas}`.
+- Lecciones iniciales: cómo se mueve cada pieza (minijuegos "come todos los peones con la torre"), jaque, jaque
+  mate, mate de la escalera (dos torres), enroque, captura al paso, coronación, valor de las piezas.
+- Progreso local con estrellas.
+
+## Motivación (sin patrones oscuros)
+- Racha diaria con "días de descanso" incluidos, estrellas, medallas por hitos.
+- Nada de notificaciones insistentes, ni compras, ni comparaciones públicas.
+
+## Criterios de aceptación
+- El paquete de puzzles pesa < 5 MB y carga en < 1 s.
+- 10 lecciones jugables de principio a fin.
