@@ -14,7 +14,7 @@ cercanos** dentro de un círculo cerrado, sin desconocidos, sin chat libre y sin
 | Perfil | Necesidad | Notas |
 |---|---|---|
 | **Niño/a (6–12 años)** — usuario principal | Jugar, aprender, retar a amigos | Lectura aún en desarrollo: iconos grandes, textos cortos, voz amable |
-| **Padre/madre** — administrador de familia | Jugar con su hijo en el mismo dispositivo, dar consentimiento, controlar con quién juega | Es quien canjea la invitación |
+| **Padre/madre** — administrador de familia (uno o varios hijos) | Jugar con sus hijos en el mismo dispositivo, gestionar sus perfiles, dar consentimiento, controlar con quién juega | Es quien canjea la invitación |
 | **Administrador del club** (el autor de la app) | Crear el club de la clase, generar invitaciones, expulsar/bloquear | Un único admin al principio; más adelante quizá un profesor |
 | **Compañeros de clase y amigos** | Jugar entre ellos | Solo entran con invitación (o email del colegio si el club lo permite) |
 
@@ -22,6 +22,14 @@ Escala esperada: **≤ 30 usuarios**, 1–3 clubs. Esto condiciona todo: prioriz
 escalabilidad.
 
 ## Funcionalidades
+
+### 0. Perfiles de jugador
+- Una familia puede tener **varios hijos** (y adultos) en el mismo dispositivo. Al abrir la app: **"¿Quién juega?"**.
+- Cada perfil (apodo + avatar) tiene su partida en curso, su historial, sus bots vencidos, su nivel del entrenador
+  y de puzzles.
+- Gestión de perfiles en Ajustes: crear, renombrar, cambiar avatar y borrar (borrar, protegido por el PIN parental).
+- Online, la cuenta familiar agrupa a los hijos; cada hijo puede estar en clubs distintos (hermanos en clases
+  distintas). Detalle: `plans/02-bots.md` (2.6) y `plans/05-online.md`.
 
 ### 1. Jugar en el mismo dispositivo (offline)
 - Tablero 2D grande, arrastrar o tocar-tocar, resaltado de movimientos legales, última jugada, jaque.

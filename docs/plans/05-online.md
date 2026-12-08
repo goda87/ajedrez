@@ -34,7 +34,7 @@ Hosting: `docs/research/hosting-backend.md`. Decisión: ADR-0007 (propuesta).
 
 ```
 account(id, email_hash?, created_at)                       -- adulto
-profile(id, account_id, nickname, avatar_id, role, created_at, deleted_at?)
+profile(id, account_id, nickname, avatar_id, role, created_at, deleted_at?)   -- N hijos por cuenta
 device_session(id, profile_id, token_hash, platform, created_at, last_seen_at, revoked_at?)
 club(id, name, allowed_email_domains?, created_by)
 club_member(club_id, profile_id, role, joined_at)          -- role: CLUB_ADMIN | MEMBER
@@ -97,7 +97,11 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
 
 ### 5.2 Cuentas, clubs e invitaciones
 - [ ] Canje de invitación con consentimiento parental (versión de términos aceptada guardada).
-- [ ] Perfiles de niño (apodo con filtro de palabras, avatar de catálogo).
+- [ ] Perfiles de niño (apodo con filtro de palabras, avatar de catálogo). **Una cuenta familiar tiene N hijos**
+      (hermanos en clases distintas): la pertenencia a clubs es **por perfil**, no por familia.
+- [ ] Al canjear una invitación, el adulto elige qué hijo(s) entran en ese club (o crea el perfil en ese momento).
+- [ ] Hermanos de la misma cuenta se pueden retar entre sí aunque no compartan club (la familia actúa como club
+      implícito).
 - [ ] Vincular dispositivo por código de 6 dígitos.
 - [ ] CLI/admin mínimo: crear club y generar invitaciones (`./gradlew :server:run --args="invite create …"` o
       endpoint protegido de `OWNER`). Sin panel web en el MVP.
@@ -110,7 +114,11 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
 ### 5.4 Cliente
 - [ ] `libs/api-contract`, `libs/api-client`; `APP_API_BASE_URL` en `gradle.properties` por entorno.
 - [ ] `features/account`: canjear invitación (escaneo QR en móvil = fase posterior; tecleo de código en MVP),
-      perfiles, dispositivos, cerrar sesión.
+      dispositivos, cerrar sesión.
+- [ ] **Gestión de perfiles online** (detrás de `ParentalGate`): añadir hijo, renombrar, cambiar avatar, ver y
+      cambiar sus clubs, borrar perfil con sus partidas del servidor (derecho de supresión). Vincular cada perfil
+      local (fase 2.6) con su perfil online; un dispositivo puede tener varios perfiles vinculados y la app usa el
+      del perfil activo ("¿Quién juega?").
 - [ ] `features/online`: lista de compañeros del club, retar, "Te toca", partida online (reutiliza
       `libs/chessboard` y el ViewModel de partida con una fuente de jugadas remota).
 - [ ] Bloquear/reportar.

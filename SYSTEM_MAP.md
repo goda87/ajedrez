@@ -52,6 +52,7 @@ answers *what's next*.
 | Module | Phase | Responsibility |
 |---|---|---|
 | bot gallery in `features/play` | 2 | Choose a bot, games vs bots |
+| `features/profiles` | 2 | Local player profiles, "¿Quién juega?", profile management (several children per family) |
 | `libs/engine` | 2 | `ChessEngine`, Stockfish adapter, Kotlin bots, bot profiles (ADR-0006) |
 | `tools/bot-arena` | 2 | Bot calibration matches |
 | `libs/coach` | 3 | Move classification, motif detectors, explanation templates |

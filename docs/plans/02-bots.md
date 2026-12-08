@@ -10,6 +10,8 @@ Contexto técnico: `docs/research/motores-ajedrez.md`. Arquitectura: ADR-0006.
 - `libs/engine`: interfaz `ChessEngine` + implementaciones.
 - Galería de bots en `features/play` (pantalla "Elige rival").
 - Herramienta de calibración en `tools/`.
+- **Perfiles de jugador locales** (`features/profiles`): una familia puede tener varios hijos en el mismo
+  dispositivo, cada uno con su progreso (2.6).
 
 ## Diseño
 
@@ -71,7 +73,24 @@ public data class BotProfile(
 - [ ] Con el propietario: confirmar ADR-0006 (repo bajo GPL-3.0 si se distribuye con Stockfish). Añadir `LICENSE`
       y pantalla de créditos/licencias (Stockfish, piezas, puzzles).
 
+### 2.6 Perfiles de jugador (locales, sin servidor)
+Una familia puede tener **varios hijos** (y uno o dos adultos) compartiendo dispositivo. Cada uno tiene su progreso.
+- [ ] `features/profiles` (domain/data/presentation): `PlayerProfile(id, nickname, avatarId, kind = CHILD | ADULT,
+      createdAt)`, guardado en `KeyValueStore`. Solo apodo + avatar de un catálogo cerrado (`SAFETY_PRIVACY.md`).
+- [ ] Primer arranque: crear al menos un perfil. Con más de uno, pantalla **"¿Quién juega?"** con avatares grandes;
+      cambiar de perfil desde la barra superior.
+- [ ] Datos **por perfil**: partida en curso y archivo, resultados contra cada bot (bots vencidos, siguiente
+      sugerido), ajustes de ayuda del entrenador (fase 3), rating de puzzles y racha (fase 4).
+- [ ] Partida local: elegir quién lleva blancas y quién negras entre los perfiles (padre vs hijo, hermano vs
+      hermano); los apodos van a las etiquetas `White`/`Black` del PGN.
+- [ ] **Gestión de perfiles** (pantalla en Ajustes): crear, renombrar, cambiar avatar, reordenar, borrar (con sus
+      partidas y progreso). Borrar perfiles y datos queda detrás de `ParentalGate` cuando exista PIN (fase 5.0);
+      hasta entonces, confirmación doble.
+- [ ] Migración: la partida y el archivo de la fase 1 pasan al primer perfil creado.
+- [ ] Tests: repositorio (crear/borrar/aislamiento de datos entre perfiles), migración, ViewModel de selección.
+
 ## Criterios de aceptación
+- Dos hermanos en el mismo dispositivo ven cada uno su partida en curso y sus bots vencidos, sin mezclarse.
 - Los 4 targets juegan contra al menos un bot Kotlin y uno Stockfish (iOS: compilado; ejecutado si hay Mac).
 - La escalera de bots es monótona en la arena (cada nivel gana > 65 % al anterior).
 - Salir de una partida a medio cálculo no deja búsquedas huérfanas (test con `FakeChessEngine`).
