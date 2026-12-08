@@ -36,9 +36,13 @@ public class Game private constructor(
         return play(position.parseSan(san))
     }
 
-    /** Takes back the last move (and any result). No-op on an empty game without a result. */
+    /**
+     * Takes back a declared result (resignation, agreement, timeout) if there is one, otherwise the last move.
+     * No-op on an empty game.
+     */
     public fun undo(): Game = when {
-        moves.isEmpty() -> Game(initialPosition, moves, positions, sanMoves, null)
+        manualResult != null -> Game(initialPosition, moves, positions, sanMoves, null)
+        moves.isEmpty() -> this
         else -> Game(initialPosition, moves.dropLast(1), positions.dropLast(1), sanMoves.dropLast(1), null)
     }
 

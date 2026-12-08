@@ -44,14 +44,14 @@ answers *what's next*.
 
 | Feature | Modules | Responsibility |
 |---|---|---|
-| `home` | `domain`, `data`, `presentation` | **Sample** remote list + detail (`/posts` of `APP_API_BASE_URL`). Shows Ktor, caching, assisted ViewModel, pull-to-refresh |
+| `play` | `domain`, `data`, `presentation` | Tab "Jugar" (start destination): pass-and-play game, persisted in `KeyValueStore` (`play.current`, `play.archive`), undo/draw/resign/new game, board rotation |
 | `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`), app version. In-memory storage — swap for DataStore to persist |
 
 ## Planned modules (not created yet)
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| `features/play` | 1–2 | Local pass-and-play, bot gallery, games vs bots. Replaces `features/home` |
+| bot gallery in `features/play` | 2 | Choose a bot, games vs bots |
 | `libs/engine` | 2 | `ChessEngine`, Stockfish adapter, Kotlin bots, bot profiles (ADR-0006) |
 | `tools/bot-arena` | 2 | Bot calibration matches |
 | `libs/coach` | 3 | Move classification, motif detectors, explanation templates |
@@ -70,6 +70,7 @@ answers *what's next*.
 | `di` | `@DebugBuild`, `@ApplicationScope` (graph-lifetime `CoroutineScope`), `AppInfo` |
 | `chessboard` | `ChessBoard(state, onMove)`: stateless Compose board — tap/drag, legal-move dots, last move, check, promotion picker, arrows/highlights, a11y per square (`square_e4` test tags). `BoardUiState`, `BoardColors` presets. Pieces: cburnett (GPLv2+) from `tools/pieces/` |
 | `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
+| `storage` | `KeyValueStore` (+ `InMemoryKeyValueStore`); `SharedPreferencesStore` / `UserDefaultsStore` / `PropertiesFileStore` (`~/.ajedrez/`) / `LocalStorageStore`, chosen by each shell's graph factory |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |
 | `network` | `createHttpClient()`, `NetworkModule` (the app's `HttpClient`), `HttpError`, `AppJson`. Engine injected by the shell |
 | `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer` |

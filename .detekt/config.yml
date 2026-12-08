@@ -6,8 +6,9 @@ build:
 
 complexity:
   LongParameterList:
-    # Composables take many parameters by design (state + one callback per action).
-    ignoreAnnotated: ['Composable']
+    # Composables take many parameters by design (state + one callback per action), and so do DI constructors
+    # (one use case per action, AGENTS.md): grouping them only to please the counter hides real dependencies.
+    ignoreAnnotated: ['Composable', 'Inject']
   LongMethod:
     ignoreAnnotated: ['Composable']
   TooManyFunctions:

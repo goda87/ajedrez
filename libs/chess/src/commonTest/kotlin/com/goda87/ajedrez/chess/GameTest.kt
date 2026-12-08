@@ -27,6 +27,14 @@ class GameTest {
     }
 
     @Test
+    fun undoAfterResignationOnlyReopensTheGame() {
+        val resigned = Game.new().play("e4").resign(Side.BLACK)
+        val reopened = resigned.undo()
+        assertNull(reopened.result)
+        assertEquals(listOf("e4"), reopened.sanMoves)
+    }
+
+    @Test
     fun threefoldRepetitionIsAutomatic() {
         val shuffle = arrayOf("Nf3", "Nf6", "Ng1", "Ng8")
         val twice = Game.new().play(*shuffle)

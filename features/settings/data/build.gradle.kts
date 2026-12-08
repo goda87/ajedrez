@@ -11,6 +11,12 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.features.settings.domain)
+            implementation(projects.libs.coroutines)
+            implementation(projects.libs.storage)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

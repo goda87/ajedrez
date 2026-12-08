@@ -1,0 +1,29 @@
+<resources>
+    <string name="play_tab">Jugar</string>
+    <string name="play_title">Jugar</string>
+    <string name="play_turn_white">Juegan las blancas</string>
+    <string name="play_turn_black">Juegan las negras</string>
+    <string name="play_check">¡Jaque!</string>
+    <string name="play_result_checkmate_white">¡Jaque mate! Ganan las blancas</string>
+    <string name="play_result_checkmate_black">¡Jaque mate! Ganan las negras</string>
+    <string name="play_result_resignation_white">Las negras se rinden. Ganan las blancas</string>
+    <string name="play_result_resignation_black">Las blancas se rinden. Ganan las negras</string>
+    <string name="play_result_timeout_white">Se acabó el tiempo de las negras. Ganan las blancas</string>
+    <string name="play_result_timeout_black">Se acabó el tiempo de las blancas. Ganan las negras</string>
+    <string name="play_result_stalemate">Tablas: rey ahogado</string>
+    <string name="play_result_insufficient_material">Tablas: ya nadie puede dar jaque mate</string>
+    <string name="play_result_threefold">Tablas: la misma posición tres veces</string>
+    <string name="play_result_fifty_moves">Tablas: 50 jugadas sin capturas ni movimientos de peón</string>
+    <string name="play_result_agreement">Tablas de mutuo acuerdo</string>
+    <string name="play_no_moves_yet">Todavía no hay jugadas</string>
+    <string name="play_undo">Deshacer</string>
+    <string name="play_rotate_board">Girar el tablero en cada turno</string>
+    <string name="play_offer_draw">Tablas</string>
+    <string name="play_resign">Rendirse</string>
+    <string name="play_new_game">Nueva partida</string>
+    <string name="play_confirm_resign">¿Rendirse en esta partida?</string>
+    <string name="play_confirm_draw">¿Estáis los dos de acuerdo en hacer tablas?</string>
+    <string name="play_confirm_new_game">¿Empezar una partida nueva? Esta se guardará en el historial.</string>
+    <string name="play_confirm_yes">Sí</string>
+    <string name="play_confirm_no">No</string>
+</resources>

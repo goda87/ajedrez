@@ -6,6 +6,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.goda87.ajedrez.app.App
 import com.goda87.ajedrez.app.config.AppBuildConfig
+import com.goda87.ajedrez.storage.PropertiesFileStore
 import dev.zacsweers.metro.createGraphFactory
 import io.ktor.client.engine.cio.CIO
 
@@ -13,6 +14,7 @@ fun main() {
     val graph = createGraphFactory<DesktopAppGraph.Factory>().create(
         engineFactory = CIO,
         isDebug = System.getProperty("app.debug").toBoolean(),
+        store = PropertiesFileStore.default(),
     )
     application {
         Window(

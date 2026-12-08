@@ -71,8 +71,9 @@ entry (the one exception: append `> **Superseded by** <file>` to the entry you o
 # Tests
 ./gradlew jvmTest                                      # fastest feedback loop: all modules, JVM target
 ./gradlew testAndroidHostTest                          # the same commonTest suites on the Android target
-./gradlew :features:home:presentation:jvmTest          # one module
-./gradlew :features:home:presentation:jvmTest --tests "*HomeViewModelTest*"
+./gradlew :features:play:presentation:jvmTest          # one module
+./gradlew :features:play:presentation:jvmTest --tests "*PlayViewModelTest*"
+./gradlew :libs:chess:wasmJsNodeTest                   # libs/chess also runs on wasm (Node, no browser needed)
 ./gradlew iosSimulatorArm64Test                        # macOS only
 
 # Coverage (aggregated through the Android shell)
@@ -100,17 +101,18 @@ libs/            Cross-cutting building blocks: di, coroutines, logging, network
 build-logic/     Convention plugins (`template.*`). Module build files stay a few lines long.
 ```
 
-Planned modules (see `SYSTEM_MAP.md` → *Planned*; create them as their phase starts, not before):
+Project modules (✅ exists; the rest are planned — create them as their phase starts, not before):
 
 ```
-libs/chess          Pure-Kotlin chess rules: Position, Move, FEN/SAN/PGN, legal moves, results. Also on the server.
-libs/chessboard     Stateless Compose board: pieces, legal-move dots, drag/tap, arrows, highlights, promotion
+libs/chess ✅         Pure-Kotlin chess rules: Position, Move, FEN/SAN/PGN, legal moves, results. Also on the server.
+libs/chessboard ✅    Stateless Compose board: pieces, legal-move dots, drag/tap, arrows, highlights, promotion
 libs/engine         ChessEngine interface, Stockfish adapter, Kotlin bots, bot profiles, win-probability
 libs/coach          Move classification, tactical motif detectors, kid-friendly explanation templates
 libs/api-contract   DTOs + routes + WebSocket messages shared by app and server (KMP incl. jvm)
 libs/api-client     Ktor client for the backend, on top of libs/network; enforces OnlineAccessGate
+libs/storage ✅      KeyValueStore + per-platform implementations, provided by each shell's graph factory
 libs/parental       Parental PIN/password (hashed), ParentalGate, OnlineAccessGate — offline-only by default
-features/play       Local pass-and-play and games vs bots (tab "Jugar")
+features/play ✅      Local pass-and-play and games vs bots (tab "Jugar")
 features/review     Post-game review with the coach
 features/puzzles    Lichess puzzles + lessons
 features/account    Invitation redeem, family profiles, linked devices
@@ -136,7 +138,7 @@ tools/              JVM utilities: puzzle-pack builder, bot-arena calibration
 |---|---|
 | `features/*/presentation` → own `domain` | ✅ |
 | `features/*/data` → own `domain`, `libs/*` | ✅ |
-| `features/*/domain` → anything but `kotlinx-*` | ❌ — domain is pure Kotlin |
+| `features/*/domain` → anything but `kotlinx-*` and `libs/chess` | ❌ — domain is pure Kotlin (`libs/chess` is too) |
 | `features/A/*` → `features/B/presentation` | ❌ — share through B's `domain` or a contract in `libs/` |
 | `features/A/presentation` → `features/B/domain` | ⚠️ only when A genuinely consumes B's data; prefer a use case |
 | `libs/*` → `features/*` | ❌ never |
@@ -155,8 +157,9 @@ tools/              JVM utilities: puzzle-pack builder, bot-arena calibration
 - **`presentation/`** — routes, screens, ViewModels, UI models. Applies `template.kmp.feature`.
 
 A feature that is pure UI (an "about" screen) may have only `presentation/`. Add `domain`/`data` the moment it
-owns data. `features/home` (remote data) and `features/settings` (local state, observed by `App()`) are the
-reference implementations.
+owns data. `features/play` (persisted game state, use cases, Compose UI tests) and `features/settings` (local
+state, observed by `App()`) are the reference implementations. Persistent local data goes through
+`KeyValueStore` (`libs/storage`), which each shell provides.
 
 ### Presentation pattern — UiState + ViewModel
 
@@ -169,8 +172,9 @@ reference implementations.
 - Screens are split in two: `XxxRoute`-level entry (`entry<XxxRoute> { … metroViewModel() … }`) and a
   **stateless** `XxxScreen(state, onAction…)` composable that has a `@Preview` and is what tests target.
 - ViewModels are contributed with `@ViewModelKey @ContributesIntoMap(AppScope::class)` and obtained with
-  `metroViewModel()`. Route arguments use `@AssistedInject` + a `ManualViewModelAssistedFactory`
-  (see `HomeDetailViewModel`) and `assistedMetroViewModel<VM, VM.Factory> { create(route.id) }`.
+  `metroViewModel()`. Route arguments use `@AssistedInject` + a `ManualViewModelAssistedFactory` and
+  `assistedMetroViewModel<VM, VM.Factory> { create(route.id) }` (the template's `HomeDetailViewModel` showed it;
+  see `goda87/template_cmp`).
 
 ### Dependency injection — Metro
 
@@ -221,7 +225,7 @@ Intermediate source sets exist for code shared by a subset of targets: `nonAndro
   `alias(libs.plugins.jetbrains.compose)` itself (the convention plugins do not, on purpose: it registers ~100
   tasks per module).
 - Strings shared by many features live in `libs/designsystem` (`common_*` keys). Feature strings live in the
-  feature and are prefixed with the feature name (`home_title`).
+  feature and are prefixed with the feature name (`play_title`).
 - Never hard-code user-visible text in a composable.
 
 ### Design system
@@ -256,7 +260,7 @@ in a feature.
 
 ## Adding a feature — checklist
 
-1. Create `features/<name>/{domain,data,presentation}` (copy `features/home` and rename) and `include` them in
+1. Create `features/<name>/{domain,data,presentation}` (copy `features/play` and rename) and `include` them in
    `settings.gradle.kts`.
 2. `domain`: models + repository interface (+ use cases). `data`: `@ContributesBinding` implementation.
 3. `presentation`: route(s), `XxxScreen`, `XxxViewModel`, and a `@ContributesIntoSet SubgraphContributor` whose

@@ -42,19 +42,18 @@ Fuera: bots, reloj competitivo, online.
 - [x] Tests de UI en `jvmTest` (tocar pieza → muestra destinos; coronación).
 
 ### 1.4 `features/play` — partida local
-- [ ] `domain`: `SavedGamesRepository` (guardar/listar/reanudar), casos de uso `StartLocalGame`, `MakeMove`,
-      `UndoMove`, `ResignGame`.
-- [ ] `data`: persistencia local multiplataforma (propuesta: `androidx.datastore` o un archivo JSON vía
-      `kotlinx-io`; decidir en la tarea y documentar si introduce restricción → `PHASE_LOG`).
-- [ ] `presentation`: `PlayRoute`, `PlayScreen`, `PlayViewModel` (`PlayUiState` sealed), dialogo de fin de
-      partida, opción "girar tablero cada turno", deshacer, abandonar, ofrecer tablas.
-- [ ] Pestaña "Jugar" como `TopLevelDestination` (orden 0).
-- [ ] Strings en `values-es` y `values`.
+- [x] `domain`: `LocalGameRepository` (partida actual + archivo), casos de uso `PlayMove`, `UndoMove`,
+      `EndGame` (rendirse/tablas), `StartNewGame`, `SetRotateBoard`.
+- [x] `data`: JSON en `KeyValueStore` (`libs/storage`, propio: SharedPreferences / NSUserDefaults / fichero
+      `.properties` / `localStorage`). Ver `PHASE_LOG`.
+- [x] `presentation`: `PlayRoute`, `PlayScreen`, `PlayViewModel`, estado de fin de partida, opción "girar tablero cada turno", deshacer, abandonar, ofrecer tablas.
+- [x] Pestaña "Jugar" como `TopLevelDestination` (orden 0).
+- [x] Strings en `values-es` y `values`.
 
 ### 1.5 Limpieza de plantilla
-- [ ] Borrar `features/home` y sus `include`, actualizar `apps/app/build.gradle.kts`.
-- [ ] Persistir `settings` (tema) en vez de en memoria (misma solución de persistencia que 1.4).
-- [ ] Icono y colores provisionales.
+- [x] Borrar `features/home` y sus `include`, actualizar `apps/app/build.gradle.kts`.
+- [x] Persistir `settings` (tema) en vez de en memoria (misma solución de persistencia que 1.4).
+- [ ] Icono y colores provisionales. *(pendiente: lo dejamos para cuando haya nombre/estética definitivos)*
 
 ## Criterios de aceptación
 - Perft correcto en las posiciones de referencia en **jvm** (y compila en los 4 targets).

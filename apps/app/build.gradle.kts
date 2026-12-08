@@ -37,9 +37,9 @@ kotlin {
             // `[Metro/MissingBinding]` in a shell. Every module listed here must also be constructible on every
             // target, because every shell's graph validates all of it.
             dependencies {
-                api(projects.features.home.data)
-                api(projects.features.home.domain)
-                api(projects.features.home.presentation)
+                api(projects.features.play.data)
+                api(projects.features.play.domain)
+                api(projects.features.play.presentation)
                 api(projects.features.settings.data)
                 api(projects.features.settings.domain)
                 api(projects.features.settings.presentation)
@@ -49,6 +49,7 @@ kotlin {
                 api(projects.libs.logging)
                 api(projects.libs.navigation)
                 api(projects.libs.network)
+                api(projects.libs.storage)
                 api(libs.metrox.viewmodel.compose)
             }
         }
