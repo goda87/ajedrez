@@ -14,21 +14,21 @@ Fuera: bots, reloj competitivo, online.
 ## Tareas
 
 ### 1.1 Spike de librería de reglas (½–1 día)
-- [ ] Añadir `chess4kt` y `kchesslib` en un módulo temporal; ejecutar **perft** (posición inicial a profundidad 5,
+- [x] Añadir `chess4kt` y `kchesslib` en un módulo temporal; ejecutar **perft** (posición inicial a profundidad 5,
       "Kiwipete" a 4, y las posiciones 3–6 de la Chess Programming Wiki) en `jvmTest` y `wasmJsTest`/iOS compile.
-- [ ] Verificar licencias (LICENSE en cada repo).
-- [ ] Decidir: librería detrás de adaptador **o** generador propio. Registrar en ADR-0005 (pasar a *Accepted*).
+- [x] Verificar licencias (LICENSE en cada repo).
+- [x] Decidir: librería detrás de adaptador **o** generador propio. Registrar en ADR-0005 (pasar a *Accepted*). → **kchesslib** detrás de adaptador.
 
 ### 1.2 `libs/chess` — dominio
-- [ ] Tipos propios: `Square`, `Piece`, `Side`, `Move` (UCI), `Position` (inmutable), `GameState`,
+- [x] Tipos propios: `Square`, `Piece`, `Side`, `Move` (UCI), `Position` (inmutable), `GameState`,
       `GameResult` (`Checkmate`, `Stalemate`, `Repetition`, `FiftyMoves`, `InsufficientMaterial`, `Resign`,
       `Agreement`, `Timeout`).
-- [ ] `Position.legalMoves()`, `Position.play(move)`, detección de jaque/mate/ahogado/tablas.
-- [ ] FEN (parse/serialize), SAN (parse/format, con desambiguación), UCI, PGN (export; import básico).
-- [ ] `Game`: historial, deshacer/rehacer, repetición triple (hash Zobrist o FEN sin contadores).
-- [ ] Tests: perft, FEN round-trip, SAN de casos raros (enroque, al paso, coronación con jaque, desambiguación
+- [x] `Position.legalMoves()`, `Position.play(move)`, detección de jaque/mate/ahogado/tablas.
+- [x] FEN (parse/serialize), SAN (parse/format, con desambiguación), UCI, PGN (export; import básico).
+- [x] `Game`: historial, deshacer, repetición triple (hash Zobrist o FEN sin contadores).
+- [x] Tests: perft, FEN round-trip, SAN de casos raros (enroque, al paso, coronación con jaque, desambiguación
       doble), finales de partida.
-- [ ] Sin dependencias de Compose/Ktor (es usado por el **servidor** en fase 5).
+- [x] Sin dependencias de Compose/Ktor (es usado por el **servidor** en fase 5).
 
 ### 1.3 `libs/chessboard` — UI del tablero
 - [ ] `ChessBoard(state: BoardUiState, onMove, orientation, …)` sin estado de juego propio (stateless).

@@ -51,7 +51,6 @@ answers *what's next*.
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| `libs/chess` | 1 | Pure-Kotlin rules, FEN/SAN/PGN, results (ADR-0005). Shared with `server` |
 | `libs/chessboard` | 1 | Stateless Compose chess board, arrows/highlights, promotion picker |
 | `features/play` | 1–2 | Local pass-and-play, bot gallery, games vs bots. Replaces `features/home` |
 | `libs/engine` | 2 | `ChessEngine`, Stockfish adapter, Kotlin bots, bot profiles (ADR-0006) |
@@ -68,6 +67,7 @@ answers *what's next*.
 
 | Lib | Purpose |
 |---|---|
+| `chess` | Chess rules (ADR-0005): `Square`, `Piece`, `Move`, `Position` (immutable, legal moves, check/mate, SAN), `Game` (history, undo, automatic draws, PGN), `GameResult`. kchesslib only inside `KChessAdapter` |
 | `di` | `@DebugBuild`, `@ApplicationScope` (graph-lifetime `CoroutineScope`), `AppInfo` |
 | `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |

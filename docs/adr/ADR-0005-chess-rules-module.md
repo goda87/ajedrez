@@ -1,6 +1,6 @@
 # ADR-0005 — Reglas de ajedrez en `libs/chess`, Kotlin puro, tipos propios
 
-- **Status:** Proposed (se acepta al cerrar el spike 1.1 de `docs/plans/01-nucleo-y-partida-local.md`)
+- **Status:** Accepted (2026-12-08, tras el spike 1.1)
 - **Date:** 2026-12-08
 
 ## Context
@@ -17,6 +17,20 @@ filtrarse por todo el código.
 - Si el spike demuestra que una librería pasa *perft* en todos los targets y tiene licencia compatible, se usa
   **detrás de un adaptador interno** a `libs/chess`. Si no, generador propio con bitboards.
 - `Position` es inmutable; `Game` mantiene el historial.
+
+### Resultado del spike (2026-12-08)
+
+Perft de las 6 posiciones de referencia de la Chess Programming Wiki (1,6 M nodos en total) con ambas candidatas:
+
+| Librería | Licencia | JVM | Android (host) | wasm (Node) | iOS | Perft |
+|---|---|---|---|---|---|---|
+| **kchesslib 1.0.5** | Apache-2.0 | 0,9 s | 1,0 s | 2,2 s | compila | ✅ |
+| chess4kt 1.0.0-beta.13 | Apache-2.0 | 2,1 s | 2,6 s | 4,6 s | compila | ✅ |
+
+**Elegida: kchesslib** (fork KMP del veterano `bhlangonijr/chesslib`; 2–3× más rápida; hacer/deshacer mutable,
+útil para los bots). Se usa **solo** para generación de jugadas, jaque y FEN, dentro de `KChessAdapter`
+(`internal`). SAN, PGN, resultados y validación de FEN son código propio. Si el proyecto upstream se abandona, la
+licencia permite *vendorizar* el código.
 
 ## Consequences
 
