@@ -31,15 +31,15 @@ Fuera: bots, reloj competitivo, online.
 - [x] Sin dependencias de Compose/Ktor (es usado por el **servidor** en fase 5).
 
 ### 1.3 `libs/chessboard` — UI del tablero
-- [ ] `ChessBoard(state: BoardUiState, onMove, orientation, …)` sin estado de juego propio (stateless).
-- [ ] Piezas en **SVG/vector** (set libre, p. ej. "cburnett" de Lichess/Wikimedia — ⚠️ verificar licencia; atribución en
-      créditos) como `composeResources`.
-- [ ] Interacción: tocar-tocar y arrastrar; puntos de jugadas legales; resaltado de última jugada y jaque;
+- [x] `ChessBoard(state: BoardUiState, onMove, orientation, …)` sin estado de juego propio (stateless).
+- [x] Piezas en **SVG/vector** ("cburnett", Colin M.L. Burnett, **GPLv2+**; convertidas a vector XML con
+      `tools/pieces/svg_to_vector.py`) como `composeResources`. Atribución en créditos (pendiente, fase 2.5).
+- [x] Interacción: tocar-tocar y arrastrar; puntos de jugadas legales; resaltado de última jugada y jaque;
       selector de coronación; animación de movimiento.
-- [ ] Flechas y resaltados de casillas (API genérica: la usarán el entrenador y los puzzles).
-- [ ] Accesibilidad: casillas con `contentDescription` ("caballo blanco en f3"), tamaño mínimo táctil.
-- [ ] Temas de tablero en `designsystem` (colores alegres para niños + clásico).
-- [ ] Tests de UI en `jvmTest` (tocar pieza → muestra destinos; coronación).
+- [x] Flechas y resaltados de casillas (API genérica: la usarán el entrenador y los puzzles).
+- [x] Accesibilidad: casillas con `contentDescription` ("caballo blanco en f3"), tamaño mínimo táctil.
+- [x] Temas de tablero (`BoardColors.Meadow/Classic/Ocean`) — en `libs/chessboard`, no en `designsystem`: son específicos del ajedrez.
+- [x] Tests de UI en `jvmTest` (tocar pieza → muestra destinos; coronación).
 
 ### 1.4 `features/play` — partida local
 - [ ] `domain`: `SavedGamesRepository` (guardar/listar/reanudar), casos de uso `StartLocalGame`, `MakeMove`,

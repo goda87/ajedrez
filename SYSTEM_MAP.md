@@ -51,7 +51,6 @@ answers *what's next*.
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| `libs/chessboard` | 1 | Stateless Compose chess board, arrows/highlights, promotion picker |
 | `features/play` | 1–2 | Local pass-and-play, bot gallery, games vs bots. Replaces `features/home` |
 | `libs/engine` | 2 | `ChessEngine`, Stockfish adapter, Kotlin bots, bot profiles (ADR-0006) |
 | `tools/bot-arena` | 2 | Bot calibration matches |
@@ -69,6 +68,7 @@ answers *what's next*.
 |---|---|
 | `chess` | Chess rules (ADR-0005): `Square`, `Piece`, `Move`, `Position` (immutable, legal moves, check/mate, SAN), `Game` (history, undo, automatic draws, PGN), `GameResult`. kchesslib only inside `KChessAdapter` |
 | `di` | `@DebugBuild`, `@ApplicationScope` (graph-lifetime `CoroutineScope`), `AppInfo` |
+| `chessboard` | `ChessBoard(state, onMove)`: stateless Compose board — tap/drag, legal-move dots, last move, check, promotion picker, arrows/highlights, a11y per square (`square_e4` test tags). `BoardUiState`, `BoardColors` presets. Pieces: cburnett (GPLv2+) from `tools/pieces/` |
 | `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |
 | `network` | `createHttpClient()`, `NetworkModule` (the app's `HttpClient`), `HttpError`, `AppJson`. Engine injected by the shell |

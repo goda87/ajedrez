@@ -40,6 +40,7 @@ include(":features:settings:presentation")
 
 // Libraries — cross-cutting building blocks. Never depend on a feature.
 include(":libs:chess")
+include(":libs:chessboard")
 include(":libs:coroutines")
 include(":libs:designsystem")
 include(":libs:di")
