@@ -1,0 +1,4 @@
+// App identity on iOS. scripts/rename_project.sh rewrites APP_NAME and BUNDLE_ID.
+TEAM_ID=
+BUNDLE_ID=com.goda87.ajedrez
+APP_NAME=Ajedrez

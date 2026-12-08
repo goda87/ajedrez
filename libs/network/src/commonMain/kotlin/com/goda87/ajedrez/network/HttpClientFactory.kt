@@ -1,0 +1,86 @@
+package com.goda87.ajedrez.network
+
+import com.goda87.ajedrez.logging.Logger
+import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.HttpClientEngineConfig
+import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.client.plugins.HttpResponseValidator
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.plugins.logging.Logging
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+
+/** The JSON configuration shared by every client: tolerant to fields the app does not model yet. */
+public val AppJson: Json = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+    explicitNulls = false
+    coerceInputValues = true
+}
+
+/**
+ * Builds the app's [HttpClient].
+ *
+ * The engine is a **parameter**, not an `expect`/`actual`: it is the shell's decision (OkHttp on Android,
+ * Darwin on iOS, CIO on desktop, Js on the web) and this module has no reason to know it. Tests pass a
+ * `MockEngine` the same way.
+ */
+public fun createHttpClient(
+    engineFactory: HttpClientEngineFactory<HttpClientEngineConfig>,
+    config: NetworkConfig,
+    logger: Logger,
+    logBodies: Boolean,
+): HttpClient = HttpClient(engineFactory) { configure(config, logger, logBodies) }
+
+/** [createHttpClient] over an already-built engine — what tests use with `MockEngine`. */
+public fun createHttpClient(
+    engine: HttpClientEngine,
+    config: NetworkConfig,
+    logger: Logger,
+    logBodies: Boolean = false,
+): HttpClient = HttpClient(engine) { configure(config, logger, logBodies) }
+
+private fun HttpClientConfig<*>.configure(config: NetworkConfig, logger: Logger, logBodies: Boolean) {
+    // Turns every non-2xx into a ResponseException, which the validator below maps to HttpError.
+    expectSuccess = true
+
+    defaultRequest {
+        url(config.baseUrl)
+        contentType(ContentType.Application.Json)
+    }
+
+    install(HttpTimeout) {
+        requestTimeoutMillis = config.requestTimeoutMillis
+    }
+
+    install(ContentNegotiation) {
+        json(AppJson)
+    }
+
+    install(Logging) {
+        level = if (logBodies) LogLevel.BODY else LogLevel.INFO
+        this.logger = object : io.ktor.client.plugins.logging.Logger {
+            override fun log(message: String) = logger.debug(tag = "Http", message = message)
+        }
+    }
+
+    HttpResponseValidator {
+        handleResponseExceptionWithRequest { exception, request ->
+            val response = (exception as? ResponseException)?.response ?: return@handleResponseExceptionWithRequest
+            throw HttpError(
+                code = response.status.value,
+                body = response.bodyAsText(),
+                endpoint = "${request.method.value} ${request.url}",
+            )
+        }
+    }
+}

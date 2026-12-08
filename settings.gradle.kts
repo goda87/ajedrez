@@ -1,0 +1,47 @@
+rootProject.name = "Ajedrez"
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
+pluginManagement {
+    includeBuild("build-logic")
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+dependencyResolutionManagement {
+    // No `repositoriesMode`: the Kotlin/Wasm plugin adds project-level repositories for its Node.js and
+    // Binaryen toolchains, which FAIL_ON_PROJECT_REPOS rejects.
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+// Shells — everything that ships on its own lives under `apps/`.
+include(":apps:app")
+include(":apps:android-app")
+include(":apps:ios-app")
+include(":apps:desktop-app")
+include(":apps:web-app")
+
+// Features — one vertical slice each: domain → data → presentation.
+include(":features:home:domain")
+include(":features:home:data")
+include(":features:home:presentation")
+include(":features:settings:domain")
+include(":features:settings:data")
+include(":features:settings:presentation")
+
+// Libraries — cross-cutting building blocks. Never depend on a feature.
+include(":libs:coroutines")
+include(":libs:designsystem")
+include(":libs:di")
+include(":libs:logging")
+include(":libs:navigation")
+include(":libs:network")

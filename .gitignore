@@ -1,0 +1,36 @@
+# Gradle
+.gradle/
+build/
+.kotlin/
+**/bin/
+
+# Local configuration (SDK path, signing, API keys)
+local.properties
+/secrets/
+*.jks
+*.keystore
+!config/debug.keystore
+
+# IDE
+.idea/
+*.iml
+.fleet/
+.vscode/
+
+# OS / logs
+.DS_Store
+*.log
+*.hprof
+captures/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.xcworkspace/xcshareddata/swiftpm/
+
+# Kotlin/JS & wasm
+kotlin-js-store/
+
+# Agents
+.claude/settings.local.json

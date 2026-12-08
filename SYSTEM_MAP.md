@@ -1,0 +1,74 @@
+# SYSTEM_MAP.md
+
+Where things live. Read this before exploring — it answers *where*; `docs/adr/` answers *why*.
+
+## Entry points
+
+| File | Purpose |
+|------|---------|
+| `apps/app/src/commonMain/kotlin/com/goda87/ajedrez/app/App.kt` | Root composable on every platform: theme, ViewModel factory, nav host |
+| `apps/app/src/commonMain/kotlin/com/goda87/ajedrez/app/navigation/AppNavHost.kt` | Builds tabs + screens from contributed `TopLevelDestination`s / `SubgraphContributor`s; bottom bar ↔ rail |
+| `apps/app/src/commonMain/kotlin/com/goda87/ajedrez/app/di/AppEntryPoint.kt` | What `App()` reads from a graph. Every shell's graph extends it |
+| `apps/app/src/commonMain/kotlin/com/goda87/ajedrez/app/di/AppConfigModule.kt` | Generated `AppBuildConfig` → `AppInfo`, `NetworkConfig` bindings |
+| `apps/android-app/src/main/kotlin/com/goda87/ajedrez/android/` | `MainApplication` (owns the graph), `MainActivity`, `di/AndroidAppGraph` |
+| `apps/ios-app/src/iosMain/kotlin/com/goda87/ajedrez/ios/` | `MainViewController()` (called from Swift), `IosAppGraph` |
+| `apps/ios-app/iosApp/` | Xcode project. `iOSApp.swift` is the whole Swift side; `Configuration/Config.xcconfig` holds bundle id / team |
+| `apps/desktop-app/src/main/kotlin/com/goda87/ajedrez/desktop/Main.kt` | Desktop `main()`, `DesktopAppGraph` |
+| `apps/web-app/src/wasmJsMain/kotlin/com/goda87/ajedrez/web/Main.kt` | Web `main()`, `WebAppGraph`; `resources/index.html` |
+| `gradle.properties` (`APP_*`) | App name, application id, base package, version, API base URL |
+| `gradle/libs.versions.toml` | Every dependency version and the `template.*` plugin aliases |
+
+## Shells (`apps/`)
+
+| Module | Kind | Graph | HTTP engine |
+|---|---|---|---|
+| `apps/app` | KMP library — shared composition root | — (provides `AppEntryPoint`) | — |
+| `apps/android-app` | Android application | `AndroidAppGraph` | OkHttp |
+| `apps/ios-app` | KMP → `Shared.framework` + Xcode project | `IosAppGraph` | Darwin |
+| `apps/desktop-app` | JVM application | `DesktopAppGraph` | CIO |
+| `apps/web-app` | wasmJs application | `WebAppGraph` | Js |
+
+## Features (`features/`)
+
+| Feature | Modules | Responsibility |
+|---|---|---|
+| `home` | `domain`, `data`, `presentation` | **Sample** remote list + detail (`/posts` of `APP_API_BASE_URL`). Shows Ktor, caching, assisted ViewModel, pull-to-refresh |
+| `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`), app version. In-memory storage — swap for DataStore to persist |
+
+## Libraries (`libs/`)
+
+| Lib | Purpose |
+|---|---|
+| `di` | `@DebugBuild`, `@ApplicationScope` (graph-lifetime `CoroutineScope`), `AppInfo` |
+| `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
+| `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |
+| `network` | `createHttpClient()`, `NetworkModule` (the app's `HttpClient`), `HttpError`, `AppJson`. Engine injected by the shell |
+| `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer` |
+| `designsystem` | `AppTheme` (colors, spacing), `AppTopBar`, `LoadingContent` / `ErrorContent` / `EmptyContent`, `common_*` strings. Re-exports Material 3 + icons |
+
+## Build logic (`build-logic/convention/`)
+
+| Plugin | Use it for |
+|---|---|
+| `template.kmp.library` | Any KMP module. Then call `kotlin { configureTargets() }` |
+| `template.kmp.compose` | Compose UI in a non-feature KMP module (design system, `apps/app`) |
+| `template.kmp.feature` | A feature's `presentation` module: library + compose + Metro + serialization + nav/designsystem deps |
+| `template.metro` | Metro DI in any module (adds `:libs:di`, and `metrox-viewmodel` with Compose) |
+| `template.android.application` | The Android shell: identity from `gradle.properties`, build types, signing |
+| `template.ios.application` | The iOS shell: `Shared` static framework + compose resource packaging |
+| `template.codequality` | Detekt + Spotless. Applied by all of the above |
+| `template.kover` | Coverage aggregation (applied to `apps/android-app`) |
+
+`buildlogic.configureTargets()` declares jvm + wasmJs + iosArm64 + iosSimulatorArm64 (Android comes from the
+plugin) and the `nonAndroidMain` / `nonIosMain` intermediate source sets.
+`buildlogic.tasks.GenerateBuildConfigTask` writes `AppBuildConfig` for `apps/app`.
+
+## Finding things
+
+| Question | Where |
+|---|---|
+| Where does a feature register its screens / tab? | `grep -rn "SubgraphContributor\|TopLevelDestination" features/<name>/` |
+| Why does a shell report `[Metro/MissingBinding]`? | The providing module is missing from `apps/app/build.gradle.kts`, or is `implementation` instead of `api` |
+| Why does pushing a route crash with "not found in the polymorphic scope"? | The route is missing from its contributor's `routeSerializers` |
+| Where is the app name / id / version set? | `gradle.properties` (`APP_*`), `apps/ios-app/iosApp/Configuration/Config.xcconfig` for iOS |
+| Why is it built this way? | `docs/adr/`, then `PHASE_LOG/` |

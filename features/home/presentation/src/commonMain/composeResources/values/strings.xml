@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab">Home</string>
+    <string name="home_title">Items</string>
+    <string name="home_detail_title">Detail</string>
+</resources>

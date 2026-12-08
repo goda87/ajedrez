@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_retry">Reintentar</string>
+    <string name="common_back">Atrás</string>
+    <string name="common_loading">Cargando…</string>
+    <string name="common_error_generic">Algo ha ido mal. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="common_empty">Todavía no hay nada aquí.</string>
+</resources>
