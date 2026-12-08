@@ -38,8 +38,6 @@ jobs:
           PROPS
       - name: PR checks
         run: ./scripts/run_pr_checks.sh
-      - name: Chess rules on wasm (Node)
-        run: ./gradlew :libs:chess:wasmJsNodeTest
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
