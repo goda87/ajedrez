@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
  * exist for code shared by a subset of targets:
  * - `nonAndroidMain` — jvm + wasmJs + iOS
  * - `nonIosMain` — android + jvm + wasmJs
+ * - `nonWebMain` — android + jvm + iOS (native code that the browser cannot load, e.g. a JNI/C++ engine)
  */
 @OptIn(ExperimentalWasmDsl::class, ExperimentalKotlinGradlePluginApi::class)
 public fun KotlinMultiplatformExtension.configureTargets(
@@ -38,6 +39,11 @@ public fun KotlinMultiplatformExtension.configureTargets(
                 withCompilations { it.platformType == KotlinPlatformType.androidJvm }
                 withJvm()
                 withWasmJs()
+            }
+            group("nonWeb") {
+                withCompilations { it.platformType == KotlinPlatformType.androidJvm }
+                withJvm()
+                withIos()
             }
         }
     }
