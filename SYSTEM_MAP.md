@@ -44,16 +44,15 @@ answers *what's next*.
 
 | Feature | Modules | Responsibility |
 |---|---|---|
-| `play` | `domain`, `data`, `presentation` | Tab "Jugar" (start destination): pass-and-play game, persisted in `KeyValueStore` (`play.current`, `play.archive`), undo/draw/resign/new game, board rotation |
+| `play` | `domain`, `data`, `presentation` | Tab "Jugar" (start destination): game vs a person (pass and play) or a bot, persisted in `KeyValueStore` (`play.current`, `play.archive`), undo/draw/resign/rematch, board rotation. `NewGameRoute`: bot gallery + side picker. `EngineBotPlayer` (data) adapts `libs/engine`; bot names/avatars live in `BotUi.kt` |
 | `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`), app version. In-memory storage — swap for DataStore to persist |
 
 ## Planned modules (not created yet)
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| bot gallery in `features/play` | 2 | Choose a bot, games vs bots |
 | `features/profiles` | 2 | Local player profiles, "¿Quién juega?", profile management (several children per family) |
-| `libs/engine` | 2 | `ChessEngine`, Stockfish adapter, Kotlin bots, bot profiles (ADR-0006) |
+| `tools/bot-arena` | 2.4 | Bot-vs-bot calibration of the ladder |
 | `tools/bot-arena` | 2 | Bot calibration matches |
 | `libs/coach` | 3 | Move classification, motif detectors, explanation templates |
 | `features/review` | 3 | Post-game review |
@@ -70,6 +69,7 @@ answers *what's next*.
 | `chess` | Chess rules (ADR-0005): `Square`, `Piece`, `Move`, `Position` (immutable, legal moves, check/mate, SAN), `Game` (history, undo, automatic draws, PGN), `GameResult`. kchesslib only inside `KChessAdapter` |
 | `di` | `@DebugBuild`, `@ApplicationScope` (graph-lifetime `CoroutineScope`), `AppInfo` |
 | `chessboard` | `ChessBoard(state, onMove)`: stateless Compose board — tap/drag, legal-move dots, last move, check, promotion picker, arrows/highlights, a11y per square (`square_e4` test tags). `BoardUiState`, `BoardColors` presets. Pieces: cburnett (GPLv2+) from `tools/pieces/` |
+| `engine` | `ChessEngine` (`bestMove` with `UCI_Elo`, MultiPV `analyse`), `StockfishChessEngine` over `UciBackend` (`NativeStockfishBackend` in `nonWebMain`, `WorkerStockfishBackend` in wasm, served from `stockfish/`), `WinProbability`, `BotCatalog` / `BotStrategy` / `BotFactory` (Kotlin bots ≤ 850, Stockfish above) |
 | `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
 | `storage` | `KeyValueStore` (+ `InMemoryKeyValueStore`); `SharedPreferencesStore` / `UserDefaultsStore` / `PropertiesFileStore` (`~/.ajedrez/`) / `LocalStorageStore`, chosen by each shell's graph factory |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |

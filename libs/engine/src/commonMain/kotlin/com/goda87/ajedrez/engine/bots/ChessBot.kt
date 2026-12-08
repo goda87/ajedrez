@@ -23,7 +23,8 @@ public sealed interface BotStrategy {
 
     /**
      * Stockfish at full strength but shallow, picking among its [lines] best moves with a softmax over the score
-     * ([temperatureCentipawns]: higher = more human mistakes), plus a random move with [blunderChance]. Covers the
+     * ([temperatureCentipawns]: higher = more human mistakes), plus a random move with [blunderChance] after the
+     * first five moves. Covers the
      * gap below `UCI_Elo`'s minimum (1320).
      */
     public data class SampledStockfish(

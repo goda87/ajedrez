@@ -3,7 +3,11 @@ package com.goda87.ajedrez.play.presentation
 import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chessboard.BoardUiState
+import com.goda87.ajedrez.play.domain.BotInfo
 import com.goda87.ajedrez.play.domain.LocalGame
+import com.goda87.ajedrez.play.domain.Opponent
+import com.goda87.ajedrez.play.domain.humanSides
+import com.goda87.ajedrez.play.domain.isBotTurn
 import com.goda87.ajedrez.play.domain.orientation
 
 /** The play screen always has a game (a fresh one at worst), so there is no loading or error state. */
@@ -14,17 +18,27 @@ internal data class PlayUiState(
     val status: GameStatusUi,
     val canUndo: Boolean,
     val rotateBoard: Boolean,
-)
+    /** Present when playing against a bot. */
+    val bot: BotOpponentUi? = null,
+) {
+    val isAgainstBot: Boolean get() = bot != null
+}
 
 internal data class MoveUi(val number: String?, val san: String, val isLast: Boolean)
 
 internal sealed interface GameStatusUi {
-    data class Turn(val side: Side, val inCheck: Boolean) : GameStatusUi
+    /** [isYourTurn]: against a bot, whether the person is to move. Always false in pass and play. */
+    data class Turn(val side: Side, val inCheck: Boolean, val isYourTurn: Boolean = false) : GameStatusUi
 
     data class Finished(val result: GameResult) : GameStatusUi
 }
 
-internal fun LocalGame.toUiState(): PlayUiState {
+internal data class BotOpponentUi(val bot: BotUi, val mood: BotMood)
+
+/** What the bot "says" above the board. */
+internal enum class BotMood { GREETING, THINKING, WAITING, WON, LOST, DRAW }
+
+internal fun LocalGame.toUiState(bots: List<BotInfo> = emptyList()): PlayUiState {
     val position = game.position
     val start = game.initialPosition
     val moves = game.sanMoves.mapIndexed { i, san ->
@@ -37,16 +51,42 @@ internal fun LocalGame.toUiState(): PlayUiState {
         }
         MoveUi(number = number, san = san, isLast = i == game.sanMoves.lastIndex)
     }
+    val botOpponent = opponent as? Opponent.Bot
     return PlayUiState(
         board = BoardUiState(
             position = position,
             orientation = orientation,
-            movableSides = if (game.isOver) emptySet() else Side.entries.toSet(),
+            movableSides = humanSides,
             lastMove = game.lastMove,
         ),
         moves = moves,
-        status = game.result?.let(GameStatusUi::Finished) ?: GameStatusUi.Turn(position.sideToMove, position.isCheck),
-        canUndo = game.moves.isNotEmpty() || game.isOver,
+        status = game.result?.let(GameStatusUi::Finished) ?: GameStatusUi.Turn(
+            side = position.sideToMove,
+            inCheck = position.isCheck,
+            isYourTurn = botOpponent != null && position.sideToMove == botOpponent.humanSide,
+        ),
+        canUndo = (game.moves.isNotEmpty() || game.isOver) && !isBotTurn,
         rotateBoard = rotateBoard,
+        bot = botOpponent?.let { bot ->
+            val elo = bots.firstOrNull { it.id == bot.botId }?.approxElo ?: 0
+            BotOpponentUi(botUi(bot.botId, elo), moodOf(bot))
+        },
     )
+}
+
+private fun LocalGame.moodOf(bot: Opponent.Bot): BotMood {
+    val result = game.result
+    return when {
+        result != null -> when (result.winner) {
+            bot.botSide -> BotMood.WON
+            null -> BotMood.DRAW
+            else -> BotMood.LOST
+        }
+
+        isBotTurn -> BotMood.THINKING
+
+        game.moves.size < 2 -> BotMood.GREETING
+
+        else -> BotMood.WAITING
+    }
 }

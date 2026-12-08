@@ -36,19 +36,27 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.Move
+import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chessboard.ChessBoard
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.theme.AppTheme
+import com.goda87.ajedrez.navigation.Navigator
+import com.goda87.ajedrez.play.domain.BotInfo
 import com.goda87.ajedrez.play.domain.LocalGame
+import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.presentation.resources.Res
+import com.goda87.ajedrez.play.presentation.resources.play_bot_draw
+import com.goda87.ajedrez.play.presentation.resources.play_bot_lost
+import com.goda87.ajedrez.play.presentation.resources.play_bot_thinking
+import com.goda87.ajedrez.play.presentation.resources.play_bot_won
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_draw
-import com.goda87.ajedrez.play.presentation.resources.play_confirm_new_game
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_no
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_resign
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_yes
 import com.goda87.ajedrez.play.presentation.resources.play_new_game
 import com.goda87.ajedrez.play.presentation.resources.play_no_moves_yet
 import com.goda87.ajedrez.play.presentation.resources.play_offer_draw
+import com.goda87.ajedrez.play.presentation.resources.play_rematch
 import com.goda87.ajedrez.play.presentation.resources.play_resign
 import com.goda87.ajedrez.play.presentation.resources.play_rotate_board
 import com.goda87.ajedrez.play.presentation.resources.play_title
@@ -57,7 +65,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal fun EntryProviderScope<NavKey>.playScreen() {
+internal fun EntryProviderScope<NavKey>.playScreen(navigator: Navigator) {
     entry<PlayRoute> {
         val viewModel: PlayViewModel = metroViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -68,7 +76,8 @@ internal fun EntryProviderScope<NavKey>.playScreen() {
                 onUndo = viewModel::onUndo,
                 onResign = viewModel::onResign,
                 onAgreeDraw = viewModel::onAgreeDraw,
-                onNewGame = viewModel::onNewGame,
+                onNewGame = { navigator.navigate(NewGameRoute) },
+                onRematch = viewModel::onRematch,
                 onRotateBoardChange = viewModel::onRotateBoardChange,
             ),
         )
@@ -81,6 +90,7 @@ internal data class PlayActions(
     val onResign: () -> Unit = {},
     val onAgreeDraw: () -> Unit = {},
     val onNewGame: () -> Unit = {},
+    val onRematch: () -> Unit = {},
     val onRotateBoardChange: (Boolean) -> Unit = {},
 )
 
@@ -88,7 +98,6 @@ internal data class PlayActions(
 private enum class Confirmation(val question: StringResource) {
     RESIGN(Res.string.play_confirm_resign),
     DRAW(Res.string.play_confirm_draw),
-    NEW_GAME(Res.string.play_confirm_new_game),
 }
 
 @Composable
@@ -108,6 +117,7 @@ internal fun PlayScreen(state: PlayUiState, actions: PlayActions, modifier: Modi
                 }
             } else {
                 Column(verticalArrangement = spacing) {
+                    state.bot?.let { BotHeader(it) }
                     StatusText(state.status)
                     ChessBoard(
                         state.board,
@@ -128,7 +138,6 @@ internal fun PlayScreen(state: PlayUiState, actions: PlayActions, modifier: Modi
                 when (confirmation) {
                     Confirmation.RESIGN -> actions.onResign()
                     Confirmation.DRAW -> actions.onAgreeDraw()
-                    Confirmation.NEW_GAME -> actions.onNewGame()
                 }
             },
             onDismiss = { pending = null },
@@ -143,32 +152,65 @@ private fun ColumnScope.GamePanel(
     confirm: (Confirmation) -> Unit,
     wide: Boolean,
 ) {
-    if (wide) StatusText(state.status)
+    if (wide) {
+        state.bot?.let { BotHeader(it) }
+        StatusText(state.status)
+    }
     MoveList(state.moves, wide)
     val isOver = state.status is GameStatusUi.Finished
     Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
         OutlinedButton(onClick = actions.onUndo, enabled = state.canUndo, modifier = Modifier.testTag("undo")) {
             Text(stringResource(Res.string.play_undo))
         }
-        OutlinedButton(onClick = { confirm(Confirmation.DRAW) }, enabled = !isOver) {
-            Text(stringResource(Res.string.play_offer_draw))
+        // A bot cannot agree to a draw (yet): the person can resign or play on.
+        if (!state.isAgainstBot) {
+            OutlinedButton(onClick = { confirm(Confirmation.DRAW) }, enabled = !isOver) {
+                Text(stringResource(Res.string.play_offer_draw))
+            }
         }
         OutlinedButton(onClick = { confirm(Confirmation.RESIGN) }, enabled = !isOver) {
             Text(stringResource(Res.string.play_resign))
         }
     }
-    if (isOver) {
-        Button(onClick = actions.onNewGame, modifier = Modifier.testTag("new_game")) {
-            Text(stringResource(Res.string.play_new_game))
+    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        if (isOver) {
+            Button(onClick = actions.onRematch, modifier = Modifier.testTag("rematch")) {
+                Text(stringResource(Res.string.play_rematch))
+            }
         }
-    } else {
-        TextButton(onClick = { confirm(Confirmation.NEW_GAME) }, enabled = state.moves.isNotEmpty()) {
+        // Starting another game never loses this one: it goes to the archive.
+        TextButton(onClick = actions.onNewGame, modifier = Modifier.testTag("new_game")) {
             Text(stringResource(Res.string.play_new_game))
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(Res.string.play_rotate_board), modifier = Modifier.weight(1f))
-        Switch(checked = state.rotateBoard, onCheckedChange = actions.onRotateBoardChange)
+    if (!state.isAgainstBot) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.play_rotate_board), modifier = Modifier.weight(1f))
+            Switch(checked = state.rotateBoard, onCheckedChange = actions.onRotateBoardChange)
+        }
+    }
+}
+
+@Composable
+private fun BotHeader(opponent: BotOpponentUi) {
+    val name = stringResource(opponent.bot.name)
+    val says = when (opponent.mood) {
+        BotMood.GREETING, BotMood.WAITING -> stringResource(opponent.bot.line)
+        BotMood.THINKING -> stringResource(Res.string.play_bot_thinking, name)
+        BotMood.WON -> stringResource(Res.string.play_bot_won)
+        BotMood.LOST -> stringResource(Res.string.play_bot_lost)
+        BotMood.DRAW -> stringResource(Res.string.play_bot_draw)
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.testTag("bot_header"),
+    ) {
+        BotAvatar(opponent.bot)
+        Column {
+            Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(says, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("bot_says"))
+        }
     }
 }
 
@@ -232,4 +274,12 @@ private fun ConfirmDialog(question: String, onConfirm: () -> Unit, onDismiss: ()
 private fun PlayScreenPreview() {
     val game = listOf("e4", "e5", "Nf3", "Nc6", "Bb5").fold(Game.new()) { g, m -> g.playSan(m) }
     AppTheme { PlayScreen(LocalGame(game).toUiState(), PlayActions()) }
+}
+
+@Preview
+@Composable
+private fun PlayScreenAgainstBotPreview() {
+    val game = listOf("e4", "e5", "Nf3").fold(Game.new()) { g, m -> g.playSan(m) }
+    val local = LocalGame(game, opponent = Opponent.Bot("owl", Side.BLACK))
+    AppTheme { PlayScreen(local.toUiState(listOf(BotInfo("owl", 650))), PlayActions()) }
 }

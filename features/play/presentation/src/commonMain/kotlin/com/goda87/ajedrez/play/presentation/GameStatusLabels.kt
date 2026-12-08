@@ -17,12 +17,14 @@ import com.goda87.ajedrez.play.presentation.resources.play_result_timeout_black
 import com.goda87.ajedrez.play.presentation.resources.play_result_timeout_white
 import com.goda87.ajedrez.play.presentation.resources.play_turn_black
 import com.goda87.ajedrez.play.presentation.resources.play_turn_white
+import com.goda87.ajedrez.play.presentation.resources.play_your_turn
 import org.jetbrains.compose.resources.StringResource
 
 internal val GameStatusUi.label: StringResource
     get() = when (this) {
         is GameStatusUi.Turn -> when {
             inCheck -> Res.string.play_check
+            isYourTurn -> Res.string.play_your_turn
             side == Side.WHITE -> Res.string.play_turn_white
             else -> Res.string.play_turn_black
         }

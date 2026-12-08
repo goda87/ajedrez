@@ -57,11 +57,14 @@ public data class BotProfile(
 - [x] `FakeChessEngine` / `FakeUciBackend` en `commonTest`.
 
 ### 2.3 Galería de bots (UI)
-- [ ] 8–10 personajes con avatar, nombre, frase y Elo orientativo (≈ 150, 300, 450, 650, 850, 1100, 1350, 1600,
-      2000, 2500+).
-- [ ] Elegir color (blancas/negras/aleatorio) y si el entrenador está activo (fase 3).
-- [ ] El bot "piensa" un tiempo humano variable (no responde instantáneo).
-- [ ] Frases del personaje en momentos clave (inicio, jaque, victoria, derrota) — texto fijo, divertido.
+- [x] 11 personajes con nombre, frase y Elo orientativo (≈ 150 … 2500 y "a tope"). Avatar provisional: círculo de
+      color con la inicial, hasta decidir personajes e ilustraciones.
+- [x] Elegir color (blancas/negras/al azar). Un toque en el bot empieza la partida.
+- [ ] Interruptor "entrenador activo" (fase 3).
+- [x] El bot "piensa" un tiempo humano variable (no responde instantáneo).
+- [x] Frases en momentos clave: saludo, pensando, victoria, derrota, tablas. Pendiente: frases de jaque y frases
+      propias de cada personaje.
+- [x] "Otra vez" (revancha con el mismo bot y colores) al terminar.
 
 ### 2.4 Calibración
 - [ ] `tools/bot-arena`: módulo JVM que enfrenta bots entre sí y con Stockfish `UCI_Elo=1320` (N partidas, salida

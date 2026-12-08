@@ -11,6 +11,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,8 +38,10 @@ internal class StoredLocalGameRepository(
 
     override suspend fun save(game: LocalGame) {
         _current.value = game
-        val encoded = json.encodeToString(StoredLocalGameDto(game.game.toDto(), game.rotateBoard))
-        withContext(ioDispatcher) { store.putString(KEY_CURRENT, encoded) }
+        val encoded = json.encodeToString(game.toDto())
+        // The in-memory value is already visible, so the disk must follow even if the caller is cancelled now
+        // (the play screen collects `current` with collectLatest, which cancels the very coroutine that saved).
+        withContext(ioDispatcher + NonCancellable) { store.putString(KEY_CURRENT, encoded) }
     }
 
     override suspend fun archived(): List<Game> = withContext(ioDispatcher) {
@@ -46,7 +49,7 @@ internal class StoredLocalGameRepository(
     }
 
     override suspend fun archive(game: Game) {
-        withContext(ioDispatcher) {
+        withContext(ioDispatcher + NonCancellable) {
             val updated = (listOf(game.toDto()) + readArchive()).take(MAX_ARCHIVED)
             store.putString(KEY_ARCHIVE, json.encodeToString(updated))
         }
@@ -55,8 +58,7 @@ internal class StoredLocalGameRepository(
     private fun loadCurrent(): LocalGame {
         val stored = store.getString(KEY_CURRENT) ?: return LocalGame()
         return decodeOrNull("current game") {
-            val dto = json.decodeFromString<StoredLocalGameDto>(stored)
-            LocalGame(dto.game.toGame(), dto.rotateBoard)
+            json.decodeFromString<StoredLocalGameDto>(stored).toLocalGame()
         } ?: LocalGame()
     }
 

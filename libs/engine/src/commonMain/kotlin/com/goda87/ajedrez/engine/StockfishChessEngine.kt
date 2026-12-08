@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 @ContributesBinding(AppScope::class)
 public class StockfishChessEngine(
     private val backend: UciBackend,
-    @param:DefaultDispatcher dispatcher: CoroutineDispatcher,
+    @DefaultDispatcher dispatcher: CoroutineDispatcher,
 ) : ChessEngine {
     // Searches run here rather than in the caller, so a cancelled caller can stop the engine and wait for it.
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)

@@ -23,16 +23,17 @@ internal class SampledStockfishBot(
 ) : ChessBot {
     override suspend fun chooseMove(game: Game): Move {
         val position = game.position
-        if (random.nextDouble() < strategy.blunderChance) return position.legalMoves.random(random)
+        // No random slips in the opening: a club player does not open with a4 or Nh3, they blunder later.
+        val canBlunder = game.moves.size >= OPENING_PLIES
+        if (canBlunder && random.nextDouble() < strategy.blunderChance) return position.legalMoves.random(random)
         val lines = engine.analyse(position, SearchLimits(depth = strategy.depth), strategy.lines)
         if (lines.isEmpty()) return position.legalMoves.random(random)
-        return Softmax.pick(
-            lines.map {
-                it.firstMove to it.score.toCentipawns()
-            },
-            strategy.temperatureCentipawns,
-            random,
-        )
+        val scored = lines.map { it.firstMove to it.score.toCentipawns() }
+        return Softmax.pick(scored, strategy.temperatureCentipawns, random)
+    }
+
+    private companion object {
+        const val OPENING_PLIES = 10
     }
 }
 

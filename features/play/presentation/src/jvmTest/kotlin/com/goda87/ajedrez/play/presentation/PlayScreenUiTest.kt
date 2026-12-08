@@ -3,18 +3,36 @@ package com.goda87.ajedrez.play.presentation
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.Move
+import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.designsystem.theme.AppTheme
+import com.goda87.ajedrez.play.domain.BotInfo
 import com.goda87.ajedrez.play.domain.LocalGame
+import com.goda87.ajedrez.play.domain.Opponent
+import com.goda87.ajedrez.play.presentation.resources.Res
+import com.goda87.ajedrez.play.presentation.resources.bot_owl_name
+import com.goda87.ajedrez.play.presentation.resources.play_bot_thinking
+import com.goda87.ajedrez.play.presentation.resources.play_bot_won
+import com.goda87.ajedrez.play.presentation.resources.play_offer_draw
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+
+/** Expected texts come from the same resources, so the tests pass in any locale. */
+private fun text(resource: StringResource): String = runBlocking { getString(resource) }
 
 @OptIn(ExperimentalTestApi::class)
 class PlayScreenUiTest {
+    private val foolsMate = listOf("f3", "e5", "g4", "Qh4#").fold(Game.new()) { g, m -> g.playSan(m) }
+
     @Test
     fun boardMovesReachTheActions() = runComposeUiTest {
         val moves = mutableListOf<Move>()
@@ -26,12 +44,44 @@ class PlayScreenUiTest {
     }
 
     @Test
-    fun finishedGameOffersANewGameDirectly() = runComposeUiTest {
+    fun finishedGameOffersRematchAndNewGame() = runComposeUiTest {
         var newGames = 0
-        val mated = listOf("f3", "e5", "g4", "Qh4#").fold(Game.new()) { g, m -> g.playSan(m) }
-        setContent { AppTheme { PlayScreen(LocalGame(mated).toUiState(), PlayActions(onNewGame = { newGames++ })) } }
+        var rematches = 0
+        setContent {
+            AppTheme {
+                PlayScreen(
+                    LocalGame(foolsMate).toUiState(),
+                    PlayActions(onNewGame = { newGames++ }, onRematch = { rematches++ }),
+                )
+            }
+        }
         onNodeWithTag("undo").assertIsEnabled()
         onNodeWithTag("new_game").performClick()
+        onNodeWithTag("rematch").performClick()
         assertEquals(1, newGames)
+        assertEquals(1, rematches)
+    }
+
+    @Test
+    fun botThatWonSaysSoAndThePersonCannotMove() = runComposeUiTest {
+        val moves = mutableListOf<Move>()
+        val local = LocalGame(foolsMate, opponent = Opponent.Bot("owl", Side.BLACK))
+        setContent {
+            AppTheme { PlayScreen(local.toUiState(listOf(BotInfo("owl", 650))), PlayActions(onMove = { moves += it })) }
+        }
+        onNodeWithTag("bot_says").assertTextEquals(text(Res.string.play_bot_won))
+        onNodeWithTag("square_a2").performClick()
+        onNodeWithTag("square_a3").performClick()
+        assertEquals(emptyList(), moves)
+    }
+
+    @Test
+    fun thinkingBotLocksUndoAndHidesDraw() = runComposeUiTest {
+        val local = LocalGame(Game.new().playSan("e4"), opponent = Opponent.Bot("owl", Side.BLACK))
+        setContent { AppTheme { PlayScreen(local.toUiState(), PlayActions()) } }
+        val name = text(Res.string.bot_owl_name)
+        onNodeWithTag("bot_says").assertTextEquals(runBlocking { getString(Res.string.play_bot_thinking, name) })
+        onNodeWithTag("undo").assertIsNotEnabled()
+        onNodeWithText(text(Res.string.play_offer_draw)).assertDoesNotExist()
     }
 }
