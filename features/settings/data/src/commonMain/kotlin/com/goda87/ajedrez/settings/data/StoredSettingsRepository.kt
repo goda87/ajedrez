@@ -9,6 +9,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,7 +31,8 @@ internal class StoredSettingsRepository(
 
     override suspend fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
-        withContext(ioDispatcher) { store.putString(KEY_THEME_MODE, mode.name) }
+        // Same contract as the in-memory update before it: once visible, it reaches the disk.
+        withContext(ioDispatcher + NonCancellable) { store.putString(KEY_THEME_MODE, mode.name) }
     }
 
     private companion object {
