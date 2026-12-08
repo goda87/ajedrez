@@ -113,6 +113,7 @@ libs/api-client     Ktor client for the backend, on top of libs/network; enforce
 libs/storage ✅      KeyValueStore + per-platform implementations, provided by each shell's graph factory
 libs/parental       Parental PIN/password (hashed), ParentalGate, OnlineAccessGate — offline-only by default
 features/play ✅      Local pass-and-play and games vs bots (tab "Jugar")
+features/profiles     Local player profiles (several children per device): "¿Quién juega?", management, per-profile data
 features/review     Post-game review with the coach
 features/puzzles    Lichess puzzles + lessons
 features/account    Invitation redeem, family profiles, linked devices
