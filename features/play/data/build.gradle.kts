@@ -12,6 +12,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.features.play.domain)
+            implementation(projects.libs.engine)
             implementation(projects.libs.coroutines)
             implementation(projects.libs.logging)
             implementation(projects.libs.storage)

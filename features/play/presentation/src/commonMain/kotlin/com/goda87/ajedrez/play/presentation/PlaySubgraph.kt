@@ -22,7 +22,7 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 
-/** The "Jugar" tab: a pass-and-play game on this device. */
+/** The "Jugar" tab: a game on this device, against a person or a bot. */
 @Serializable
 public data object PlayRoute : NavKey
 
@@ -31,12 +31,14 @@ public data object PlayRoute : NavKey
 internal class PlaySubgraph : SubgraphContributor {
     context(scope: EntryProviderScope<NavKey>)
     override fun contribute(navigator: Navigator) {
-        scope.playScreen()
+        scope.playScreen(navigator)
+        scope.newGameScreen(navigator)
     }
 
     override val routeSerializers: SerializersModule = SerializersModule {
         polymorphic(NavKey::class) {
             subclass(PlayRoute::class)
+            subclass(NewGameRoute::class)
         }
     }
 }

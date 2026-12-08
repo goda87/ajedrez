@@ -3,6 +3,8 @@ package com.goda87.ajedrez.play.data
 import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Side
+import com.goda87.ajedrez.play.domain.LocalGame
+import com.goda87.ajedrez.play.domain.Opponent
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,6 +22,27 @@ internal data class StoredGameDto(
 internal data class StoredLocalGameDto(
     val game: StoredGameDto,
     val rotateBoard: Boolean = true,
+    /** `null` = pass and play (also what games saved before bots existed decode to). */
+    val bot: StoredBotDto? = null,
+)
+
+/** [botId] is a `BotCatalog` id; [botSide] a `Side` name. */
+@Serializable
+internal data class StoredBotDto(val botId: String, val botSide: String)
+
+internal fun LocalGame.toDto(): StoredLocalGameDto = StoredLocalGameDto(
+    game = game.toDto(),
+    rotateBoard = rotateBoard,
+    bot = (opponent as? Opponent.Bot)?.let { StoredBotDto(it.botId, it.botSide.name) },
+)
+
+internal fun StoredLocalGameDto.toLocalGame(): LocalGame = LocalGame(
+    game = game.toGame(),
+    rotateBoard = rotateBoard,
+    opponent = bot?.let { stored ->
+        val side = Side.entries.firstOrNull { it.name == stored.botSide }
+        side?.let { Opponent.Bot(stored.botId, it) }
+    } ?: Opponent.Human,
 )
 
 internal fun Game.toDto(): StoredGameDto = StoredGameDto(

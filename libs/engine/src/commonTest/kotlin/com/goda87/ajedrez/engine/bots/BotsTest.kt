@@ -81,8 +81,8 @@ class BotsTest {
 
     @Test
     fun sampledBotPicksAmongEngineLines() = runTest {
-        val e4 = Move.parseUci("e2e4")!!
-        val d4 = Move.parseUci("d2d4")!!
+        val e4 = requireNotNull(Move.parseUci("e2e4"))
+        val d4 = requireNotNull(Move.parseUci("d2d4"))
         val engine = FakeChessEngine {
             listOf(
                 EngineLine(listOf(e4), EngineScore.Centipawns(40), 6),
@@ -90,6 +90,14 @@ class BotsTest {
             )
         }
         val bot = SampledStockfishBot(engine, BotStrategy.SampledStockfish(6, 2, 10.0, 0.0), Random(3))
+        assertEquals(e4, bot.chooseMove(Game.new()))
+    }
+
+    @Test
+    fun sampledBotDoesNotBlunderInTheOpening() = runTest {
+        val e4 = requireNotNull(Move.parseUci("e2e4"))
+        val engine = FakeChessEngine { listOf(EngineLine(listOf(e4), EngineScore.Centipawns(40), 6)) }
+        val bot = SampledStockfishBot(engine, BotStrategy.SampledStockfish(6, 1, 10.0, blunderChance = 1.0), Random(3))
         assertEquals(e4, bot.chooseMove(Game.new()))
     }
 

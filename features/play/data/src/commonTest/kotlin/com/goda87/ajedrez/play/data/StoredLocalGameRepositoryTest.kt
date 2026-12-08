@@ -6,11 +6,15 @@ import com.goda87.ajedrez.chess.Position
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.logging.NoOpLogger
 import com.goda87.ajedrez.play.domain.LocalGame
+import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.storage.InMemoryKeyValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 class StoredLocalGameRepositoryTest {
@@ -26,6 +30,31 @@ class StoredLocalGameRepositoryTest {
         val saved = LocalGame(game("e4", "e5", "Nf3"), rotateBoard = false)
         repository().save(saved)
         assertEquals(saved, repository().current.value)
+    }
+
+    @Test
+    fun saveIsWrittenEvenIfTheCallerIsCancelledRightAfterTheUpdate() = runTest {
+        // The play screen observes `current` with collectLatest: the new value cancels the coroutine that saved it.
+        val repository = repository()
+        val saved = LocalGame(game("e4"))
+        // Runs up to the switch to the IO dispatcher, then gets cancelled before the write is dispatched.
+        val saving = launch(start = CoroutineStart.UNDISPATCHED) { repository.save(saved) }
+        saving.cancel()
+        advanceUntilIdle()
+        assertEquals(saved, repository().current.value)
+    }
+
+    @Test
+    fun botOpponentSurvivesARestart() = runTest {
+        val saved = LocalGame(game("e4"), opponent = Opponent.Bot("owl", Side.BLACK))
+        repository().save(saved)
+        assertEquals(saved, repository().current.value)
+    }
+
+    @Test
+    fun gamesSavedBeforeBotsAreAgainstAHuman() = runTest {
+        store.putString("play.current", """{"game":{"initialFen":"${Position.START_FEN}","moves":["e2e4"]}}""")
+        assertEquals(Opponent.Human, repository().current.value.opponent)
     }
 
     @Test
