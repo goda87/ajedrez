@@ -43,6 +43,7 @@ kotlin {
                 api(projects.features.profiles.data)
                 api(projects.features.profiles.domain)
                 api(projects.features.profiles.presentation)
+                api(projects.features.credits.presentation)
                 api(projects.features.settings.data)
                 api(projects.features.settings.domain)
                 api(projects.features.settings.presentation)
