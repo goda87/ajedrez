@@ -39,11 +39,15 @@ import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.Move
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chessboard.ChessBoard
+import com.goda87.ajedrez.coach.Motifs
+import com.goda87.ajedrez.coach.MoveClass
+import com.goda87.ajedrez.coach.MoveContext
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.navigation.TopBarAction
 import com.goda87.ajedrez.play.domain.BotInfo
+import com.goda87.ajedrez.play.domain.CoachSettings
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.presentation.resources.Res
@@ -81,6 +85,11 @@ internal fun EntryProviderScope<NavKey>.playScreen(navigator: Navigator, topBarA
                 onNewGame = { navigator.navigate(NewGameRoute) },
                 onRematch = viewModel::onRematch,
                 onRotateBoardChange = viewModel::onRotateBoardChange,
+                coach = CoachActions(
+                    onHint = viewModel::onHint,
+                    onUndo = viewModel::onUndo,
+                    onKeep = viewModel::onKeepMove,
+                ),
             ),
             topBarActions = { topBarActions.forEach { it.Content() } },
         )
@@ -95,6 +104,7 @@ internal data class PlayActions(
     val onNewGame: () -> Unit = {},
     val onRematch: () -> Unit = {},
     val onRotateBoardChange: (Boolean) -> Unit = {},
+    val coach: CoachActions = CoachActions(),
 )
 
 /** Actions that ask for confirmation first. */
@@ -127,14 +137,12 @@ internal fun PlayScreen(
                     }
                 }
             } else {
-                Column(verticalArrangement = spacing) {
+                // Scrolls: the board is always a full-width square, and the coach, the moves and the buttons go
+                // below it. Squeezing them into the screen height made them overlap the board.
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = spacing) {
                     state.bot?.let { BotHeader(it) }
                     StatusText(state.status)
-                    ChessBoard(
-                        state.board,
-                        onMove = actions.onMove,
-                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                    )
+                    ChessBoard(state.board, onMove = actions.onMove, modifier = Modifier.fillMaxWidth())
                     GamePanel(state, actions, confirm, wide = false)
                 }
             }
@@ -167,6 +175,7 @@ private fun ColumnScope.GamePanel(
         state.bot?.let { BotHeader(it) }
         StatusText(state.status)
     }
+    state.coach?.let { CoachPanel(it, actions.coach) }
     MoveList(state.moves, wide)
     val isOver = state.status is GameStatusUi.Finished
     Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
@@ -298,4 +307,20 @@ private fun PlayScreenAgainstBotPreview() {
     val game = listOf("e4", "e5", "Nf3").fold(Game.new()) { g, m -> g.playSan(m) }
     val local = LocalGame(game, opponent = Opponent.Bot("owl", Side.BLACK))
     AppTheme { PlayScreen(local.toUiState(listOf(BotInfo("owl", 650))), PlayActions()) }
+}
+
+@Preview
+@Composable
+private fun PlayScreenCoachWarningPreview() {
+    // 1. e4 e5 2. Qh5 Nc6 3. Qxe5+??: the coach stops the game before the bot takes the queen.
+    val game = listOf("e4", "e5", "Qh5", "Nc6", "Qxe5+").fold(Game.new()) { g, m -> g.playSan(m) }
+    val local = LocalGame(game, opponent = Opponent.Bot("owl", Side.BLACK))
+    val hanging = Motifs.detect(MoveContext(game.positions[4], game.moves[4])).first { !it.isGood }
+    val coach = CoachState(message = CoachMessage.Warning(MoveClass.BLUNDER, hanging), messageGame = game)
+    AppTheme {
+        PlayScreen(
+            local.toUiState(listOf(BotInfo("owl", 650))).withCoach(local, CoachSettings.forChild, coach),
+            PlayActions(),
+        )
+    }
 }

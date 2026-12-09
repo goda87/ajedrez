@@ -62,6 +62,16 @@ comérselo. ¿Puedes protegerlo o moverlo?"*
 - **Pistas progresivas** (botón 💡): 1) qué pieza mover → 2) resalta zona/casilla → 3) flecha con la jugada.
 - **Amenazas** (opcional): flecha roja a la pieza propia atacada sin defensa.
 - **Personaje entrenador** con avatar y bocadillo de texto; nunca bloquea el tablero.
+- [x] Hecho para las partidas **contra un bot** (`CoachTurns`, `CoachPanel`, plantillas en `strings.xml`).
+  - Ajustes por jugador (`play.coach`):
+    - Activado por defecto en perfiles de niño y desactivado en adultos; los adultos, además, sin avisos.
+    - Aviso por defecto: solo errores graves. Amenazas: apagadas.
+    - Interruptor en Nueva partida; el resto, en Ajustes › Entrenador.
+  - La jugada del niño se revisa **antes** de que el bot responda; mientras hay un aviso, el bot espera.
+  - Las buenas jugadas reciben elogio, con el motivo si lo hay (desarrollo, horquilla…).
+  - Personaje provisional: «Profe Peón» (círculo con inicial), hasta tener ilustraciones.
+  - Probado en el emulador con Stockfish: 2. Aa6?? dispara el aviso «El peón rival puede capturar tu alfil en a6».
+  - Pendiente: el entrenador en la partida a dos, para cada jugador con perfil.
 
 ### 3.4 Revisión de partida (`features/review`)
 - Lista de jugadas con iconos de clasificación, gráfico de evaluación, precisión de cada jugador.

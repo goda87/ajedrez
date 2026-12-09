@@ -23,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +44,7 @@ import com.goda87.ajedrez.play.domain.BotProgress
 import com.goda87.ajedrez.play.domain.BotRecord
 import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.presentation.resources.Res
+import com.goda87.ajedrez.play.presentation.resources.coach_settings_enabled
 import com.goda87.ajedrez.play.presentation.resources.play_bot_beaten
 import com.goda87.ajedrez.play.presentation.resources.play_bot_elo
 import com.goda87.ajedrez.play.presentation.resources.play_bot_next
@@ -86,6 +88,7 @@ internal fun EntryProviderScope<NavKey>.newGameScreen(navigator: Navigator) {
                 onPlayerChange = viewModel::onPlayerChange,
                 onPassAndPlay = viewModel::onPassAndPlay,
                 onBotChosen = viewModel::onBotChosen,
+                onCoachChange = viewModel::onCoachChange,
             ),
         )
     }
@@ -99,6 +102,7 @@ internal data class NewGameActions(
     val onPassAndPlay: () -> Unit = {},
     /** The bot's id and its name as shown. */
     val onBotChosen: (String, String) -> Unit = { _, _ -> },
+    val onCoachChange: (Boolean) -> Unit = {},
 )
 
 /** One tap starts the game: big targets, few words, for children. */
@@ -152,6 +156,7 @@ internal fun NewGameScreen(state: NewGameUiState, actions: NewGameActions, modif
                 )
             }
             item { SidePicker(state.humanSide, actions.onSideChange) }
+            item { CoachSwitch(state.coachEnabled, actions.onCoachChange) }
             items(state.bots, key = { it.id }) { bot ->
                 val name = stringResource(bot.name)
                 BotCard(
@@ -183,6 +188,15 @@ private fun PlayerPicker(side: Side, state: NewGameUiState, onChange: (Side, Str
                 )
             }
         }
+    }
+}
+
+/** The coach helps in games against the bots; the rest of its settings live in Ajustes › Entrenador. */
+@Composable
+private fun CoachSwitch(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(Res.string.coach_settings_enabled), modifier = Modifier.weight(1f))
+        Switch(checked = enabled, onCheckedChange = onChange, modifier = Modifier.testTag("coach_switch"))
     }
 }
 

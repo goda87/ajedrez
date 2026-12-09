@@ -40,7 +40,7 @@ internal object MissedMateInOneDetector : MotifDetector {
     override fun detect(context: MoveContext): List<Motif> {
         if (context.after.isCheckmate) return emptyList()
         val mate = context.before.legalMoves.firstOrNull(context.before::isMateAfter) ?: return emptyList()
-        return listOf(Motif.MissedMateInOne(mate))
+        return listOf(Motif.MissedMateInOne(mate, checkNotNull(context.before[mate.from]).type))
     }
 }
 
@@ -48,7 +48,7 @@ internal object AllowedMateInOneDetector : MotifDetector {
     override fun detect(context: MoveContext): List<Motif> {
         val after = context.after
         val mate = after.legalMoves.firstOrNull(after::isMateAfter) ?: return emptyList()
-        return listOf(Motif.AllowedMateInOne(mate))
+        return listOf(Motif.AllowedMateInOne(mate, checkNotNull(after[mate.from]).type))
     }
 }
 
@@ -59,7 +59,9 @@ internal object HangingPieceDetector : MotifDetector {
         return after.pieces
             .filter { (_, piece) -> piece.side == context.mover && piece.type != PieceType.KING }
             .mapNotNull { (square, piece) ->
-                after.capturableForProfit(square)?.let { capture -> Motif.HangingPiece(square, piece, capture.from) }
+                after.capturableForProfit(square)?.let { capture ->
+                    Motif.HangingPiece(square, piece, capture.from, checkNotNull(after[capture.from]).type)
+                }
             }
             .maxByOrNull { it.piece.type.worth }
             ?.let(::listOf)
@@ -126,11 +128,11 @@ internal object PinAndSkewerDetector : MotifDetector {
                 when {
                     frontPiece.type != PieceType.KING && frontPiece.type.worth < behindPiece.type.worth &&
                         behindPiece.isValuable -> {
-                        Motif.Pin(from, front, behind)
+                        Motif.Pin(from, front, behind, frontPiece.type, behindPiece.type)
                     }
 
                     frontPiece.type.worth > behindPiece.type.worth && behindPiece.isValuable -> {
-                        Motif.Skewer(from, front, behind)
+                        Motif.Skewer(from, front, behind, frontPiece.type, behindPiece.type)
                     }
 
                     else -> {
@@ -156,7 +158,14 @@ internal object DiscoveredAttackDetector : MotifDetector {
                 if (!wasBlocked) return@flatMap emptyList()
                 (after.attacks(square) - before.attacks(square).toSet())
                     .filter { target -> after[target]?.let { it.side != context.mover && it.isValuable } == true }
-                    .map { target -> Motif.DiscoveredAttack(square, target) }
+                    .map { target ->
+                        Motif.DiscoveredAttack(
+                            square,
+                            target,
+                            checkNotNull(after[square]).type,
+                            checkNotNull(after[target]).type,
+                        )
+                    }
             }
     }
 }

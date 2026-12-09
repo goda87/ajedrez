@@ -20,6 +20,8 @@ internal data class PlayUiState(
     val rotateBoard: Boolean,
     /** Present when playing against a bot. */
     val bot: BotOpponentUi? = null,
+    /** Present when playing against a bot with the coach on. */
+    val coach: CoachUi? = null,
 ) {
     val isAgainstBot: Boolean get() = bot != null
 }

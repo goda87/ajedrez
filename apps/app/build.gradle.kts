@@ -47,6 +47,7 @@ kotlin {
                 api(projects.features.settings.data)
                 api(projects.features.settings.domain)
                 api(projects.features.settings.presentation)
+                api(projects.libs.coach)
                 api(projects.libs.coroutines)
                 api(projects.libs.designsystem)
                 api(projects.libs.di)

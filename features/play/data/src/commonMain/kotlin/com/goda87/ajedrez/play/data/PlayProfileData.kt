@@ -17,13 +17,14 @@ internal object PlayKeys {
     const val CURRENT = "play.current"
     const val ARCHIVE = "play.archive"
     const val BOTS = "play.bots"
-    val all = listOf(CURRENT, ARCHIVE, BOTS)
+    const val COACH = "play.coach"
+    val all = listOf(CURRENT, ARCHIVE, BOTS, COACH)
 }
 
 /**
  * The play feature's part in profile lifecycles: the game played before profiles existed goes to the first
- * profile, and a deleted profile's games and bot results are deleted. Works on the store only, so it does not
- * depend on the repositories (which depend on the profiles).
+ * profile, and a deleted profile's games, bot results and coach settings are deleted. Works on the store only, so
+ * it does not depend on the repositories (which depend on the profiles).
  */
 @Inject
 @ContributesIntoSet(AppScope::class)

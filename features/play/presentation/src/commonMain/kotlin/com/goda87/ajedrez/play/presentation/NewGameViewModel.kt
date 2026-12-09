@@ -8,10 +8,12 @@ import com.goda87.ajedrez.play.domain.BotProgress
 import com.goda87.ajedrez.play.domain.ListBotsUseCase
 import com.goda87.ajedrez.play.domain.NewGameChoice
 import com.goda87.ajedrez.play.domain.ObserveBotProgressUseCase
+import com.goda87.ajedrez.play.domain.ObserveCoachSettingsUseCase
 import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
+import com.goda87.ajedrez.play.domain.UpdateCoachSettingsUseCase
 import com.goda87.ajedrez.profiles.domain.ObserveActiveProfileUseCase
 import com.goda87.ajedrez.profiles.domain.ObserveProfilesUseCase
 import dev.zacsweers.metro.AppScope
@@ -41,6 +43,8 @@ internal data class NewGameUiState(
     val players: Players = Players(),
     /** The active player's results against each bot, and the bot to try next. */
     val progress: BotProgress = BotProgress(),
+    /** The active player's coach, for games against the bots. */
+    val coachEnabled: Boolean = false,
 )
 
 internal sealed interface NewGameEvent {
@@ -57,6 +61,8 @@ internal class NewGameViewModel(
     observeProfiles: ObserveProfilesUseCase,
     observeActiveProfile: ObserveActiveProfileUseCase,
     observeBotProgress: ObserveBotProgressUseCase,
+    observeCoachSettings: ObserveCoachSettingsUseCase,
+    private val updateCoachSettings: UpdateCoachSettingsUseCase,
     private val startNewGame: StartNewGameUseCase,
     private val logger: Logger,
 ) : ViewModel() {
@@ -98,6 +104,24 @@ internal class NewGameViewModel(
         }
         viewModelScope.launch {
             observeBotProgress().collect { progress -> _state.update { it.copy(progress = progress) } }
+        }
+        viewModelScope.launch {
+            observeCoachSettings().collect { coach -> _state.update { it.copy(coachEnabled = coach.enabled) } }
+        }
+    }
+
+    fun onCoachChange(enabled: Boolean) {
+        viewModelScope.launch {
+            try {
+                updateCoachSettings { it.copy(enabled = enabled) }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (
+                @Suppress("TooGenericExceptionCaught") error: Exception,
+            ) {
+                // The switch stays as it was: it follows the stored settings.
+                logger.error(TAG, "Could not change the coach", error)
+            }
         }
     }
 

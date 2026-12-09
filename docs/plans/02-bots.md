@@ -63,7 +63,7 @@ public data class BotProfile(
 - [x] 11 personajes con nombre, frase y Elo orientativo (≈ 100 … 2350 y "a tope", medidos en la arena 2.4). Avatar provisional: círculo de
       color con la inicial, hasta decidir personajes e ilustraciones.
 - [x] Elegir color (blancas/negras/al azar). Un toque en el bot empieza la partida.
-- [ ] Interruptor "entrenador activo" (fase 3).
+- [x] Interruptor "entrenador activo" (fase 3). *(En Nueva partida, por jugador; ver plan 3.3.)*
 - [x] El bot "piensa" un tiempo humano variable (no responde instantáneo).
 - [x] Frases en momentos clave: saludo, pensando, jaque (dado y recibido), victoria, derrota, tablas. Cada
       personaje tiene su propia voz para su lema, el jaque que da, su victoria y su derrota.

@@ -14,6 +14,7 @@ import com.goda87.ajedrez.play.domain.EndGameUseCase
 import com.goda87.ajedrez.play.domain.ListBotsUseCase
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.LocalGameRepository
+import com.goda87.ajedrez.play.domain.ObserveCoachSettingsUseCase
 import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.PlayBotMoveUseCase
@@ -73,6 +74,8 @@ class PlayViewModelTest {
     }
 
     private val results = FakeBotResults()
+    private val coachSettings = FakeCoachSettings()
+    private var engine = ScriptedEngine()
 
     private fun viewModel() = PlayViewModel(
         ObserveLocalGameUseCase(repository),
@@ -84,6 +87,8 @@ class PlayViewModelTest {
         StartNewGameUseCase(repository),
         SetRotateBoardUseCase(repository),
         RecordBotResultUseCase(repository, results),
+        ObserveCoachSettingsUseCase(coachSettings),
+        coachWith(engine),
         NoOpLogger,
     )
 

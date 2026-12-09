@@ -30,12 +30,15 @@ class MotifDetectorsTest {
     fun missedMateInOne() {
         val d = MissedMateInOneDetector
         assertEquals(
-            listOf(Motif.MissedMateInOne(move("a1a8"))),
+            listOf(Motif.MissedMateInOne(move("a1a8"), PieceType.ROOK)),
             d.on(fen("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"), "g1f2"),
         )
         val scholar = after("e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6")
-        assertEquals(listOf(Motif.MissedMateInOne(move("h5f7"))), d.onSan(scholar, "d3"))
-        assertEquals(listOf(Motif.MissedMateInOne(move("d8h4"))), d.onSan(after("f3", "e5", "g4"), "Nc6"))
+        assertEquals(listOf(Motif.MissedMateInOne(move("h5f7"), PieceType.QUEEN)), d.onSan(scholar, "d3"))
+        assertEquals(
+            listOf(Motif.MissedMateInOne(move("d8h4"), PieceType.QUEEN)),
+            d.onSan(after("f3", "e5", "g4"), "Nc6"),
+        )
         // Negative: the mate was played; there was no mate.
         assertEquals(emptyList(), d.on(fen("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"), "a1a8"))
         assertEquals(emptyList(), d.onSan(Position.START, "e4"))
@@ -44,14 +47,14 @@ class MotifDetectorsTest {
     @Test
     fun allowedMateInOne() {
         val d = AllowedMateInOneDetector
-        assertEquals(listOf(Motif.AllowedMateInOne(move("d8h4"))), d.onSan(after("f3", "e5"), "g4"))
+        assertEquals(listOf(Motif.AllowedMateInOne(move("d8h4"), PieceType.QUEEN)), d.onSan(after("f3", "e5"), "g4"))
         assertEquals(
-            listOf(Motif.AllowedMateInOne(move("h5f7"))),
+            listOf(Motif.AllowedMateInOne(move("h5f7"), PieceType.QUEEN)),
             d.onSan(after("e4", "e5", "Bc4", "Nc6", "Qh5"), "Nf6"),
         )
         // A pawn move elsewhere leaves the back rank weak.
         val backRank = fen("6k1/5ppp/8/1p6/8/8/5PPP/R5K1 b - - 0 1")
-        assertEquals(listOf(Motif.AllowedMateInOne(move("a1a8"))), d.on(backRank, "b5b4"))
+        assertEquals(listOf(Motif.AllowedMateInOne(move("a1a8"), PieceType.ROOK)), d.on(backRank, "b5b4"))
         // Negative: an ordinary opening move; making luft keeps the back rank safe.
         assertEquals(emptyList(), d.onSan(Position.START, "e4"))
         assertEquals(emptyList(), d.on(backRank, "h7h6"))
@@ -62,11 +65,11 @@ class MotifDetectorsTest {
     @Test
     fun hangingPiece() {
         val d = HangingPieceDetector
-        val bishop = Motif.HangingPiece(sq("a6"), Piece(Side.WHITE, PieceType.BISHOP), sq("b7"))
+        val bishop = Motif.HangingPiece(sq("a6"), Piece(Side.WHITE, PieceType.BISHOP), sq("b7"), PieceType.PAWN)
         assertEquals(listOf(bishop), d.onSan(after("e4", "e5"), "Ba6"))
-        val queen = Motif.HangingPiece(sq("e5"), Piece(Side.WHITE, PieceType.QUEEN), sq("c6"))
+        val queen = Motif.HangingPiece(sq("e5"), Piece(Side.WHITE, PieceType.QUEEN), sq("c6"), PieceType.KNIGHT)
         assertEquals(listOf(queen), d.onSan(after("e4", "e5", "Qh5", "Nc6"), "Qxe5+"))
-        val pawn = Motif.HangingPiece(sq("e5"), Piece(Side.BLACK, PieceType.PAWN), sq("d4"))
+        val pawn = Motif.HangingPiece(sq("e5"), Piece(Side.BLACK, PieceType.PAWN), sq("d4"), PieceType.PAWN)
         assertEquals(listOf(pawn), d.onSan(after("d4"), "e5"))
         // Negative: e5 is defended by the knight, and Nxe5 would give a knight for a pawn; nothing is attacked.
         assertEquals(emptyList(), d.onSan(after("e4", "e5", "Nf3"), "Nc6"))
@@ -141,15 +144,15 @@ class MotifDetectorsTest {
     fun pin() {
         val d = PinAndSkewerDetector
         assertEquals(
-            listOf(Motif.Pin(sq("b5"), sq("c6"), sq("e8"))),
+            listOf(Motif.Pin(sq("b5"), sq("c6"), sq("e8"), PieceType.KNIGHT, PieceType.KING)),
             d.on(fen("4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1"), "f1b5"),
         )
         assertEquals(
-            listOf(Motif.Pin(sq("d1"), sq("d5"), sq("d8"))),
+            listOf(Motif.Pin(sq("d1"), sq("d5"), sq("d8"), PieceType.BISHOP, PieceType.QUEEN)),
             d.on(fen("3q2k1/8/8/3b4/8/8/8/R5K1 w - - 0 1"), "a1d1"),
         )
         assertEquals(
-            listOf(Motif.Pin(sq("b4"), sq("c3"), sq("e1"))),
+            listOf(Motif.Pin(sq("b4"), sq("c3"), sq("e1"), PieceType.KNIGHT, PieceType.KING)),
             d.on(fen("4k3/8/8/b7/8/2N5/8/4K3 b - - 0 1"), "a5b4"),
         )
         // Negative: two pieces of equal value; the piece in front is our own.
@@ -161,15 +164,15 @@ class MotifDetectorsTest {
     fun skewer() {
         val d = PinAndSkewerDetector
         assertEquals(
-            listOf(Motif.Skewer(sq("e1"), sq("e5"), sq("e8"))),
+            listOf(Motif.Skewer(sq("e1"), sq("e5"), sq("e8"), PieceType.KING, PieceType.QUEEN)),
             d.on(fen("4q3/8/8/4k3/8/8/8/R5K1 w - - 0 1"), "a1e1"),
         )
         assertEquals(
-            listOf(Motif.Skewer(sq("b2"), sq("d4"), sq("g7"))),
+            listOf(Motif.Skewer(sq("b2"), sq("d4"), sq("g7"), PieceType.QUEEN, PieceType.ROOK)),
             d.on(fen("6k1/6r1/8/8/3q4/8/8/2B4K w - - 0 1"), "c1b2"),
         )
         assertEquals(
-            listOf(Motif.Skewer(sq("d4"), sq("b4"), sq("a4"))),
+            listOf(Motif.Skewer(sq("d4"), sq("b4"), sq("a4"), PieceType.KING, PieceType.ROOK)),
             d.on(fen("8/8/8/8/rk6/8/8/3Q2K1 w - - 0 1"), "d1d4"),
         )
         // Negative: only a pawn behind the king; nothing behind it at all.
@@ -181,15 +184,15 @@ class MotifDetectorsTest {
     fun discoveredAttack() {
         val d = DiscoveredAttackDetector
         assertEquals(
-            listOf(Motif.DiscoveredAttack(sq("e1"), sq("e7"))),
+            listOf(Motif.DiscoveredAttack(sq("e1"), sq("e7"), PieceType.ROOK, PieceType.QUEEN)),
             d.on(fen("4k3/4q3/8/8/4N3/8/8/4RK2 w - - 0 1"), "e4c5"),
         )
         assertEquals(
-            listOf(Motif.DiscoveredAttack(sq("b1"), sq("g6"))),
+            listOf(Motif.DiscoveredAttack(sq("b1"), sq("g6"), PieceType.BISHOP, PieceType.ROOK)),
             d.on(fen("4k3/8/6r1/8/8/3P4/8/1B2K3 w - - 0 1"), "d3d4"),
         )
         assertEquals(
-            listOf(Motif.DiscoveredAttack(sq("a8"), sq("a1"))),
+            listOf(Motif.DiscoveredAttack(sq("a8"), sq("a1"), PieceType.ROOK, PieceType.QUEEN)),
             d.on(fen("r3k3/8/8/n7/8/8/8/Q3K3 b - - 0 1"), "a5c4"),
         )
         // Negative: the knight was not in the rook's way; only a pawn is uncovered.

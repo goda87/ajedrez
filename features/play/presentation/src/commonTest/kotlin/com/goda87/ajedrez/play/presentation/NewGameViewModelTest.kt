@@ -9,13 +9,16 @@ import com.goda87.ajedrez.play.domain.BotInfo
 import com.goda87.ajedrez.play.domain.BotOutcome
 import com.goda87.ajedrez.play.domain.BotPlayer
 import com.goda87.ajedrez.play.domain.BotRecord
+import com.goda87.ajedrez.play.domain.CoachSettings
 import com.goda87.ajedrez.play.domain.ListBotsUseCase
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.LocalGameRepository
 import com.goda87.ajedrez.play.domain.ObserveBotProgressUseCase
+import com.goda87.ajedrez.play.domain.ObserveCoachSettingsUseCase
 import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
+import com.goda87.ajedrez.play.domain.UpdateCoachSettingsUseCase
 import com.goda87.ajedrez.profiles.domain.ObserveActiveProfileUseCase
 import com.goda87.ajedrez.profiles.domain.ObserveProfilesUseCase
 import com.goda87.ajedrez.profiles.domain.PlayerProfile
@@ -56,6 +59,7 @@ class NewGameViewModelTest {
         override suspend fun chooseMove(botId: String, game: Game): Move = game.position.legalMoves.first()
     }
     private val results = FakeBotResults()
+    private val coachSettings = FakeCoachSettings(CoachSettings.forChild)
     private val profiles = Profiles(profile("ana", "Ana"), profile("leo", "Leo"), profile("eva", "Eva"))
 
     @BeforeTest
@@ -70,6 +74,8 @@ class NewGameViewModelTest {
         ObserveProfilesUseCase(profiles),
         ObserveActiveProfileUseCase(profiles),
         ObserveBotProgressUseCase(bots, results),
+        ObserveCoachSettingsUseCase(coachSettings),
+        UpdateCoachSettingsUseCase(coachSettings),
         StartNewGameUseCase(games),
         NoOpLogger,
     )
@@ -124,6 +130,17 @@ class NewGameViewModelTest {
         viewModel.onPassAndPlay()
         advanceUntilIdle()
         assertEquals(Players(), games.current.value.players)
+    }
+
+    @Test
+    fun theCoachSwitchFollowsAndChangesThePlayersSettings() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.coachEnabled)
+        viewModel.onCoachChange(false)
+        advanceUntilIdle()
+        assertEquals(false, coachSettings.settings.value.enabled)
+        assertEquals(false, viewModel.state.value.coachEnabled)
     }
 
     @Test

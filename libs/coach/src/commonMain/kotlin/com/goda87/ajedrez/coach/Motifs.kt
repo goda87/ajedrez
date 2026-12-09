@@ -16,16 +16,21 @@ public sealed interface Motif {
     public val isGood: Boolean get() = false
 
     /** After the move, the mover's [piece] on [square] can be taken for free (or by something cheaper). */
-    public data class HangingPiece(val square: Square, val piece: Piece, val attacker: Square) : Motif
+    public data class HangingPiece(
+        val square: Square,
+        val piece: Piece,
+        val attacker: Square,
+        val attackerType: PieceType,
+    ) : Motif
 
     /** [move] would have won the [target] on its square, and it was not played. */
     public data class MissedCapture(val move: Move, val target: Piece) : Motif
 
-    /** [move] was checkmate, and it was not played. */
-    public data class MissedMateInOne(val move: Move) : Motif
+    /** [move], with a [piece], was checkmate, and it was not played. */
+    public data class MissedMateInOne(val move: Move, val piece: PieceType) : Motif
 
-    /** After the move, the opponent mates with [move]. */
-    public data class AllowedMateInOne(val move: Move) : Motif
+    /** After the move, the opponent mates with [move], with a [piece]. */
+    public data class AllowedMateInOne(val move: Move, val piece: PieceType) : Motif
 
     /** The move gave a [gave] for a [got] that is worth less, and the opponent can take back. */
     public data class BadTrade(val gave: PieceType, val got: PieceType) : Motif
@@ -36,17 +41,34 @@ public sealed interface Motif {
     }
 
     /** The slider on [attacker] pins the piece on [pinned] to the more valuable one on [behind]. */
-    public data class Pin(val attacker: Square, val pinned: Square, val behind: Square) : Motif {
+    public data class Pin(
+        val attacker: Square,
+        val pinned: Square,
+        val behind: Square,
+        val pinnedType: PieceType,
+        val behindType: PieceType,
+    ) : Motif {
         override val isGood: Boolean get() = true
     }
 
     /** The slider on [attacker] hits the valuable piece on [front]; when it moves, the one on [behind] falls. */
-    public data class Skewer(val attacker: Square, val front: Square, val behind: Square) : Motif {
+    public data class Skewer(
+        val attacker: Square,
+        val front: Square,
+        val behind: Square,
+        val frontType: PieceType,
+        val behindType: PieceType,
+    ) : Motif {
         override val isGood: Boolean get() = true
     }
 
     /** Moving out of the way let the slider on [attacker] hit the piece on [target]. */
-    public data class DiscoveredAttack(val attacker: Square, val target: Square) : Motif {
+    public data class DiscoveredAttack(
+        val attacker: Square,
+        val target: Square,
+        val attackerType: PieceType,
+        val targetType: PieceType,
+    ) : Motif {
         override val isGood: Boolean get() = true
     }
 
