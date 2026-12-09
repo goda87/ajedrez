@@ -22,11 +22,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
- * The current game and the archive of the **active profile**, as JSON in the [KeyValueStore] under keys scoped
+ * The current game and the archive of the **active profile** (a two-player game is also archived for the other
+ * player's profile), as JSON in the [KeyValueStore] under keys scoped
  * to that profile. The current game is read when the profile becomes active and then kept in memory; every change
  * is written through. Corrupt data is logged and replaced by a new game instead of crashing the app.
  */
@@ -37,10 +40,13 @@ internal class StoredLocalGameRepository(
     private val store: KeyValueStore,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val logger: Logger,
-    profiles: ProfileRepository,
+    private val profiles: ProfileRepository,
     @ApplicationScope scope: CoroutineScope,
 ) : LocalGameRepository {
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** Archiving is read-modify-write, of up to two profiles' archives. */
+    private val archiveMutex = Mutex()
 
     /** Whose game [current] is. Read and written together with it, on whichever thread saves or switches. */
     @Volatile
@@ -69,9 +75,18 @@ internal class StoredLocalGameRepository(
 
     override suspend fun archive(game: ArchivedGame) {
         val owner = profile
+        // Only profiles that still exist: writing under a deleted one would leave data nobody can ever delete.
+        val existing = profiles.profiles.value.mapTo(mutableSetOf()) { it.id.value }
+        val players = game.players.profiles.filter { it in existing }.map(::ProfileId)
+        val owners = (listOf(owner) + players).distinct()
+        val dto = game.toDto()
         withContext(ioDispatcher + NonCancellable) {
-            val updated = (listOf(game.toDto()) + readArchive(owner)).take(MAX_ARCHIVED)
-            store.putString(owner.scopedKey(PlayKeys.ARCHIVE), json.encodeToString(updated))
+            archiveMutex.withLock {
+                owners.forEach { id ->
+                    val updated = (listOf(dto) + readArchive(id)).take(MAX_ARCHIVED)
+                    store.putString(id.scopedKey(PlayKeys.ARCHIVE), json.encodeToString(updated))
+                }
+            }
         }
     }
 

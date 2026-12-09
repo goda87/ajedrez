@@ -20,9 +20,22 @@ public data class LocalGame(
  * Who plays each side, by the name shown and written to the PGN `White`/`Black` tags: a profile's nickname or a
  * bot's name, copied when the game starts so renaming a profile later does not rewrite old games. `null` = a guest
  * without a profile, or a game saved before names existed.
+ *
+ * [whiteProfile] and [blackProfile] are the ids of the profiles playing (`ProfileId.value`), `null` for a guest or
+ * a bot: a two-player game is archived for both players.
  */
-public data class Players(val white: String? = null, val black: String? = null) {
+public data class Players(
+    val white: String? = null,
+    val black: String? = null,
+    val whiteProfile: String? = null,
+    val blackProfile: String? = null,
+) {
     public fun of(side: Side): String? = if (side == Side.WHITE) white else black
+
+    public fun profileOf(side: Side): String? = if (side == Side.WHITE) whiteProfile else blackProfile
+
+    /** The profiles that played this game. */
+    val profiles: Set<String> get() = setOfNotNull(whiteProfile, blackProfile)
 }
 
 /** A finished or abandoned game kept in the archive. */
@@ -53,9 +66,10 @@ public interface LocalGameRepository {
 
     public suspend fun save(game: LocalGame)
 
-    /** Finished or abandoned games, most recent first. */
+    /** The active profile's finished or abandoned games, most recent first. */
     public suspend fun archived(): List<ArchivedGame>
 
+    /** Into the active profile's archive and that of every other existing profile in [ArchivedGame.players]. */
     public suspend fun archive(game: ArchivedGame)
 }
 

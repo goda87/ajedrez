@@ -75,12 +75,18 @@ internal class NewGameViewModel(
     val events: Flow<NewGameEvent> = _events.receiveAsFlow()
 
     private var activeName: String? = null
+    private var activeProfile: String? = null
+
+    /** Nicknames are unique among profiles (`NicknameProblem.TAKEN`), so the UI can pick players by name. */
+    private var profileIdsByName: Map<String, String> = emptyMap()
 
     init {
         viewModelScope.launch {
             combine(observeProfiles(), observeActiveProfile()) { profiles, active -> profiles to active }
                 .collect { (profiles, active) ->
                     activeName = active?.nickname
+                    activeProfile = active?.id?.value
+                    profileIdsByName = profiles.associate { it.nickname to it.id.value }
                     val names = profiles.map { it.nickname }
                     _state.update { state ->
                         // Default: the active player has white, the next one black.
@@ -106,11 +112,28 @@ internal class NewGameViewModel(
         state.copy(players = players)
     }
 
-    fun onPassAndPlay() = start(NewGameChoice.PassAndPlay(_state.value.players))
+    /** Each player with a profile gets the game in their archive; guests (one or both sides) have none. */
+    fun onPassAndPlay() {
+        val players = _state.value.players
+        start(
+            NewGameChoice.PassAndPlay(
+                players.copy(
+                    whiteProfile = players.white?.let(profileIdsByName::get),
+                    blackProfile = players.black?.let(profileIdsByName::get),
+                ),
+            ),
+        )
+    }
 
     /** [botName] as shown on screen, to name the bot's side. */
     fun onBotChosen(botId: String, botName: String) = start(
-        NewGameChoice.AgainstBot(botId, _state.value.humanSide, humanName = activeName, botName = botName),
+        NewGameChoice.AgainstBot(
+            botId,
+            _state.value.humanSide,
+            humanName = activeName,
+            botName = botName,
+            humanProfile = activeProfile,
+        ),
     )
 
     private fun Players.isAmong(names: List<String>) = listOfNotNull(white, black).all { it in names }

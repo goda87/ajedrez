@@ -91,8 +91,9 @@ Una familia puede tener **varios hijos** (y uno o dos adultos) compartiendo disp
       reto». *(Si se deshace el final y se vuelve a terminar, cuenta el último resultado de la partida.)* Los ajustes
       de ayuda del entrenador (fase 3) y el rating de puzzles y la racha (fase 4) se guardarán igual.
 - [x] Partida local: elegir quién lleva blancas y quién negras entre los perfiles (padre vs hijo, hermano vs
-      hermano); los apodos van a las etiquetas `White`/`Black` del PGN. *(También un "Invitado" sin perfil. La partida
-      se guarda en el perfil activo; contra un bot, el nombre del bot va a su lado.)*
+      hermano); los apodos van a las etiquetas `White`/`Black` del PGN. *(Cualquiera de los dos lados, o ambos, puede ser
+      "Invitado" sin perfil. La partida en curso vive en el perfil activo; al archivarse va al archivo de cada
+      jugador con perfil. Contra un bot, el nombre del bot va a su lado.)*
 - [x] **Gestión de perfiles** (pantalla en Ajustes): crear, renombrar, cambiar avatar, reordenar, borrar (con sus
       partidas y progreso). Borrar perfiles y datos queda detrás de `ParentalGate` cuando exista PIN (fase 5.0);
       hasta entonces, confirmación doble.
