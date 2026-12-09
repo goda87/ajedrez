@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.goda87.ajedrez.app.di.AppEntryPoint
 import com.goda87.ajedrez.app.navigation.AppNavHost
 import com.goda87.ajedrez.designsystem.theme.AppTheme
+import com.goda87.ajedrez.navigation.AppGate
 import com.goda87.ajedrez.settings.domain.ThemeMode
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 
@@ -35,13 +36,23 @@ public fun App(entryPoint: AppEntryPoint) {
     AppTheme(darkTheme = darkTheme) {
         ProvideViewModelStoreOwner {
             CompositionLocalProvider(LocalMetroViewModelFactory provides entryPoint.metroViewModelFactory) {
-                AppNavHost(
-                    contributors = entryPoint.subgraphContributors,
-                    destinations = entryPoint.topLevelDestinations,
-                )
+                val gates = remember(entryPoint) { entryPoint.appGates.sortedBy(AppGate::order) }
+                Gated(gates) {
+                    AppNavHost(
+                        contributors = entryPoint.subgraphContributors,
+                        destinations = entryPoint.topLevelDestinations,
+                    )
+                }
             }
         }
     }
+}
+
+/** Each gate wraps the next, the lowest order outermost; the app is the innermost content. */
+@Composable
+private fun Gated(gates: List<AppGate>, content: @Composable () -> Unit) {
+    val outer = gates.firstOrNull() ?: return content()
+    outer.Content { Gated(gates.drop(1), content) }
 }
 
 /**

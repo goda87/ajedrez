@@ -30,7 +30,7 @@ public data object SettingsRoute : NavKey
 internal class SettingsSubgraph : SubgraphContributor {
     context(scope: EntryProviderScope<NavKey>)
     override fun contribute(navigator: Navigator) {
-        scope.settingsScreen()
+        scope.settingsScreen(navigator)
     }
 
     override val routeSerializers: SerializersModule = SerializersModule {

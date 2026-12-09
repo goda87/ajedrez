@@ -1,0 +1,53 @@
+package com.goda87.ajedrez.profiles.domain
+
+import kotlinx.coroutines.flow.MutableStateFlow
+
+class FakeProfileRepository(vararg initial: PlayerProfile) : ProfileRepository {
+    override val profiles = MutableStateFlow(initial.toList())
+    override val activeProfileId = MutableStateFlow(initial.firstOrNull()?.id)
+    override val askingWhoPlays = MutableStateFlow(initial.size > 1)
+    private var nextId = 1
+
+    override suspend fun add(draft: ProfileDraft): PlayerProfile {
+        val profile = PlayerProfile(ProfileId("p${nextId++}"), draft.nickname, draft.avatar, draft.color, draft.kind)
+        profiles.value += profile
+        return profile
+    }
+
+    override suspend fun update(profile: PlayerProfile) {
+        profiles.value = profiles.value.map { if (it.id == profile.id) profile else it }
+    }
+
+    override suspend fun remove(id: ProfileId) {
+        profiles.value = profiles.value.filter { it.id != id }
+    }
+
+    override suspend fun setActive(id: ProfileId) {
+        activeProfileId.value = id
+        askingWhoPlays.value = false
+    }
+
+    override fun askWhoPlays() {
+        askingWhoPlays.value = true
+    }
+
+    override suspend fun reorder(ids: List<ProfileId>) {
+        profiles.value = ids.map { id -> profiles.value.first { it.id == id } }
+    }
+}
+
+class RecordingDataOwner : ProfileDataOwner {
+    val adopted = mutableListOf<ProfileId>()
+    val deleted = mutableListOf<ProfileId>()
+
+    override suspend fun adoptUnownedData(id: ProfileId) {
+        adopted += id
+    }
+
+    override suspend fun deleteDataOf(id: ProfileId) {
+        deleted += id
+    }
+}
+
+fun profile(id: String, nickname: String = id) =
+    PlayerProfile(ProfileId(id), nickname, ProfileAvatar.KNIGHT, ProfileColor.BLUE, ProfileKind.CHILD)

@@ -39,6 +39,7 @@ class SettingsViewModelTest {
             observeThemeMode = ObserveThemeModeUseCase(repository),
             setThemeMode = SetThemeModeUseCase(repository),
             appInfo = AppInfo(name = "Test", versionName = "1.2.3", versionCode = 42),
+            links = emptySet(),
         )
 
         viewModel.state.test {
