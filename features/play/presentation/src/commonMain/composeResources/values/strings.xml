@@ -46,15 +46,15 @@
     <string name="bot_ant_name">Antsy</string>
     <string name="bot_ant_line">I just learned how the pieces move.</string>
     <string name="bot_ant_check">Check! Did I do it right?</string>
-    <string name="bot_ant_won">I won! I can\'t believe it!</string>
-    <string name="bot_ant_lost">You beat me! I\'m still learning.</string>
+    <string name="bot_ant_won">I won! I can't believe it!</string>
+    <string name="bot_ant_lost">You beat me! I'm still learning.</string>
     <string name="bot_rabbit_name">Hopper</string>
     <string name="bot_rabbit_line">I love jumping around with my knight!</string>
     <string name="bot_rabbit_check">Hop, hop… check!</string>
     <string name="bot_rabbit_won">Hop! I won! Another one?</string>
     <string name="bot_rabbit_lost">You caught me! Well played.</string>
     <string name="bot_cat_name">Whiskers</string>
-    <string name="bot_cat_line">Leave a piece alone and I\'ll eat it.</string>
+    <string name="bot_cat_line">Leave a piece alone and I'll eat it.</string>
     <string name="bot_cat_check">Meow! Check to your king.</string>
     <string name="bot_cat_won">Meow! This time I win.</string>
     <string name="bot_cat_lost">Meow… You beat me. Well done!</string>
@@ -74,7 +74,7 @@
     <string name="bot_wolf_won">One for the club! Rematch?</string>
     <string name="bot_wolf_lost">You play like a club player! You beat me.</string>
     <string name="bot_bear_name">Bruna</string>
-    <string name="bot_bear_line">I\'m patient. I\'ll wait for your mistake.</string>
+    <string name="bot_bear_line">I'm patient. I'll wait for your mistake.</string>
     <string name="bot_bear_check">Nice and calm… check.</string>
     <string name="bot_bear_won">I waited for your mistake. Next time!</string>
     <string name="bot_bear_lost">You made no mistakes. You beat me!</string>
@@ -94,7 +94,7 @@
     <string name="bot_dragon_won">Few beat me! Try again.</string>
     <string name="bot_dragon_lost">You beat me! You are one of the few.</string>
     <string name="bot_robot_name">Max</string>
-    <string name="bot_robot_line">I\'m a machine. Full strength.</string>
+    <string name="bot_robot_line">I'm a machine. Full strength.</string>
     <string name="bot_robot_check">CHECK. Calculated.</string>
     <string name="bot_robot_won">Victory calculated. Keep practising.</string>
     <string name="bot_robot_lost">Error in my calculations. You won!</string>
@@ -103,5 +103,5 @@
     <string name="play_new_game_white">White</string>
     <string name="play_new_game_black">Black</string>
     <string name="play_new_game_guest">Guest</string>
-    <string name="play_new_game_start">Let\'s play!</string>
+    <string name="play_new_game_start">Let's play!</string>
 </resources>

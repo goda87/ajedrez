@@ -52,6 +52,12 @@ public class KmpLibraryPlugin : Plugin<Project> {
                 if (file("src/commonTest").exists() || file("src/androidHostTest").exists()) {
                     withHostTest {}
                 }
+                // The Android KMP library plugin packages no resources unless asked to, and Compose resources
+                // travel as Android assets: without this the APK has none and the first `stringResource` crashes
+                // ("Missing resource with path: composeResources/…"). Only modules that own resources pay for it.
+                pluginManager.withPlugin(libs.plugins.jetbrains.compose.id) {
+                    androidResources.enable = true
+                }
             }
         }
 
