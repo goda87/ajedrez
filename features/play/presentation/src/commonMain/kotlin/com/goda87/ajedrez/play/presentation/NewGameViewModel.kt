@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.logging.Logger
+import com.goda87.ajedrez.play.domain.BotProgress
 import com.goda87.ajedrez.play.domain.ListBotsUseCase
 import com.goda87.ajedrez.play.domain.NewGameChoice
+import com.goda87.ajedrez.play.domain.ObserveBotProgressUseCase
 import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.Players
@@ -37,6 +39,8 @@ internal data class NewGameUiState(
     val playerNames: List<String> = emptyList(),
     /** Two-player game; `null` = a guest without a profile. */
     val players: Players = Players(),
+    /** The active player's results against each bot, and the bot to try next. */
+    val progress: BotProgress = BotProgress(),
 )
 
 internal sealed interface NewGameEvent {
@@ -52,6 +56,7 @@ internal class NewGameViewModel(
     observeLocalGame: ObserveLocalGameUseCase,
     observeProfiles: ObserveProfilesUseCase,
     observeActiveProfile: ObserveActiveProfileUseCase,
+    observeBotProgress: ObserveBotProgressUseCase,
     private val startNewGame: StartNewGameUseCase,
     private val logger: Logger,
 ) : ViewModel() {
@@ -84,6 +89,9 @@ internal class NewGameViewModel(
                         state.copy(playerNames = names, players = players)
                     }
                 }
+        }
+        viewModelScope.launch {
+            observeBotProgress().collect { progress -> _state.update { it.copy(progress = progress) } }
         }
     }
 

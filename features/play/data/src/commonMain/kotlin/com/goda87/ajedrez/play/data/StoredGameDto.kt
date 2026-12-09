@@ -4,6 +4,7 @@ import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.play.domain.ArchivedGame
+import com.goda87.ajedrez.play.domain.BotOutcome
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.Players
@@ -29,6 +30,8 @@ internal data class StoredLocalGameDto(
     val rotateBoard: Boolean = true,
     /** `null` = pass and play (also what games saved before bots existed decode to). */
     val bot: StoredBotDto? = null,
+    /** `BotOutcome` name already counted in the bot results; absent before results existed. */
+    val counted: String? = null,
 )
 
 /** [botId] is a `BotCatalog` id; [botSide] a `Side` name. */
@@ -39,6 +42,7 @@ internal fun LocalGame.toDto(): StoredLocalGameDto = StoredLocalGameDto(
     game = ArchivedGame(game, players).toDto(),
     rotateBoard = rotateBoard,
     bot = (opponent as? Opponent.Bot)?.let { StoredBotDto(it.botId, it.botSide.name) },
+    counted = countedOutcome?.name,
 )
 
 internal fun StoredLocalGameDto.toLocalGame(): LocalGame = LocalGame(
@@ -49,6 +53,7 @@ internal fun StoredLocalGameDto.toLocalGame(): LocalGame = LocalGame(
         val side = Side.entries.firstOrNull { it.name == stored.botSide }
         side?.let { Opponent.Bot(stored.botId, it) }
     } ?: Opponent.Human,
+    countedOutcome = BotOutcome.entries.firstOrNull { it.name == counted },
 )
 
 internal fun Game.toDto(): StoredGameDto = StoredGameDto(

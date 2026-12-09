@@ -34,6 +34,11 @@
     <string name="play_side_black">Black</string>
     <string name="play_side_random">Random</string>
     <string name="play_bot_elo">Level ≈ %1$d</string>
+    <plurals name="play_bot_beaten">
+        <item quantity="one">You beat it once!</item>
+        <item quantity="other">You beat it %1$d times!</item>
+    </plurals>
+    <string name="play_bot_next">Your next challenge</string>
     <string name="play_bot_thinking">%1$s is thinking…</string>
     <string name="play_bot_won">I won! Another one?</string>
     <string name="play_bot_lost">Well played! You beat me.</string>

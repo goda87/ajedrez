@@ -6,6 +6,7 @@ import com.goda87.ajedrez.chess.Position
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.logging.NoOpLogger
 import com.goda87.ajedrez.play.domain.ArchivedGame
+import com.goda87.ajedrez.play.domain.BotOutcome
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.Players
@@ -56,7 +57,11 @@ class StoredLocalGameRepositoryTest {
 
     @Test
     fun botOpponentSurvivesARestart() = runTest {
-        val saved = LocalGame(game("e4"), opponent = Opponent.Bot("owl", Side.BLACK))
+        val saved = LocalGame(
+            game("e4").resign(Side.WHITE),
+            opponent = Opponent.Bot("owl", Side.BLACK),
+            countedOutcome = BotOutcome.LOSS,
+        )
         repository().save(saved)
         assertEquals(saved, repository().current.value)
     }

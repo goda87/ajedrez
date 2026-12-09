@@ -12,6 +12,8 @@ public data class LocalGame(
     val rotateBoard: Boolean = true,
     val opponent: Opponent = Opponent.Human,
     val players: Players = Players(),
+    /** Against a bot: the result already counted in the bot results (see [RecordBotResultUseCase]). */
+    val countedOutcome: BotOutcome? = null,
 )
 
 /**

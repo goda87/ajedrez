@@ -10,11 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -36,9 +39,13 @@ import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.navigation.Navigator
+import com.goda87.ajedrez.play.domain.BotProgress
+import com.goda87.ajedrez.play.domain.BotRecord
 import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.presentation.resources.Res
+import com.goda87.ajedrez.play.presentation.resources.play_bot_beaten
 import com.goda87.ajedrez.play.presentation.resources.play_bot_elo
+import com.goda87.ajedrez.play.presentation.resources.play_bot_next
 import com.goda87.ajedrez.play.presentation.resources.play_new_game_black
 import com.goda87.ajedrez.play.presentation.resources.play_new_game_guest
 import com.goda87.ajedrez.play.presentation.resources.play_new_game_side
@@ -53,6 +60,7 @@ import com.goda87.ajedrez.play.presentation.resources.play_side_random
 import com.goda87.ajedrez.play.presentation.resources.play_side_white
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** "Nueva partida", pushed on the play tab's stack. */
@@ -146,7 +154,13 @@ internal fun NewGameScreen(state: NewGameUiState, actions: NewGameActions, modif
             item { SidePicker(state.humanSide, actions.onSideChange) }
             items(state.bots, key = { it.id }) { bot ->
                 val name = stringResource(bot.name)
-                BotCard(bot, highlighted = bot.id == state.lastBotId, onClick = { actions.onBotChosen(bot.id, name) })
+                BotCard(
+                    bot = bot,
+                    highlighted = bot.id == state.lastBotId,
+                    wins = state.progress.records[bot.id]?.wins ?: 0,
+                    isNext = bot.id == state.progress.nextBotId,
+                    onClick = { actions.onBotChosen(bot.id, name) },
+                )
             }
         }
     }
@@ -197,7 +211,7 @@ private fun SidePicker(selected: Side?, onChange: (Side?) -> Unit) {
 }
 
 @Composable
-private fun BotCard(bot: BotUi, highlighted: Boolean, onClick: () -> Unit) {
+private fun BotCard(bot: BotUi, highlighted: Boolean, wins: Int, isNext: Boolean, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().testTag("bot_${bot.id}"),
@@ -227,8 +241,37 @@ private fun BotCard(bot: BotUi, highlighted: Boolean, onClick: () -> Unit) {
                     )
                 }
                 Text(stringResource(bot.line), style = MaterialTheme.typography.bodyMedium)
+                BotProgressLine(bot.id, wins, isNext)
             }
         }
+    }
+}
+
+/** Beaten bots get a star; the weakest one not beaten yet is the next challenge. */
+@Composable
+private fun BotProgressLine(botId: String, wins: Int, isNext: Boolean) {
+    when {
+        wins > 0 -> Row(
+            modifier = Modifier.padding(top = AppTheme.spacing.xs).testTag("bot_beaten_$botId"),
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Decorative: the text says the same.
+            Icon(Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+            Text(
+                pluralStringResource(Res.plurals.play_bot_beaten, wins, wins),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+
+        isNext -> Text(
+            stringResource(Res.string.play_bot_next),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = AppTheme.spacing.xs).testTag("bot_next_$botId"),
+        )
     }
 }
 
@@ -243,6 +286,7 @@ private fun NewGameScreenPreview() {
                 lastBotId = "owl",
                 playerNames = listOf("Ana", "Leo"),
                 players = Players(white = "Ana", black = "Leo"),
+                progress = BotProgress(mapOf("ant" to BotRecord(wins = 2)), nextBotId = "owl"),
             ),
             NewGameActions(),
         )

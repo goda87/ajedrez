@@ -7,7 +7,9 @@ import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.logging.NoOpLogger
 import com.goda87.ajedrez.play.domain.ArchivedGame
 import com.goda87.ajedrez.play.domain.BotInfo
+import com.goda87.ajedrez.play.domain.BotOutcome
 import com.goda87.ajedrez.play.domain.BotPlayer
+import com.goda87.ajedrez.play.domain.BotRecord
 import com.goda87.ajedrez.play.domain.EndGameUseCase
 import com.goda87.ajedrez.play.domain.ListBotsUseCase
 import com.goda87.ajedrez.play.domain.LocalGame
@@ -16,6 +18,7 @@ import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.PlayBotMoveUseCase
 import com.goda87.ajedrez.play.domain.PlayMoveUseCase
+import com.goda87.ajedrez.play.domain.RecordBotResultUseCase
 import com.goda87.ajedrez.play.domain.SetRotateBoardUseCase
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
 import com.goda87.ajedrez.play.domain.UndoMoveUseCase
@@ -69,6 +72,8 @@ class PlayViewModelTest {
         }
     }
 
+    private val results = FakeBotResults()
+
     private fun viewModel() = PlayViewModel(
         ObserveLocalGameUseCase(repository),
         ListBotsUseCase(bots),
@@ -78,6 +83,7 @@ class PlayViewModelTest {
         EndGameUseCase(repository),
         StartNewGameUseCase(repository),
         SetRotateBoardUseCase(repository),
+        RecordBotResultUseCase(repository, results),
         NoOpLogger,
     )
 
@@ -158,5 +164,20 @@ class PlayViewModelTest {
         advanceUntilIdle()
         assertEquals(GameResult.Resignation(Side.WHITE), repository.current.value.game.result)
         assertTrue(repository.current.value.game.moves.isEmpty())
+    }
+
+    @Test
+    fun theResultAgainstABotIsCountedOnceForThePlayer() = runTest(dispatcher) {
+        repository.current.value = LocalGame(opponent = Opponent.Bot("ant", Side.BLACK))
+        val vm = viewModel()
+        backgroundScope.launch { vm.state.collect {} }
+        vm.onResign()
+        advanceUntilIdle()
+        assertEquals(mapOf("ant" to BotRecord(losses = 1)), results.records.value)
+        assertEquals(BotOutcome.LOSS, repository.current.value.countedOutcome)
+
+        viewModel() // a new screen on the same finished game counts nothing more
+        advanceUntilIdle()
+        assertEquals(mapOf("ant" to BotRecord(losses = 1)), results.records.value)
     }
 }
