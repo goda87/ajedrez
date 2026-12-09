@@ -83,12 +83,12 @@ Una familia puede tener **varios hijos** (y uno o dos adultos) compartiendo disp
       ADULT)`, guardado en `KeyValueStore`. Solo apodo + avatar de un catálogo cerrado (`SAFETY_PRIVACY.md`):
       una pieza del set del tablero sobre un círculo de color.
 - [x] Primer arranque: crear al menos un perfil. Con más de uno, pantalla **"¿Quién juega?"** con avatares grandes
-      en cada arranque; "Cambiar de jugador" en Ajustes › Jugadores. *(Pendiente: acceso rápido desde la barra
-      superior de Jugar.)*
+      en cada arranque; "Cambiar de jugador" en Ajustes › Jugadores y con el avatar de la barra superior de Jugar.
 - [ ] Datos **por perfil**: ✅ partida en curso y archivo (`profile.<id>.play.*`). Pendiente: resultados contra
       cada bot (bots vencidos, siguiente sugerido), ajustes de ayuda del entrenador (fase 3), rating de puzzles y racha (fase 4).
-- [ ] Partida local: elegir quién lleva blancas y quién negras entre los perfiles (padre vs hijo, hermano vs
-      hermano); los apodos van a las etiquetas `White`/`Black` del PGN.
+- [x] Partida local: elegir quién lleva blancas y quién negras entre los perfiles (padre vs hijo, hermano vs
+      hermano); los apodos van a las etiquetas `White`/`Black` del PGN. *(También un "Invitado" sin perfil. La partida
+      se guarda en el perfil activo; contra un bot, el nombre del bot va a su lado.)*
 - [x] **Gestión de perfiles** (pantalla en Ajustes): crear, renombrar, cambiar avatar, reordenar, borrar (con sus
       partidas y progreso). Borrar perfiles y datos queda detrás de `ParentalGate` cuando exista PIN (fase 5.0);
       hasta entonces, confirmación doble.

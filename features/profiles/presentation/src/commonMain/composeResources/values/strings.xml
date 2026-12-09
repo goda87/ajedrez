@@ -26,6 +26,7 @@
     <string name="profiles_last_profile">At least one player has to stay.</string>
     <string name="profiles_playing_now">Playing now</string>
     <string name="profiles_switch">Switch player</string>
+    <string name="profiles_switch_from">Switch player. %1$s is playing now</string>
     <string name="profiles_move_up">Move %1$s up</string>
     <string name="profiles_move_down">Move %1$s down</string>
     <string name="profiles_error_empty">Type a nickname.</string>

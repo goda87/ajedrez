@@ -77,8 +77,18 @@ internal class PlayViewModel(
     fun onRotateBoardChange(rotate: Boolean) = launch("rotate") { setRotateBoard(rotate) }
 
     private fun LocalGame.rematch(): NewGameChoice = when (val opponent = opponent) {
-        Opponent.Human -> NewGameChoice.PassAndPlay
-        is Opponent.Bot -> NewGameChoice.AgainstBot(opponent.botId, opponent.humanSide)
+        Opponent.Human -> {
+            NewGameChoice.PassAndPlay(players)
+        }
+
+        is Opponent.Bot -> {
+            NewGameChoice.AgainstBot(
+                opponent.botId,
+                opponent.humanSide,
+                humanName = players.of(opponent.humanSide),
+                botName = players.of(opponent.botSide),
+            )
+        }
     }
 
     private fun launch(action: String, block: suspend () -> Unit) {

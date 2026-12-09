@@ -47,7 +47,7 @@ class LocalGameUseCasesTest {
         assertTrue(repo.archive.isEmpty())
         PlayMoveUseCase(repo)(move("d2d4"))
         StartNewGameUseCase(repo)()
-        assertEquals(listOf("d4"), repo.archive.single().sanMoves)
+        assertEquals(listOf("d4"), repo.archive.single().game.sanMoves)
         assertEquals(Game.new(), repo.current.value.game)
         assertFalse(repo.current.value.rotateBoard)
     }
@@ -59,5 +59,26 @@ class LocalGameUseCasesTest {
         assertEquals(Side.BLACK, repo.current.value.orientation)
         SetRotateBoardUseCase(repo)(false)
         assertEquals(Side.WHITE, repo.current.value.orientation)
+    }
+
+    @Test
+    fun newGamesNameThePlayersAndTheArchiveKeepsTheNames() = runTest {
+        val repo = FakeLocalGameRepository()
+        val anaAndLeo = Players(white = "Ana", black = "Leo")
+        StartNewGameUseCase(repo)(NewGameChoice.PassAndPlay(anaAndLeo))
+        assertEquals(anaAndLeo, repo.current.value.players)
+        PlayMoveUseCase(repo)(move("e2e4"))
+
+        StartNewGameUseCase(repo)(NewGameChoice.AgainstBot("owl", Side.BLACK, humanName = "Ana", botName = "Búho"))
+        assertEquals(anaAndLeo, repo.archive.single().players)
+        assertEquals(Players(white = "Búho", black = "Ana"), repo.current.value.players)
+    }
+
+    @Test
+    fun pgnCarriesTheNamesOrQuestionMarks() {
+        val game = Game.new().playSan("e4")
+        val pgn = game.toPgn(Players(white = "Ana"))
+        assertTrue("[White \"Ana\"]" in pgn, pgn)
+        assertTrue("[Black \"?\"]" in pgn, pgn)
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,7 @@ import com.goda87.ajedrez.chessboard.ChessBoard
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.navigation.Navigator
+import com.goda87.ajedrez.navigation.TopBarAction
 import com.goda87.ajedrez.play.domain.BotInfo
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
@@ -60,12 +62,13 @@ import com.goda87.ajedrez.play.presentation.resources.play_rematch
 import com.goda87.ajedrez.play.presentation.resources.play_resign
 import com.goda87.ajedrez.play.presentation.resources.play_rotate_board
 import com.goda87.ajedrez.play.presentation.resources.play_title
+import com.goda87.ajedrez.play.presentation.resources.play_turn_named
 import com.goda87.ajedrez.play.presentation.resources.play_undo
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal fun EntryProviderScope<NavKey>.playScreen(navigator: Navigator) {
+internal fun EntryProviderScope<NavKey>.playScreen(navigator: Navigator, topBarActions: List<TopBarAction>) {
     entry<PlayRoute> {
         val viewModel: PlayViewModel = metroViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,6 +83,7 @@ internal fun EntryProviderScope<NavKey>.playScreen(navigator: Navigator) {
                 onRematch = viewModel::onRematch,
                 onRotateBoardChange = viewModel::onRotateBoardChange,
             ),
+            topBarActions = { topBarActions.forEach { it.Content() } },
         )
     }
 }
@@ -101,11 +105,19 @@ private enum class Confirmation(val question: StringResource) {
 }
 
 @Composable
-internal fun PlayScreen(state: PlayUiState, actions: PlayActions, modifier: Modifier = Modifier) {
+internal fun PlayScreen(
+    state: PlayUiState,
+    actions: PlayActions,
+    modifier: Modifier = Modifier,
+    topBarActions: @Composable RowScope.() -> Unit = {},
+) {
     var pending by rememberSaveable { mutableStateOf<Confirmation?>(null) }
     val confirm: (Confirmation) -> Unit = { pending = it }
 
-    Scaffold(modifier = modifier, topBar = { AppTopBar(title = stringResource(Res.string.play_title)) }) { padding ->
+    Scaffold(
+        modifier = modifier,
+        topBar = { AppTopBar(title = stringResource(Res.string.play_title), actions = topBarActions) },
+    ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).padding(AppTheme.spacing.m)) {
             val spacing = Arrangement.spacedBy(AppTheme.spacing.m)
             if (maxWidth > maxHeight) {
@@ -216,8 +228,10 @@ private fun BotHeader(opponent: BotOpponentUi) {
 
 @Composable
 private fun StatusText(status: GameStatusUi) {
+    // "¡Jaque!" wins over the name: it is what the player must notice.
+    val name = (status as? GameStatusUi.Turn)?.takeUnless { it.inCheck }?.playerName
     Text(
-        text = stringResource(status.label),
+        text = if (name != null) stringResource(Res.string.play_turn_named, name) else stringResource(status.label),
         style = MaterialTheme.typography.titleLarge,
         color = when (status) {
             is GameStatusUi.Finished -> MaterialTheme.colorScheme.primary

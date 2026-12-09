@@ -6,6 +6,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.designsystem.theme.AppTheme
+import com.goda87.ajedrez.play.domain.Players
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -15,6 +16,8 @@ class NewGameScreenUiTest {
         bots = listOf("ant" to 150, "owl" to 650, "robot" to 3000).map { (id, elo) -> botUi(id, elo) },
         humanSide = Side.WHITE,
         lastBotId = null,
+        playerNames = listOf("Ana", "Leo"),
+        players = Players(white = "Ana", black = "Leo"),
     )
 
     @Test
@@ -22,23 +25,28 @@ class NewGameScreenUiTest {
         val chosen = mutableListOf<String>()
         var passAndPlay = 0
         var side: Side? = Side.WHITE
+        val picked = mutableListOf<Pair<Side, String?>>()
         setContent {
             AppTheme {
                 NewGameScreen(
                     state,
                     NewGameActions(
                         onPassAndPlay = { passAndPlay++ },
-                        onBotChosen = { chosen += it },
+                        onBotChosen = { id, _ -> chosen += id },
+                        onPlayerChange = { s, name -> picked += s to name },
                         onSideChange = { side = it },
                     ),
                 )
             }
         }
+        onNodeWithTag("black_guest").performClick()
         onNodeWithTag("pass_and_play").performClick()
+        onNodeWithTag("start_pass_and_play").performClick()
         onNodeWithTag("side_RANDOM").performClick()
         onNodeWithTag("bot_owl").performClick()
-        assertEquals(1, passAndPlay)
+        assertEquals(2, passAndPlay)
         assertEquals(null, side)
         assertEquals(listOf("owl"), chosen)
+        assertEquals(listOf<Pair<Side, String?>>(Side.BLACK to null), picked)
     }
 }

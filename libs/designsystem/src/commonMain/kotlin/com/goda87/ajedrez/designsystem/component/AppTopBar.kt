@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.designsystem.component
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -21,6 +22,7 @@ public fun AppTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     CenterAlignedTopAppBar(
         modifier = modifier,
@@ -35,5 +37,6 @@ public fun AppTopBar(
                 }
             }
         },
+        actions = actions,
     )
 }

@@ -1,9 +1,9 @@
 package com.goda87.ajedrez.play.data
 
-import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.coroutines.IoDispatcher
 import com.goda87.ajedrez.di.ApplicationScope
 import com.goda87.ajedrez.logging.Logger
+import com.goda87.ajedrez.play.domain.ArchivedGame
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.LocalGameRepository
 import com.goda87.ajedrez.profiles.domain.ProfileId
@@ -63,11 +63,11 @@ internal class StoredLocalGameRepository(
         withContext(ioDispatcher + NonCancellable) { store.putString(owner.scopedKey(PlayKeys.CURRENT), encoded) }
     }
 
-    override suspend fun archived(): List<Game> = withContext(ioDispatcher) {
-        readArchive(profile).mapNotNull { dto -> decodeOrNull("archived game") { dto.toGame() } }
+    override suspend fun archived(): List<ArchivedGame> = withContext(ioDispatcher) {
+        readArchive(profile).mapNotNull { dto -> decodeOrNull("archived game") { dto.toArchivedGame() } }
     }
 
-    override suspend fun archive(game: Game) {
+    override suspend fun archive(game: ArchivedGame) {
         val owner = profile
         withContext(ioDispatcher + NonCancellable) {
             val updated = (listOf(game.toDto()) + readArchive(owner)).take(MAX_ARCHIVED)
