@@ -45,6 +45,7 @@ answers *what's next*.
 | Feature | Modules | Responsibility |
 |---|---|---|
 | `play` | `domain`, `data`, `presentation` | Tab "Jugar" (start destination): game vs a person (pass and play) or a bot, persisted per profile in `KeyValueStore` (`profile.<id>.play.current` / `.play.archive`; `PlayProfileData` adopts/deletes them), undo/draw/resign/rematch, board rotation. `NewGameRoute`: bot gallery + side picker. `EngineBotPlayer` (data) adapts `libs/engine`; bot names/avatars live in `BotUi.kt` |
+| `credits` | `presentation` | "Créditos y licencias" (a `SettingsLink`): free-software notice, source-code URL (plain text until the parental gate exists), third-party credits (`Credits.kt`, keep in step with runtime deps) and the bundled license texts (`composeResources/files/licenses/`; the GPL copy must equal the root `LICENSE`, a test checks it) |
 | `profiles` | `domain`, `data`, `presentation` | Local player profiles (nickname + piece avatar + colour + child/adult). `ProfileGate` (an `AppGate`): first-run "¡Hola!" form and "¿Quién juega?" when there are several. `ProfilesRoute` (from Ajustes): add/edit/reorder/delete (double confirmation), switch player. Per-profile data: `ProfileId?.scopedKey()` + `ProfileDataOwner` set |
 | `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`, stored in `KeyValueStore`), contributed `SettingsLink`s, app version |
 
