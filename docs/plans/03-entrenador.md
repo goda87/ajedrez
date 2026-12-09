@@ -27,6 +27,12 @@ Por cada jugada, analizar con Stockfish (MultiPV 2–3, profundidad fija ~12–1
 
 - Precisión por jugada (fórmula de Lichess): `acc = 103.1668 · e^(−0.04354·Δ) − 3.1669`, acotada a [0, 100].
 - Umbrales en un único objeto configurable; probarlos con partidas reales del niño.
+- [x] Hecho en `libs/coach` (`MoveClassifier`, `CoachThresholds`, `GameAnalyzer`). Ajustes tras probarlo con
+      Stockfish real (`PHASE_LOG/2026-12-09_coach-move-classification.md`): *Oportunidad perdida* solo si cuesta al
+      menos un error (Δ > 10) y el jugador no queda peor; *Brillante* exige no quedar peor tras el sacrificio, mirar
+      4 medias jugadas para descartar cambios con jugada intermedia, y vale aunque ya se ganara si es el único mate.
+      Partida de 40 jugadas: 4–16 s en escritorio (profundidad 12, MultiPV 3). Falta probar los umbrales con partidas
+      reales del niño.
 
 ### 3.2 Detectores de motivos (explicaciones por reglas)
 Funciones puras `(Position, Move, Analysis) -> List<Motif>`, cada una con tests:

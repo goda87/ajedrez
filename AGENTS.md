@@ -107,7 +107,7 @@ Project modules (✅ exists; the rest are planned — create them as their phase
 libs/chess ✅         Pure-Kotlin chess rules: Position, Move, FEN/SAN/PGN, legal moves, results. Also on the server.
 libs/chessboard ✅    Stateless Compose board: pieces, legal-move dots, drag/tap, arrows, highlights, promotion
 libs/engine ✅       ChessEngine interface, Stockfish adapter, Kotlin bots, bot profiles, win-probability
-libs/coach          Move classification, tactical motif detectors, kid-friendly explanation templates
+libs/coach ✅        Move classification, tactical motif detectors, kid-friendly explanation templates
 libs/api-contract   DTOs + routes + WebSocket messages shared by app and server (KMP incl. jvm)
 libs/api-client     Ktor client for the backend, on top of libs/network; enforces OnlineAccessGate
 libs/storage ✅      KeyValueStore + per-platform implementations, provided by each shell's graph factory

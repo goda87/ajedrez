@@ -53,7 +53,6 @@ answers *what's next*.
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| `libs/coach` | 3 | Move classification, motif detectors, explanation templates |
 | `features/review` | 3 | Post-game review |
 | `features/puzzles`, `tools/puzzle-pack` | 4 | Puzzles from the Lichess DB, lessons |
 | `libs/parental` | 5.0 | Parental PIN, `ParentalGate`, `OnlineAccessGate` (offline-only by default, ADR-0008) |
@@ -69,6 +68,7 @@ answers *what's next*.
 | `di` | `@DebugBuild`, `@ApplicationScope` (graph-lifetime `CoroutineScope`), `AppInfo` |
 | `chessboard` | `ChessBoard(state, onMove)`: stateless Compose board — tap/drag, legal-move dots, last move, check, promotion picker, arrows/highlights, a11y per square (`square_e4` test tags). `BoardUiState`, `BoardColors` presets. Pieces: cburnett (GPLv2+) from `tools/pieces/` |
 | `engine` | `ChessEngine` (`bestMove` with `UCI_Elo`, MultiPV `analyse`), `StockfishChessEngine` over `UciBackend` (`NativeStockfishBackend` in `nonWebMain`, `WorkerStockfishBackend` in wasm, served from `stockfish/`), `WinProbability`, `BotCatalog` / `BotStrategy` / `BotFactory` (Kotlin bots up to ≈ 1250, Stockfish above; `approxElo` measured by `tools/bot-arena`) |
+| `coach` | The coach (phase 3), pure Kotlin on top of `engine`. `MoveClassifier` (pure): `PositionEval` before/after → `MoveVerdict` (`MoveClass` best … blunder, missed win, brilliant; win-chance loss; Lichess accuracy), thresholds in `CoachThresholds`. `PositionEvaluator` (one per app, FEN cache) and `GameAnalyzer` (one move, or a whole game in N + 1 searches). `jvmTest` checks the thresholds against the real Stockfish |
 | `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
 | `storage` | `KeyValueStore` (+ `InMemoryKeyValueStore`); `SharedPreferencesStore` / `UserDefaultsStore` / `PropertiesFileStore` (`~/.ajedrez/`) / `LocalStorageStore`, chosen by each shell's graph factory |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |
