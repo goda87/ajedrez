@@ -98,7 +98,7 @@ public class EndGameUseCase(private val repository: LocalGameRepository) {
 
 /** Who the person wants to play with in a new game. */
 public sealed interface NewGameChoice {
-    /** Two people on this device; [players] names them when they have a profile. */
+    /** Two people on this device; [players] names them (and their profiles) unless they are guests. */
     public data class PassAndPlay(val players: Players = Players()) : NewGameChoice
 
     /** [humanSide] `null` = random. The names only label the game (screen, PGN). */
@@ -107,6 +107,8 @@ public sealed interface NewGameChoice {
         val humanSide: Side?,
         val humanName: String? = null,
         val botName: String? = null,
+        /** The person's profile id (`ProfileId.value`), `null` for a guest. */
+        val humanProfile: String? = null,
     ) : NewGameChoice
 }
 
@@ -124,9 +126,9 @@ public class StartNewGameUseCase(private val repository: LocalGameRepository) {
             is NewGameChoice.AgainstBot -> {
                 val human = choice.humanSide ?: if (random.nextBoolean()) Side.WHITE else Side.BLACK
                 val players = if (human == Side.WHITE) {
-                    Players(white = choice.humanName, black = choice.botName)
+                    Players(white = choice.humanName, black = choice.botName, whiteProfile = choice.humanProfile)
                 } else {
-                    Players(white = choice.botName, black = choice.humanName)
+                    Players(white = choice.botName, black = choice.humanName, blackProfile = choice.humanProfile)
                 }
                 Opponent.Bot(choice.botId, human.opposite) to players
             }

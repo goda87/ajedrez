@@ -22,6 +22,9 @@ internal data class StoredGameDto(
     /** The players' names (`Players`); absent in games saved before names existed. */
     val white: String? = null,
     val black: String? = null,
+    /** The players' profile ids; absent for guests, bots and games saved before they were recorded. */
+    val whiteProfile: String? = null,
+    val blackProfile: String? = null,
 )
 
 @Serializable
@@ -62,11 +65,16 @@ internal fun Game.toDto(): StoredGameDto = StoredGameDto(
     manualResult = result?.toManualCode(),
 )
 
-internal fun ArchivedGame.toDto(): StoredGameDto = game.toDto().copy(white = players.white, black = players.black)
+internal fun ArchivedGame.toDto(): StoredGameDto = game.toDto().copy(
+    white = players.white,
+    black = players.black,
+    whiteProfile = players.whiteProfile,
+    blackProfile = players.blackProfile,
+)
 
 internal fun StoredGameDto.toArchivedGame(): ArchivedGame = ArchivedGame(toGame(), players)
 
-private val StoredGameDto.players: Players get() = Players(white, black)
+private val StoredGameDto.players: Players get() = Players(white, black, whiteProfile, blackProfile)
 
 internal fun StoredGameDto.toGame(): Game =
     Game.fromUci(initialFen, moves, manualResult?.let(::manualResultFromCode))

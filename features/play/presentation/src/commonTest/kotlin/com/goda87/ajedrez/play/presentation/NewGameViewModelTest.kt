@@ -107,7 +107,23 @@ class NewGameViewModelTest {
 
         viewModel.onPassAndPlay()
         advanceUntilIdle()
-        assertEquals(Players(white = "Eva", black = "Ana"), games.current.value.players)
+        assertEquals(
+            Players(white = "Eva", black = "Ana", whiteProfile = "eva", blackProfile = "ana"),
+            games.current.value.players,
+        )
+    }
+
+    @Test
+    fun bothPlayersCanBeGuests() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.onPlayerChange(Side.WHITE, null)
+        viewModel.onPlayerChange(Side.BLACK, null)
+        assertEquals(Players(), viewModel.state.value.players)
+
+        viewModel.onPassAndPlay()
+        advanceUntilIdle()
+        assertEquals(Players(), games.current.value.players)
     }
 
     @Test
@@ -117,7 +133,7 @@ class NewGameViewModelTest {
         viewModel.onSideChange(Side.BLACK)
         viewModel.onBotChosen("owl", "Búho")
         advanceUntilIdle()
-        assertEquals(Players(white = "Búho", black = "Ana"), games.current.value.players)
+        assertEquals(Players(white = "Búho", black = "Ana", blackProfile = "ana"), games.current.value.players)
     }
 
     private class Profiles(vararg initial: PlayerProfile) : ProfileRepository {

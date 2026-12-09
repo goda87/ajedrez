@@ -10,7 +10,12 @@ import com.goda87.ajedrez.play.domain.BotOutcome
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.Players
+import com.goda87.ajedrez.profiles.domain.PlayerProfile
+import com.goda87.ajedrez.profiles.domain.ProfileAvatar
+import com.goda87.ajedrez.profiles.domain.ProfileColor
 import com.goda87.ajedrez.profiles.domain.ProfileId
+import com.goda87.ajedrez.profiles.domain.ProfileKind
+import com.goda87.ajedrez.profiles.domain.scopedKey
 import com.goda87.ajedrez.storage.InMemoryKeyValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,6 +38,9 @@ class StoredLocalGameRepositoryTest {
         profiles = profiles,
         scope = backgroundScope,
     )
+
+    private fun profile(id: String) =
+        PlayerProfile(ProfileId(id), id, ProfileAvatar.KNIGHT, ProfileColor.BLUE, ProfileKind.CHILD)
 
     private fun game(vararg san: String): Game = san.fold(Game.new()) { g, m -> g.playSan(m) }
 
@@ -97,6 +105,27 @@ class StoredLocalGameRepositoryTest {
         assertEquals(players, repository().current.value.players)
         repository().archive(ArchivedGame(game("d4"), players))
         assertEquals(listOf(players), repository().archived().map { it.players })
+    }
+
+    @Test
+    fun aTwoPlayerGameIsArchivedForBothProfilesButNotForGuestsOrDeletedProfiles() = runTest {
+        profiles.profiles.value = listOf(profile("ana"), profile("leo"), profile("eva"))
+        profiles.activeProfileId.value = ProfileId("ana")
+        val repository = repository()
+        val anaAndLeo = Players("Ana", "Leo", whiteProfile = "ana", blackProfile = "leo")
+        repository.archive(ArchivedGame(game("e4"), anaAndLeo))
+        repository.archive(ArchivedGame(game("d4"), Players(white = "Ana", whiteProfile = "ana")))
+        repository.archive(ArchivedGame(game("c4"), Players(black = "Max", blackProfile = "deleted")))
+
+        assertEquals(listOf(listOf("c4"), listOf("d4"), listOf("e4")), repository.archived().map { it.game.sanMoves })
+        assertEquals(anaAndLeo, repository.archived().last().players)
+        profiles.activeProfileId.value = ProfileId("leo")
+        runCurrent()
+        assertEquals(listOf(anaAndLeo), repository.archived().map { it.players })
+        profiles.activeProfileId.value = ProfileId("eva")
+        runCurrent()
+        assertEquals(emptyList(), repository.archived())
+        assertEquals(null, store.getString(ProfileId("deleted").scopedKey(PlayKeys.ARCHIVE)))
     }
 
     @Test

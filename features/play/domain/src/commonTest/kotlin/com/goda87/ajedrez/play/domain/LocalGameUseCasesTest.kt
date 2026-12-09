@@ -64,14 +64,16 @@ class LocalGameUseCasesTest {
     @Test
     fun newGamesNameThePlayersAndTheArchiveKeepsTheNames() = runTest {
         val repo = FakeLocalGameRepository()
-        val anaAndLeo = Players(white = "Ana", black = "Leo")
+        val anaAndLeo = Players(white = "Ana", black = "Leo", whiteProfile = "ana", blackProfile = "leo")
         StartNewGameUseCase(repo)(NewGameChoice.PassAndPlay(anaAndLeo))
         assertEquals(anaAndLeo, repo.current.value.players)
         PlayMoveUseCase(repo)(move("e2e4"))
 
-        StartNewGameUseCase(repo)(NewGameChoice.AgainstBot("owl", Side.BLACK, humanName = "Ana", botName = "Búho"))
+        val againstOwl = NewGameChoice.AgainstBot("owl", Side.BLACK, "Ana", "Búho", humanProfile = "ana")
+        StartNewGameUseCase(repo)(againstOwl)
         assertEquals(anaAndLeo, repo.archive.single().players)
-        assertEquals(Players(white = "Búho", black = "Ana"), repo.current.value.players)
+        assertEquals(setOf("ana", "leo"), repo.archive.single().players.profiles)
+        assertEquals(Players(white = "Búho", black = "Ana", blackProfile = "ana"), repo.current.value.players)
     }
 
     @Test
