@@ -113,7 +113,7 @@ libs/api-client     Ktor client for the backend, on top of libs/network; enforce
 libs/storage ✅      KeyValueStore + per-platform implementations, provided by each shell's graph factory
 libs/parental       Parental PIN/password (hashed), ParentalGate, OnlineAccessGate — offline-only by default
 features/play ✅      Local pass-and-play and games vs bots (tab "Jugar")
-features/profiles     Local player profiles (several children per device): "¿Quién juega?", management, per-profile data
+features/profiles ✅  Local player profiles (several children per device): "¿Quién juega?", management, per-profile data
 features/review     Post-game review with the coach
 features/puzzles    Lichess puzzles + lessons
 features/account    Invitation redeem, family profiles, linked devices
@@ -142,6 +142,7 @@ tools/              JVM utilities: puzzle-pack builder, bot-arena calibration
 | `features/*/domain` → anything but `kotlinx-*` and `libs/chess` | ❌ — domain is pure Kotlin (`libs/chess` is too) |
 | `features/A/*` → `features/B/presentation` | ❌ — share through B's `domain` or a contract in `libs/` |
 | `features/A/presentation` → `features/B/domain` | ⚠️ only when A genuinely consumes B's data; prefer a use case |
+| `features/A/data` → `features/profiles/domain` | ✅ to store data per profile (`scopedKey`, `ProfileDataOwner`) |
 | `libs/*` → `features/*` | ❌ never |
 | `apps/app` → every feature and lib | ✅ **`api`**, see DI below |
 | a shell → `apps/app` | ✅ and nothing feature-specific beyond that |
