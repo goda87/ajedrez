@@ -39,6 +39,41 @@ for task in "${TASKS[@]}"; do
   echo
 done
 
+# Compose resources are not Android resources: `\'` is shown literally, so write a plain apostrophe.
+echo "▶ no escaped apostrophes in composeResources"
+if grep -rnF "\\'" --include='*.xml' $(find . -path ./build -prune -o -type d -name composeResources -print); then
+  echo "❌ escaped apostrophes"
+  FAILURES+=("escaped apostrophes in composeResources")
+else
+  echo "✅ no escaped apostrophes"
+fi
+echo
+
+# Every module with Compose resources must ship them in the APK, or the app crashes on its first string
+# ("Missing resource with path: composeResources/…"). See `androidResources` in KmpLibraryPlugin.
+echo "▶ composeResources packaged in the Android APK"
+APK="apps/android-app/build/outputs/apk/debug/android-app-debug.apk"
+if [ -f "${APK}" ]; then
+  PACKAGED="$(unzip -Z1 "${APK}" | grep -o '^assets/composeResources/[^/]*' | sort -u)"
+  MISSING=()
+  while IFS= read -r dir; do
+    module="${dir%/src/commonMain/composeResources}"
+    # The package is the module path: features/play/presentation -> com.goda87.ajedrez.play.presentation.
+    package="com.goda87.ajedrez.$(echo "${module#./}" | sed -E 's#^(features|libs)/##; s#/#.#g').resources"
+    grep -qx "assets/composeResources/${package}" <<<"${PACKAGED}" || MISSING+=("${package}")
+  done < <(find ./features ./libs -type d -path '*/src/commonMain/composeResources')
+  if [ "${#MISSING[@]}" -eq 0 ]; then
+    echo "✅ composeResources packaged"
+  else
+    printf -- '❌ missing from the APK: %s\n' "${MISSING[@]}"
+    FAILURES+=("composeResources missing from the APK")
+  fi
+else
+  echo "❌ ${APK} not built"
+  FAILURES+=("composeResources packaged (no APK)")
+fi
+echo
+
 if [ "${#FAILURES[@]}" -eq 0 ]; then
   echo "All checks passed ✅"
   exit 0
