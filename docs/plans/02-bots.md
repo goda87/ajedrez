@@ -57,7 +57,7 @@ public data class BotProfile(
 - [x] `FakeChessEngine` / `FakeUciBackend` en `commonTest`.
 
 ### 2.3 Galería de bots (UI)
-- [x] 11 personajes con nombre, frase y Elo orientativo (≈ 150 … 2500 y "a tope"). Avatar provisional: círculo de
+- [x] 11 personajes con nombre, frase y Elo orientativo (≈ 100 … 2350 y "a tope", medidos en la arena 2.4). Avatar provisional: círculo de
       color con la inicial, hasta decidir personajes e ilustraciones.
 - [x] Elegir color (blancas/negras/al azar). Un toque en el bot empieza la partida.
 - [ ] Interruptor "entrenador activo" (fase 3).
@@ -67,9 +67,11 @@ public data class BotProfile(
 - [x] "Otra vez" (revancha con el mismo bot y colores) al terminar.
 
 ### 2.4 Calibración
-- [ ] `tools/bot-arena`: módulo JVM que enfrenta bots entre sí y con Stockfish `UCI_Elo=1320` (N partidas, salida
-      con resultados y Elo estimado por BayesElo/ordo simplificado).
-- [ ] Ajustar parámetros hasta tener una escalera monótona de niveles.
+- [x] `tools/bot-arena`: módulo JVM que enfrenta bots entre sí y con Stockfish `UCI_Elo=1320` (N partidas, salida
+      con resultados y Elo estimado por BayesElo/ordo simplificado). *(`match`, `ladder` en procesos paralelos y
+      `rate`: Bradley–Terry anclado en Stockfish 1320 = 1320.)*
+- [x] Ajustar parámetros hasta tener una escalera monótona de niveles. *(4 rondas, ~1450 partidas: cada nivel gana
+      al anterior entre el 78 % y el 90 %, Robot el 100 %. Detalle en `PHASE_LOG/2026-12-09_bot-ladder-calibration.md`.)*
 
 ### 2.5 Licencia
 - [x] Con el propietario: confirmar ADR-0006 (repo bajo GPL-3.0 si se distribuye con Stockfish). Añadir `LICENSE`
