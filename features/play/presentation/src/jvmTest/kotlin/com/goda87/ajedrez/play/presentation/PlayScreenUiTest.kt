@@ -1,6 +1,9 @@
 package com.goda87.ajedrez.play.presentation
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -20,9 +23,11 @@ import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.presentation.resources.Res
+import com.goda87.ajedrez.play.presentation.resources.bot_owl_check
 import com.goda87.ajedrez.play.presentation.resources.bot_owl_name
+import com.goda87.ajedrez.play.presentation.resources.bot_owl_won
+import com.goda87.ajedrez.play.presentation.resources.play_bot_in_check
 import com.goda87.ajedrez.play.presentation.resources.play_bot_thinking
-import com.goda87.ajedrez.play.presentation.resources.play_bot_won
 import com.goda87.ajedrez.play.presentation.resources.play_offer_draw
 import com.goda87.ajedrez.play.presentation.resources.play_turn_named
 import kotlin.test.Test
@@ -88,7 +93,7 @@ class PlayScreenUiTest {
         setContent {
             AppTheme { PlayScreen(local.toUiState(listOf(BotInfo("owl", 650))), PlayActions(onMove = { moves += it })) }
         }
-        onNodeWithTag("bot_says").assertTextEquals(text(Res.string.play_bot_won))
+        onNodeWithTag("bot_says").assertTextEquals(text(Res.string.bot_owl_won))
         onNodeWithTag("square_a2").performClick()
         onNodeWithTag("square_a3").performClick()
         assertEquals(emptyList(), moves)
@@ -102,5 +107,19 @@ class PlayScreenUiTest {
         onNodeWithTag("bot_says").assertTextEquals(runBlocking { getString(Res.string.play_bot_thinking, name) })
         onNodeWithTag("undo").assertIsNotEnabled()
         onNodeWithText(text(Res.string.play_offer_draw)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theBotReactsToChecksInItsOwnVoice() = runComposeUiTest {
+        // 1. e4 f5 2. Qh5+: the person (white) gives check, then the bot (black) is to move.
+        val checked = listOf("e4", "f5", "Qh5+").fold(Game.new()) { g, m -> g.playSan(m) }
+        var local by mutableStateOf(LocalGame(checked, opponent = Opponent.Bot("owl", Side.BLACK)))
+        setContent { AppTheme { PlayScreen(local.toUiState(), PlayActions()) } }
+        onNodeWithTag("bot_says").assertTextEquals(text(Res.string.play_bot_in_check))
+
+        // Now the bot (black) gives check: 1. f3 e5 2. a3 Qh4+.
+        val botChecks = listOf("f3", "e5", "a3", "Qh4+").fold(Game.new()) { g, m -> g.playSan(m) }
+        local = LocalGame(botChecks, opponent = Opponent.Bot("owl", Side.BLACK))
+        onNodeWithTag("bot_says").assertTextEquals(text(Res.string.bot_owl_check))
     }
 }

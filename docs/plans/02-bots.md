@@ -62,8 +62,8 @@ public data class BotProfile(
 - [x] Elegir color (blancas/negras/al azar). Un toque en el bot empieza la partida.
 - [ ] Interruptor "entrenador activo" (fase 3).
 - [x] El bot "piensa" un tiempo humano variable (no responde instantáneo).
-- [x] Frases en momentos clave: saludo, pensando, victoria, derrota, tablas. Pendiente: frases de jaque y frases
-      propias de cada personaje.
+- [x] Frases en momentos clave: saludo, pensando, jaque (dado y recibido), victoria, derrota, tablas. Cada
+      personaje tiene su propia voz para su lema, el jaque que da, su victoria y su derrota.
 - [x] "Otra vez" (revancha con el mismo bot y colores) al terminar.
 
 ### 2.4 Calibración
