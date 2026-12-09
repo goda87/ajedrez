@@ -44,7 +44,22 @@ internal sealed interface GameStatusUi {
 internal data class BotOpponentUi(val bot: BotUi, val mood: BotMood)
 
 /** What the bot "says" above the board. */
-internal enum class BotMood { GREETING, THINKING, WAITING, WON, LOST, DRAW }
+internal enum class BotMood {
+    GREETING,
+    THINKING,
+
+    /** The person has put the bot in check; it is thinking how to get out. */
+    IN_CHECK,
+
+    /** The person's turn, and nothing special happened. */
+    WAITING,
+
+    /** The bot has just given check. */
+    GAVE_CHECK,
+    WON,
+    LOST,
+    DRAW,
+}
 
 internal fun LocalGame.toUiState(bots: List<BotInfo> = emptyList()): PlayUiState {
     val position = game.position
@@ -92,7 +107,9 @@ private fun LocalGame.moodOf(bot: Opponent.Bot): BotMood {
             else -> BotMood.LOST
         }
 
-        isBotTurn -> BotMood.THINKING
+        isBotTurn -> if (game.position.isCheck) BotMood.IN_CHECK else BotMood.THINKING
+
+        game.position.isCheck -> BotMood.GAVE_CHECK
 
         game.moves.size < 2 -> BotMood.GREETING
 

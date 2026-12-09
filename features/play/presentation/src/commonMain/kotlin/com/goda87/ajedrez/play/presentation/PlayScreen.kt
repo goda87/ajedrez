@@ -48,9 +48,8 @@ import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.presentation.resources.Res
 import com.goda87.ajedrez.play.presentation.resources.play_bot_draw
-import com.goda87.ajedrez.play.presentation.resources.play_bot_lost
+import com.goda87.ajedrez.play.presentation.resources.play_bot_in_check
 import com.goda87.ajedrez.play.presentation.resources.play_bot_thinking
-import com.goda87.ajedrez.play.presentation.resources.play_bot_won
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_draw
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_no
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_resign
@@ -206,11 +205,14 @@ private fun ColumnScope.GamePanel(
 @Composable
 private fun BotHeader(opponent: BotOpponentUi) {
     val name = stringResource(opponent.bot.name)
+    val phrases = opponent.bot.phrases
     val says = when (opponent.mood) {
-        BotMood.GREETING, BotMood.WAITING -> stringResource(opponent.bot.line)
+        BotMood.GREETING, BotMood.WAITING -> stringResource(phrases.line)
         BotMood.THINKING -> stringResource(Res.string.play_bot_thinking, name)
-        BotMood.WON -> stringResource(Res.string.play_bot_won)
-        BotMood.LOST -> stringResource(Res.string.play_bot_lost)
+        BotMood.IN_CHECK -> stringResource(Res.string.play_bot_in_check)
+        BotMood.GAVE_CHECK -> stringResource(phrases.check)
+        BotMood.WON -> stringResource(phrases.won)
+        BotMood.LOST -> stringResource(phrases.lost)
         BotMood.DRAW -> stringResource(Res.string.play_bot_draw)
     }
     Row(

@@ -240,7 +240,7 @@ private fun BotCard(bot: BotUi, highlighted: Boolean, wins: Int, isNext: Boolean
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(stringResource(bot.line), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(bot.phrases.line), style = MaterialTheme.typography.bodyMedium)
                 BotProgressLine(bot.id, wins, isNext)
             }
         }
