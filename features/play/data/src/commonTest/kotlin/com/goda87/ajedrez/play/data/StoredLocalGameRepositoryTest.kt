@@ -7,6 +7,7 @@ import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.logging.NoOpLogger
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
+import com.goda87.ajedrez.profiles.domain.ProfileId
 import com.goda87.ajedrez.storage.InMemoryKeyValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,13 +16,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 class StoredLocalGameRepositoryTest {
     private val store = InMemoryKeyValueStore()
+    private val profiles = ActiveProfileOnly(null)
 
-    private fun TestScope.repository() =
-        StoredLocalGameRepository(store, StandardTestDispatcher(testScheduler), NoOpLogger)
+    private fun TestScope.repository() = StoredLocalGameRepository(
+        store = store,
+        ioDispatcher = StandardTestDispatcher(testScheduler),
+        logger = NoOpLogger,
+        profiles = profiles,
+        scope = backgroundScope,
+    )
 
     private fun game(vararg san: String): Game = san.fold(Game.new()) { g, m -> g.playSan(m) }
 
@@ -81,5 +89,48 @@ class StoredLocalGameRepositoryTest {
         repo.archive(game("d4"))
         repo.archive(game("e4"))
         assertEquals(listOf(listOf("e4"), listOf("d4")), repo.archived().map { it.sanMoves })
+    }
+
+    @Test
+    fun eachProfileHasItsOwnGameAndArchive() = runTest {
+        profiles.activeProfileId.value = ProfileId("ana")
+        val repository = repository()
+        val anas = LocalGame(game("e4"))
+        repository.save(anas)
+        repository.archive(game("d4"))
+
+        profiles.activeProfileId.value = ProfileId("leo")
+        runCurrent() // the switch is collected in backgroundScope, which advanceUntilIdle ignores
+        assertEquals(LocalGame(), repository.current.value)
+        assertEquals(emptyList(), repository.archived())
+        val leos = LocalGame(game("c4"))
+        repository.save(leos)
+
+        profiles.activeProfileId.value = ProfileId("ana")
+        runCurrent()
+        assertEquals(anas, repository.current.value)
+        assertEquals(listOf(listOf("d4")), repository.archived().map { it.sanMoves })
+
+        profiles.activeProfileId.value = ProfileId("leo")
+        assertEquals(leos, repository().current.value)
+    }
+
+    @Test
+    fun theFirstProfileAdoptsTheGamePlayedBeforeProfilesAndDeletingItDeletesItsGames() = runTest {
+        val legacy = LocalGame(game("e4", "e5"))
+        repository().save(legacy)
+        repository().archive(game("d4"))
+        val data = PlayProfileData(store, StandardTestDispatcher(testScheduler))
+        val ana = ProfileId("ana")
+
+        data.adoptUnownedData(ana)
+        assertEquals(LocalGame(), repository().current.value)
+        profiles.activeProfileId.value = ana
+        assertEquals(legacy, repository().current.value)
+        assertEquals(1, repository().archived().size)
+
+        data.deleteDataOf(ana)
+        assertEquals(LocalGame(), repository().current.value)
+        assertEquals(emptyList(), repository().archived())
     }
 }

@@ -2,26 +2,33 @@ package com.goda87.ajedrez.play.data
 
 import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.coroutines.IoDispatcher
+import com.goda87.ajedrez.di.ApplicationScope
 import com.goda87.ajedrez.logging.Logger
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.LocalGameRepository
+import com.goda87.ajedrez.profiles.domain.ProfileId
+import com.goda87.ajedrez.profiles.domain.ProfileRepository
+import com.goda87.ajedrez.profiles.domain.scopedKey
 import com.goda87.ajedrez.storage.KeyValueStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
- * The current game and the archive as JSON in the [KeyValueStore]. The current game is read once at start-up
- * and then kept in memory; every change is written through. Corrupt data is logged and replaced by a new game
- * instead of crashing the app.
+ * The current game and the archive of the **active profile**, as JSON in the [KeyValueStore] under keys scoped
+ * to that profile. The current game is read when the profile becomes active and then kept in memory; every change
+ * is written through. Corrupt data is logged and replaced by a new game instead of crashing the app.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -30,40 +37,60 @@ internal class StoredLocalGameRepository(
     private val store: KeyValueStore,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val logger: Logger,
+    profiles: ProfileRepository,
+    @ApplicationScope scope: CoroutineScope,
 ) : LocalGameRepository {
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val _current = MutableStateFlow(loadCurrent())
+    /** Whose game [current] is. Read and written together with it, on whichever thread saves or switches. */
+    @Volatile
+    private var profile: ProfileId? = profiles.activeProfileId.value
+
+    private val _current = MutableStateFlow(loadCurrent(profile))
     override val current: StateFlow<LocalGame> = _current.asStateFlow()
 
+    init {
+        scope.launch { profiles.activeProfileId.collect(::switchTo) }
+    }
+
     override suspend fun save(game: LocalGame) {
+        // Captured with the in-memory update: a switch of profile right after cannot send this game to the next one.
+        val owner = profile
         _current.value = game
         val encoded = json.encodeToString(game.toDto())
         // The in-memory value is already visible, so the disk must follow even if the caller is cancelled now
         // (the play screen collects `current` with collectLatest, which cancels the very coroutine that saved).
-        withContext(ioDispatcher + NonCancellable) { store.putString(KEY_CURRENT, encoded) }
+        withContext(ioDispatcher + NonCancellable) { store.putString(owner.scopedKey(PlayKeys.CURRENT), encoded) }
     }
 
     override suspend fun archived(): List<Game> = withContext(ioDispatcher) {
-        readArchive().mapNotNull { dto -> decodeOrNull("archived game") { dto.toGame() } }
+        readArchive(profile).mapNotNull { dto -> decodeOrNull("archived game") { dto.toGame() } }
     }
 
     override suspend fun archive(game: Game) {
+        val owner = profile
         withContext(ioDispatcher + NonCancellable) {
-            val updated = (listOf(game.toDto()) + readArchive()).take(MAX_ARCHIVED)
-            store.putString(KEY_ARCHIVE, json.encodeToString(updated))
+            val updated = (listOf(game.toDto()) + readArchive(owner)).take(MAX_ARCHIVED)
+            store.putString(owner.scopedKey(PlayKeys.ARCHIVE), json.encodeToString(updated))
         }
     }
 
-    private fun loadCurrent(): LocalGame {
-        val stored = store.getString(KEY_CURRENT) ?: return LocalGame()
+    private suspend fun switchTo(id: ProfileId?) {
+        if (id == profile) return
+        val game = withContext(ioDispatcher) { loadCurrent(id) }
+        profile = id
+        _current.value = game
+    }
+
+    private fun loadCurrent(owner: ProfileId?): LocalGame {
+        val stored = store.getString(owner.scopedKey(PlayKeys.CURRENT)) ?: return LocalGame()
         return decodeOrNull("current game") {
             json.decodeFromString<StoredLocalGameDto>(stored).toLocalGame()
         } ?: LocalGame()
     }
 
-    private fun readArchive(): List<StoredGameDto> {
-        val stored = store.getString(KEY_ARCHIVE) ?: return emptyList()
+    private fun readArchive(owner: ProfileId?): List<StoredGameDto> {
+        val stored = store.getString(owner.scopedKey(PlayKeys.ARCHIVE)) ?: return emptyList()
         return decodeOrNull("archive") { json.decodeFromString<List<StoredGameDto>>(stored) }.orEmpty()
     }
 
@@ -79,8 +106,6 @@ internal class StoredLocalGameRepository(
 
     private companion object {
         const val TAG = "StoredLocalGameRepository"
-        const val KEY_CURRENT = "play.current"
-        const val KEY_ARCHIVE = "play.archive"
         const val MAX_ARCHIVED = 50
     }
 }

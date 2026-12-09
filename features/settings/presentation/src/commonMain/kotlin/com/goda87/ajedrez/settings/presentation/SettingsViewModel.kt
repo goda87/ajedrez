@@ -3,6 +3,7 @@ package com.goda87.ajedrez.settings.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.goda87.ajedrez.di.AppInfo
+import com.goda87.ajedrez.navigation.SettingsLink
 import com.goda87.ajedrez.settings.domain.ObserveThemeModeUseCase
 import com.goda87.ajedrez.settings.domain.SetThemeModeUseCase
 import com.goda87.ajedrez.settings.domain.ThemeMode
@@ -21,6 +22,8 @@ internal data class SettingsUiState(
     val appName: String,
     val versionName: String,
     val versionCode: Int,
+    /** Other features' screens reachable from here (players…), in order. */
+    val links: List<SettingsLink> = emptyList(),
 )
 
 @Inject
@@ -30,7 +33,10 @@ internal class SettingsViewModel(
     observeThemeMode: ObserveThemeModeUseCase,
     private val setThemeMode: SetThemeModeUseCase,
     private val appInfo: AppInfo,
+    links: Set<SettingsLink>,
 ) : ViewModel() {
+    private val links = links.sortedBy(SettingsLink::order)
+
     val state: StateFlow<SettingsUiState> = observeThemeMode()
         .map(::toUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), toUiState(ThemeMode.SYSTEM))
@@ -44,6 +50,7 @@ internal class SettingsViewModel(
         appName = appInfo.name,
         versionName = appInfo.versionName,
         versionCode = appInfo.versionCode,
+        links = links,
     )
 
     private companion object {
