@@ -31,17 +31,20 @@ include(":apps:desktop-app")
 include(":apps:web-app")
 
 // Features — one vertical slice each: domain → data → presentation.
-include(":features:home:domain")
-include(":features:home:data")
-include(":features:home:presentation")
+include(":features:play:domain")
+include(":features:play:data")
+include(":features:play:presentation")
 include(":features:settings:domain")
 include(":features:settings:data")
 include(":features:settings:presentation")
 
 // Libraries — cross-cutting building blocks. Never depend on a feature.
+include(":libs:chess")
+include(":libs:chessboard")
 include(":libs:coroutines")
 include(":libs:designsystem")
 include(":libs:di")
 include(":libs:logging")
 include(":libs:navigation")
 include(":libs:network")
+include(":libs:storage")

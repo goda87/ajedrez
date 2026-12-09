@@ -8,7 +8,7 @@ App de ajedrez familiar para **Android, iOS, Desktop y Web**, hecha con Kotlin y
 - **Puzzles y lecciones** (base de puzzles de Lichess, dominio público).
 - **Online cerrado** para la clase y amigos cercanos: solo por invitación, sin chat libre, sin desconocidos.
 
-Estado: **fase 0** — proyecto creado desde la plantilla `template_cmp` y documentado. Ver [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Estado: **fase 1 terminada** — partida local padre/hijo en las 4 plataformas (falta el icono). Siguiente: bots. Ver [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Documentación
 

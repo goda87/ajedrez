@@ -1,0 +1,29 @@
+<resources>
+    <string name="play_tab">Play</string>
+    <string name="play_title">Play</string>
+    <string name="play_turn_white">White to move</string>
+    <string name="play_turn_black">Black to move</string>
+    <string name="play_check">Check!</string>
+    <string name="play_result_checkmate_white">Checkmate! White wins</string>
+    <string name="play_result_checkmate_black">Checkmate! Black wins</string>
+    <string name="play_result_resignation_white">Black resigned. White wins</string>
+    <string name="play_result_resignation_black">White resigned. Black wins</string>
+    <string name="play_result_timeout_white">Black ran out of time. White wins</string>
+    <string name="play_result_timeout_black">White ran out of time. Black wins</string>
+    <string name="play_result_stalemate">Draw: stalemate</string>
+    <string name="play_result_insufficient_material">Draw: nobody can checkmate any more</string>
+    <string name="play_result_threefold">Draw: same position three times</string>
+    <string name="play_result_fifty_moves">Draw: 50 moves without captures or pawn moves</string>
+    <string name="play_result_agreement">Draw by agreement</string>
+    <string name="play_no_moves_yet">No moves yet</string>
+    <string name="play_undo">Undo</string>
+    <string name="play_rotate_board">Turn the board each move</string>
+    <string name="play_offer_draw">Draw</string>
+    <string name="play_resign">Resign</string>
+    <string name="play_new_game">New game</string>
+    <string name="play_confirm_resign">Resign this game?</string>
+    <string name="play_confirm_draw">Do both players agree to a draw?</string>
+    <string name="play_confirm_new_game">Start a new game? This one will be kept in the history.</string>
+    <string name="play_confirm_yes">Yes</string>
+    <string name="play_confirm_no">No</string>
+</resources>

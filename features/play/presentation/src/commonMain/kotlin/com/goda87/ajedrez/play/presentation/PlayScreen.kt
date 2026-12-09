@@ -1,0 +1,235 @@
+package com.goda87.ajedrez.play.presentation
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import com.goda87.ajedrez.chess.Game
+import com.goda87.ajedrez.chess.Move
+import com.goda87.ajedrez.chessboard.ChessBoard
+import com.goda87.ajedrez.designsystem.component.AppTopBar
+import com.goda87.ajedrez.designsystem.theme.AppTheme
+import com.goda87.ajedrez.play.domain.LocalGame
+import com.goda87.ajedrez.play.presentation.resources.Res
+import com.goda87.ajedrez.play.presentation.resources.play_confirm_draw
+import com.goda87.ajedrez.play.presentation.resources.play_confirm_new_game
+import com.goda87.ajedrez.play.presentation.resources.play_confirm_no
+import com.goda87.ajedrez.play.presentation.resources.play_confirm_resign
+import com.goda87.ajedrez.play.presentation.resources.play_confirm_yes
+import com.goda87.ajedrez.play.presentation.resources.play_new_game
+import com.goda87.ajedrez.play.presentation.resources.play_no_moves_yet
+import com.goda87.ajedrez.play.presentation.resources.play_offer_draw
+import com.goda87.ajedrez.play.presentation.resources.play_resign
+import com.goda87.ajedrez.play.presentation.resources.play_rotate_board
+import com.goda87.ajedrez.play.presentation.resources.play_title
+import com.goda87.ajedrez.play.presentation.resources.play_undo
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+internal fun EntryProviderScope<NavKey>.playScreen() {
+    entry<PlayRoute> {
+        val viewModel: PlayViewModel = metroViewModel()
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        PlayScreen(
+            state = state,
+            actions = PlayActions(
+                onMove = viewModel::onMove,
+                onUndo = viewModel::onUndo,
+                onResign = viewModel::onResign,
+                onAgreeDraw = viewModel::onAgreeDraw,
+                onNewGame = viewModel::onNewGame,
+                onRotateBoardChange = viewModel::onRotateBoardChange,
+            ),
+        )
+    }
+}
+
+internal data class PlayActions(
+    val onMove: (Move) -> Unit = {},
+    val onUndo: () -> Unit = {},
+    val onResign: () -> Unit = {},
+    val onAgreeDraw: () -> Unit = {},
+    val onNewGame: () -> Unit = {},
+    val onRotateBoardChange: (Boolean) -> Unit = {},
+)
+
+/** Actions that ask for confirmation first. */
+private enum class Confirmation(val question: StringResource) {
+    RESIGN(Res.string.play_confirm_resign),
+    DRAW(Res.string.play_confirm_draw),
+    NEW_GAME(Res.string.play_confirm_new_game),
+}
+
+@Composable
+internal fun PlayScreen(state: PlayUiState, actions: PlayActions, modifier: Modifier = Modifier) {
+    var pending by rememberSaveable { mutableStateOf<Confirmation?>(null) }
+    val confirm: (Confirmation) -> Unit = { pending = it }
+
+    Scaffold(modifier = modifier, topBar = { AppTopBar(title = stringResource(Res.string.play_title)) }) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).padding(AppTheme.spacing.m)) {
+            val spacing = Arrangement.spacedBy(AppTheme.spacing.m)
+            if (maxWidth > maxHeight) {
+                Row(horizontalArrangement = spacing) {
+                    ChessBoard(state.board, onMove = actions.onMove, modifier = Modifier.fillMaxHeight())
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = spacing) {
+                        GamePanel(state, actions, confirm, wide = true)
+                    }
+                }
+            } else {
+                Column(verticalArrangement = spacing) {
+                    StatusText(state.status)
+                    ChessBoard(
+                        state.board,
+                        onMove = actions.onMove,
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    )
+                    GamePanel(state, actions, confirm, wide = false)
+                }
+            }
+        }
+    }
+
+    pending?.let { confirmation ->
+        ConfirmDialog(
+            question = stringResource(confirmation.question),
+            onConfirm = {
+                pending = null
+                when (confirmation) {
+                    Confirmation.RESIGN -> actions.onResign()
+                    Confirmation.DRAW -> actions.onAgreeDraw()
+                    Confirmation.NEW_GAME -> actions.onNewGame()
+                }
+            },
+            onDismiss = { pending = null },
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.GamePanel(
+    state: PlayUiState,
+    actions: PlayActions,
+    confirm: (Confirmation) -> Unit,
+    wide: Boolean,
+) {
+    if (wide) StatusText(state.status)
+    MoveList(state.moves, wide)
+    val isOver = state.status is GameStatusUi.Finished
+    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        OutlinedButton(onClick = actions.onUndo, enabled = state.canUndo, modifier = Modifier.testTag("undo")) {
+            Text(stringResource(Res.string.play_undo))
+        }
+        OutlinedButton(onClick = { confirm(Confirmation.DRAW) }, enabled = !isOver) {
+            Text(stringResource(Res.string.play_offer_draw))
+        }
+        OutlinedButton(onClick = { confirm(Confirmation.RESIGN) }, enabled = !isOver) {
+            Text(stringResource(Res.string.play_resign))
+        }
+    }
+    if (isOver) {
+        Button(onClick = actions.onNewGame, modifier = Modifier.testTag("new_game")) {
+            Text(stringResource(Res.string.play_new_game))
+        }
+    } else {
+        TextButton(onClick = { confirm(Confirmation.NEW_GAME) }, enabled = state.moves.isNotEmpty()) {
+            Text(stringResource(Res.string.play_new_game))
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(Res.string.play_rotate_board), modifier = Modifier.weight(1f))
+        Switch(checked = state.rotateBoard, onCheckedChange = actions.onRotateBoardChange)
+    }
+}
+
+@Composable
+private fun StatusText(status: GameStatusUi) {
+    Text(
+        text = stringResource(status.label),
+        style = MaterialTheme.typography.titleLarge,
+        color = when (status) {
+            is GameStatusUi.Finished -> MaterialTheme.colorScheme.primary
+            is GameStatusUi.Turn -> MaterialTheme.colorScheme.onSurface
+        },
+        modifier = Modifier.testTag("status"),
+    )
+}
+
+@Composable
+private fun MoveList(moves: List<MoveUi>, wide: Boolean) {
+    if (moves.isEmpty()) {
+        Text(stringResource(Res.string.play_no_moves_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val scroll = rememberScrollState()
+    LaunchedEffect(moves.size) { scroll.animateScrollTo(scroll.maxValue) }
+    if (wide) {
+        // One line per move number: "1. e4 e5".
+        val lines = moves.fold(mutableListOf<MutableList<MoveUi>>()) { acc, move ->
+            if (move.number != null || acc.isEmpty()) acc += mutableListOf(move) else acc.last() += move
+            acc
+        }
+        Column { lines.forEach { MoveLine(it) } }
+    } else {
+        Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+            moves.forEach { MoveLine(listOf(it)) }
+        }
+    }
+}
+
+@Composable
+private fun MoveLine(moves: List<MoveUi>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        moves.forEach { move ->
+            move.number?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(move.san, fontWeight = if (move.isLast) FontWeight.Bold else FontWeight.Normal)
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDialog(question: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(question) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.play_confirm_yes)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.play_confirm_no)) } },
+    )
+}
+
+@Preview
+@Composable
+private fun PlayScreenPreview() {
+    val game = listOf("e4", "e5", "Nf3", "Nc6", "Bb5").fold(Game.new()) { g, m -> g.playSan(m) }
+    AppTheme { PlayScreen(LocalGame(game).toUiState(), PlayActions()) }
+}
