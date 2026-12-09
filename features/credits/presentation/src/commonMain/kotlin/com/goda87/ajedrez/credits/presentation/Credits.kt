@@ -1,0 +1,62 @@
+package com.goda87.ajedrez.credits.presentation
+
+import com.goda87.ajedrez.credits.presentation.resources.Res
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_androidx
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_compose
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_kchesslib
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_kotlin
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_ktor
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_metro
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_pieces
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_stockfish
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_stockfish_multiplatform
+import org.jetbrains.compose.resources.StringResource
+
+/** A license whose full text ships inside the app, in `composeResources/files/licenses/`. */
+public enum class License(internal val title: String, internal val textPath: String) {
+    GPL_3_0("GNU GPL 3.0", "files/licenses/GPL-3.0.txt"),
+    APACHE_2_0("Apache 2.0", "files/licenses/Apache-2.0.txt"),
+}
+
+internal data class Credit(
+    val name: String,
+    val authors: String,
+    val use: StringResource,
+    val license: License,
+    /** The upstream license when it differs from the bundled text it is compatible with (GPL 2.0+ → 3.0). */
+    val licenseName: String = license.title,
+    val orLater: Boolean = false,
+)
+
+/**
+ * Third-party work that ships in the app. Keep it in step with the runtime dependencies: a library or asset added
+ * to `gradle/libs.versions.toml` or to `composeResources` needs a line here.
+ */
+internal val credits: List<Credit> = listOf(
+    Credit("Stockfish", "The Stockfish developers", Res.string.credits_use_stockfish, License.GPL_3_0),
+    Credit(
+        "Stockfish Multiplatform",
+        "Axel Levy",
+        Res.string.credits_use_stockfish_multiplatform,
+        License.GPL_3_0,
+    ),
+    Credit(
+        "cburnett",
+        "Colin M.L. Burnett",
+        Res.string.credits_use_pieces,
+        License.GPL_3_0,
+        licenseName = "GNU GPL 2.0",
+        orLater = true,
+    ),
+    Credit("kchesslib", "Lukas Kusik and the chesslib authors", Res.string.credits_use_kchesslib, License.APACHE_2_0),
+    Credit("Kotlin, kotlinx", "JetBrains", Res.string.credits_use_kotlin, License.APACHE_2_0),
+    Credit("Compose Multiplatform", "JetBrains and Google", Res.string.credits_use_compose, License.APACHE_2_0),
+    Credit("AndroidX", "Google", Res.string.credits_use_androidx, License.APACHE_2_0),
+    Credit("Metro", "Zac Sweers", Res.string.credits_use_metro, License.APACHE_2_0),
+    Credit("Ktor", "JetBrains", Res.string.credits_use_ktor, License.APACHE_2_0),
+)
+
+/** Where anyone who received the app can get its complete source (GPL-3.0, section 6). */
+internal object AppSource {
+    const val URL: String = "https://github.com/goda87/ajedrez"
+}

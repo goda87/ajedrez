@@ -72,8 +72,10 @@ public data class BotProfile(
 - [ ] Ajustar parámetros hasta tener una escalera monótona de niveles.
 
 ### 2.5 Licencia
-- [ ] Con el propietario: confirmar ADR-0006 (repo bajo GPL-3.0 si se distribuye con Stockfish). Añadir `LICENSE`
-      y pantalla de créditos/licencias (Stockfish, piezas, puzzles).
+- [x] Con el propietario: confirmar ADR-0006 (repo bajo GPL-3.0 si se distribuye con Stockfish). Añadir `LICENSE`
+      y pantalla de créditos/licencias (Stockfish, piezas, puzzles). *(`features/credits`, en Ajustes. Los puzzles
+      de Lichess se añaden a la lista en la fase 4, cuando se incluyan. El enlace al código es texto seleccionable
+      hasta que exista la puerta parental.)*
 
 ### 2.6 Perfiles de jugador (locales, sin servidor)
 Una familia puede tener **varios hijos** (y uno o dos adultos) compartiendo dispositivo. Cada uno tiene su progreso.
