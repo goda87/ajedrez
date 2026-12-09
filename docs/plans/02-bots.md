@@ -84,8 +84,10 @@ Una familia puede tener **varios hijos** (y uno o dos adultos) compartiendo disp
       una pieza del set del tablero sobre un círculo de color.
 - [x] Primer arranque: crear al menos un perfil. Con más de uno, pantalla **"¿Quién juega?"** con avatares grandes
       en cada arranque; "Cambiar de jugador" en Ajustes › Jugadores y con el avatar de la barra superior de Jugar.
-- [ ] Datos **por perfil**: ✅ partida en curso y archivo (`profile.<id>.play.*`). Pendiente: resultados contra
-      cada bot (bots vencidos, siguiente sugerido), ajustes de ayuda del entrenador (fase 3), rating de puzzles y racha (fase 4).
+- [x] Datos **por perfil**: partida en curso, archivo y resultados contra cada bot (`profile.<id>.play.*`). En la
+      galería, los bots vencidos llevan una estrella con las victorias y el más débil sin vencer es «Tu siguiente
+      reto». *(Si se deshace el final y se vuelve a terminar, cuenta el último resultado de la partida.)* Los ajustes
+      de ayuda del entrenador (fase 3) y el rating de puzzles y la racha (fase 4) se guardarán igual.
 - [x] Partida local: elegir quién lleva blancas y quién negras entre los perfiles (padre vs hijo, hermano vs
       hermano); los apodos van a las etiquetas `White`/`Black` del PGN. *(También un "Invitado" sin perfil. La partida
       se guarda en el perfil activo; contra un bot, el nombre del bot va a su lado.)*

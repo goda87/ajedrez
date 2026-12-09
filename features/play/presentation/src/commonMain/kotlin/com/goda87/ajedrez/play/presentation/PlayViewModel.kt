@@ -13,9 +13,11 @@ import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.PlayBotMoveUseCase
 import com.goda87.ajedrez.play.domain.PlayMoveUseCase
+import com.goda87.ajedrez.play.domain.RecordBotResultUseCase
 import com.goda87.ajedrez.play.domain.SetRotateBoardUseCase
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
 import com.goda87.ajedrez.play.domain.UndoMoveUseCase
+import com.goda87.ajedrez.play.domain.hasUncountedResult
 import com.goda87.ajedrez.play.domain.isBotTurn
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -32,7 +34,7 @@ import kotlinx.coroutines.launch
 /**
  * The game on this device, against a person or a bot. Every action is persisted, so the game survives restarts.
  * Whenever it is the bot's turn the bot is asked to move; any change to the game meanwhile (undo, new game)
- * cancels that request.
+ * cancels that request. When a game against a bot ends, its result is counted for the active profile.
  */
 @Inject
 @ViewModelKey
@@ -46,6 +48,7 @@ internal class PlayViewModel(
     private val endGame: EndGameUseCase,
     private val startNewGame: StartNewGameUseCase,
     private val setRotateBoard: SetRotateBoardUseCase,
+    private val recordBotResult: RecordBotResultUseCase,
     private val logger: Logger,
 ) : ViewModel() {
     private val localGame = observeLocalGame()
@@ -58,7 +61,10 @@ internal class PlayViewModel(
     init {
         viewModelScope.launch {
             localGame.collectLatest { game ->
-                if (game.isBotTurn) attempt("let the bot move") { playBotMove() }
+                when {
+                    game.isBotTurn -> attempt("let the bot move") { playBotMove() }
+                    game.hasUncountedResult -> attempt("count the result") { recordBotResult() }
+                }
             }
         }
     }

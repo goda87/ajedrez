@@ -34,6 +34,11 @@
     <string name="play_side_black">Negras</string>
     <string name="play_side_random">Al azar</string>
     <string name="play_bot_elo">Nivel ≈ %1$d</string>
+    <plurals name="play_bot_beaten">
+        <item quantity="one">¡Le has ganado una vez!</item>
+        <item quantity="other">¡Le has ganado %1$d veces!</item>
+    </plurals>
+    <string name="play_bot_next">Tu siguiente reto</string>
     <string name="play_bot_thinking">%1$s está pensando…</string>
     <string name="play_bot_won">¡Te he ganado! ¿Jugamos otra?</string>
     <string name="play_bot_lost">¡Bien jugado! Me has ganado.</string>

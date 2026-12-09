@@ -6,10 +6,13 @@ import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.logging.NoOpLogger
 import com.goda87.ajedrez.play.domain.ArchivedGame
 import com.goda87.ajedrez.play.domain.BotInfo
+import com.goda87.ajedrez.play.domain.BotOutcome
 import com.goda87.ajedrez.play.domain.BotPlayer
+import com.goda87.ajedrez.play.domain.BotRecord
 import com.goda87.ajedrez.play.domain.ListBotsUseCase
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.LocalGameRepository
+import com.goda87.ajedrez.play.domain.ObserveBotProgressUseCase
 import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
@@ -48,10 +51,11 @@ class NewGameViewModelTest {
         override suspend fun archive(game: ArchivedGame) = Unit
     }
     private val bots = object : BotPlayer {
-        override val bots = listOf(BotInfo("owl", 650))
+        override val bots = listOf(BotInfo("ant", 150), BotInfo("owl", 650))
 
         override suspend fun chooseMove(botId: String, game: Game): Move = game.position.legalMoves.first()
     }
+    private val results = FakeBotResults()
     private val profiles = Profiles(profile("ana", "Ana"), profile("leo", "Leo"), profile("eva", "Eva"))
 
     @BeforeTest
@@ -65,9 +69,22 @@ class NewGameViewModelTest {
         ObserveLocalGameUseCase(games),
         ObserveProfilesUseCase(profiles),
         ObserveActiveProfileUseCase(profiles),
+        ObserveBotProgressUseCase(bots, results),
         StartNewGameUseCase(games),
         NoOpLogger,
     )
+
+    @Test
+    fun beatenBotsAndTheNextChallengeAreShown() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertEquals("ant", viewModel.state.value.progress.nextBotId)
+
+        results.record("ant", BotOutcome.WIN)
+        advanceUntilIdle()
+        assertEquals(BotRecord(wins = 1), viewModel.state.value.progress.records["ant"])
+        assertEquals("owl", viewModel.state.value.progress.nextBotId)
+    }
 
     @Test
     fun theActivePlayerHasWhiteAndTheNextOneBlack() = runTest(dispatcher) {
