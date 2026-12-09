@@ -15,16 +15,16 @@ public data class BotProfile(
 /** The bot ladder, weakest first. Ids are stored in saved games: never rename one. */
 public object BotCatalog {
     public val all: List<BotProfile> = listOf(
-        BotProfile("ant", 150, BotStrategy.Kotlin(0, false, 0, 1.0), 600L..1_500L),
-        BotProfile("rabbit", 300, BotStrategy.Kotlin(1, false, 250, 0.35), 700L..1_800L),
-        BotProfile("cat", 450, BotStrategy.Kotlin(1, true, 150, 0.2), 800L..2_000L),
-        BotProfile("owl", 650, BotStrategy.Kotlin(2, false, 90, 0.12), 900L..2_200L),
-        BotProfile("fox", 850, BotStrategy.Kotlin(2, true, 50, 0.06), 1_000L..2_500L),
-        BotProfile("wolf", 1_100, BotStrategy.SampledStockfish(6, 4, 90.0, 0.04), 1_000L..2_500L),
-        BotProfile("bear", 1_350, BotStrategy.StockfishElo(1_350, 400), 1_000L..2_500L),
-        BotProfile("eagle", 1_600, BotStrategy.StockfishElo(1_600, 500), 1_000L..2_500L),
-        BotProfile("lion", 2_000, BotStrategy.StockfishElo(2_000, 600), 1_000L..2_500L),
-        BotProfile("dragon", 2_500, BotStrategy.StockfishElo(2_500, 800), 1_000L..2_500L),
+        BotProfile("ant", 100, BotStrategy.Kotlin(0, false, 0, 1.0), 600L..1_500L),
+        BotProfile("rabbit", 350, BotStrategy.Kotlin(1, false, 250, 0.35), 700L..1_800L),
+        BotProfile("cat", 650, BotStrategy.Kotlin(1, true, 200, 0.3), 800L..2_000L),
+        BotProfile("owl", 1_000, BotStrategy.Kotlin(2, false, 90, 0.12), 900L..2_200L),
+        BotProfile("fox", 1_250, BotStrategy.Kotlin(2, true, 80, 0.11), 1_000L..2_500L),
+        BotProfile("wolf", 1_450, BotStrategy.SampledStockfish(6, 4, 120.0, 0.06), 1_000L..2_500L),
+        BotProfile("bear", 1_700, BotStrategy.StockfishElo(1_800, 400), 1_000L..2_500L),
+        BotProfile("eagle", 1_900, BotStrategy.StockfishElo(2_150, 500), 1_000L..2_500L),
+        BotProfile("lion", 2_150, BotStrategy.StockfishElo(2_550, 600), 1_000L..2_500L),
+        BotProfile("dragon", 2_350, BotStrategy.StockfishElo(2_800, 800), 1_000L..2_500L),
         BotProfile("robot", 3_000, BotStrategy.StockfishElo(null, 1_000), 1_000L..2_000L),
     )
 

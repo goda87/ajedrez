@@ -53,7 +53,6 @@ answers *what's next*.
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| `tools/bot-arena` | 2.4 | Bot-vs-bot calibration of the ladder |
 | `libs/coach` | 3 | Move classification, motif detectors, explanation templates |
 | `features/review` | 3 | Post-game review |
 | `features/puzzles`, `tools/puzzle-pack` | 4 | Puzzles from the Lichess DB, lessons |
@@ -69,13 +68,22 @@ answers *what's next*.
 | `chess` | Chess rules (ADR-0005): `Square`, `Piece`, `Move`, `Position` (immutable, legal moves, check/mate, SAN), `Game` (history, undo, automatic draws, PGN), `GameResult`. kchesslib only inside `KChessAdapter` |
 | `di` | `@DebugBuild`, `@ApplicationScope` (graph-lifetime `CoroutineScope`), `AppInfo` |
 | `chessboard` | `ChessBoard(state, onMove)`: stateless Compose board — tap/drag, legal-move dots, last move, check, promotion picker, arrows/highlights, a11y per square (`square_e4` test tags). `BoardUiState`, `BoardColors` presets. Pieces: cburnett (GPLv2+) from `tools/pieces/` |
-| `engine` | `ChessEngine` (`bestMove` with `UCI_Elo`, MultiPV `analyse`), `StockfishChessEngine` over `UciBackend` (`NativeStockfishBackend` in `nonWebMain`, `WorkerStockfishBackend` in wasm, served from `stockfish/`), `WinProbability`, `BotCatalog` / `BotStrategy` / `BotFactory` (Kotlin bots ≤ 850, Stockfish above) |
+| `engine` | `ChessEngine` (`bestMove` with `UCI_Elo`, MultiPV `analyse`), `StockfishChessEngine` over `UciBackend` (`NativeStockfishBackend` in `nonWebMain`, `WorkerStockfishBackend` in wasm, served from `stockfish/`), `WinProbability`, `BotCatalog` / `BotStrategy` / `BotFactory` (Kotlin bots up to ≈ 1250, Stockfish above; `approxElo` measured by `tools/bot-arena`) |
 | `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
 | `storage` | `KeyValueStore` (+ `InMemoryKeyValueStore`); `SharedPreferencesStore` / `UserDefaultsStore` / `PropertiesFileStore` (`~/.ajedrez/`) / `LocalStorageStore`, chosen by each shell's graph factory |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |
 | `network` | `createHttpClient()`, `NetworkModule` (the app's `HttpClient`), `HttpError`, `AppJson`. Engine injected by the shell |
 | `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer`, `AppGate` (UI shown before the app, nested by `App()`), `SettingsLink` (a settings entry opening another feature's route), `TopBarAction` (a button another feature puts in a tab's top bar) |
 | `designsystem` | `AppTheme` (colors, spacing), `AppTopBar`, `LoadingContent` / `ErrorContent` / `EmptyContent`, `common_*` strings. Re-exports Material 3 + icons |
+
+## Tools (`tools/`)
+
+Developer utilities: JVM-only, never shipped, not part of `apps/app`.
+
+| Tool | Purpose |
+|---|---|
+| `bot-arena` | Bot calibration (plan 2.4). `match` plays two bots (or the anchor `sf1320`, Stockfish at `UCI_Elo` 1320), `ladder` runs the calibration matches in parallel processes (one native Stockfish per process), `rate` fits Elo (Bradley–Terry, anchored) and checks each level beats the previous > 65 %. Run: `./gradlew :tools:bot-arena:installDist && tools/bot-arena/build/install/bot-arena/bin/bot-arena ladder` |
+| `pieces` | `svg_to_vector.py`: converts the cburnett SVGs to vector drawables for composeResources |
 
 ## Build logic (`build-logic/convention/`)
 
