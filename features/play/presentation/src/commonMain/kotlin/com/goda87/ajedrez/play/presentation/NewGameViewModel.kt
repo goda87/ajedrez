@@ -8,7 +8,10 @@ import com.goda87.ajedrez.play.domain.ListBotsUseCase
 import com.goda87.ajedrez.play.domain.NewGameChoice
 import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Opponent
+import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
+import com.goda87.ajedrez.profiles.domain.ObserveActiveProfileUseCase
+import com.goda87.ajedrez.profiles.domain.ObserveProfilesUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -29,6 +33,10 @@ internal data class NewGameUiState(
     val humanSide: Side?,
     /** The bot of the current game, highlighted so "play again" is one tap away. */
     val lastBotId: String?,
+    /** The profiles' nicknames, to pick who plays each side of a two-player game. */
+    val playerNames: List<String> = emptyList(),
+    /** Two-player game; `null` = a guest without a profile. */
+    val players: Players = Players(),
 )
 
 internal sealed interface NewGameEvent {
@@ -42,6 +50,8 @@ internal sealed interface NewGameEvent {
 internal class NewGameViewModel(
     listBots: ListBotsUseCase,
     observeLocalGame: ObserveLocalGameUseCase,
+    observeProfiles: ObserveProfilesUseCase,
+    observeActiveProfile: ObserveActiveProfileUseCase,
     private val startNewGame: StartNewGameUseCase,
     private val logger: Logger,
 ) : ViewModel() {
@@ -59,11 +69,43 @@ internal class NewGameViewModel(
     private val _events = Channel<NewGameEvent>(Channel.BUFFERED)
     val events: Flow<NewGameEvent> = _events.receiveAsFlow()
 
+    private var activeName: String? = null
+
+    init {
+        viewModelScope.launch {
+            combine(observeProfiles(), observeActiveProfile()) { profiles, active -> profiles to active }
+                .collect { (profiles, active) ->
+                    activeName = active?.nickname
+                    val names = profiles.map { it.nickname }
+                    _state.update { state ->
+                        // Default: the active player has white, the next one black.
+                        val players = state.players.takeIf { it != Players() && it.isAmong(names) }
+                            ?: Players(white = activeName, black = names.firstOrNull { it != activeName })
+                        state.copy(playerNames = names, players = players)
+                    }
+                }
+        }
+    }
+
     fun onSideChange(side: Side?) = _state.update { it.copy(humanSide = side) }
 
-    fun onPassAndPlay() = start(NewGameChoice.PassAndPlay)
+    /** Picking for one side the player the other side has swaps them, so nobody plays against themselves. */
+    fun onPlayerChange(side: Side, name: String?) = _state.update { state ->
+        val current = state.players
+        val other = current.of(side.opposite)
+        val otherNow = if (name != null && name == other) current.of(side) else other
+        val players = if (side == Side.WHITE) Players(name, otherNow) else Players(otherNow, name)
+        state.copy(players = players)
+    }
 
-    fun onBotChosen(botId: String) = start(NewGameChoice.AgainstBot(botId, _state.value.humanSide))
+    fun onPassAndPlay() = start(NewGameChoice.PassAndPlay(_state.value.players))
+
+    /** [botName] as shown on screen, to name the bot's side. */
+    fun onBotChosen(botId: String, botName: String) = start(
+        NewGameChoice.AgainstBot(botId, _state.value.humanSide, humanName = activeName, botName = botName),
+    )
+
+    private fun Players.isAmong(names: List<String>) = listOfNotNull(white, black).all { it in names }
 
     private fun start(choice: NewGameChoice) {
         viewModelScope.launch {

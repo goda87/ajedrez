@@ -27,8 +27,16 @@ internal data class PlayUiState(
 internal data class MoveUi(val number: String?, val san: String, val isLast: Boolean)
 
 internal sealed interface GameStatusUi {
-    /** [isYourTurn]: against a bot, whether the person is to move. Always false in pass and play. */
-    data class Turn(val side: Side, val inCheck: Boolean, val isYourTurn: Boolean = false) : GameStatusUi
+    /**
+     * [isYourTurn]: against a bot, whether the person is to move. Always false in pass and play, where
+     * [playerName] names who moves when they have a profile.
+     */
+    data class Turn(
+        val side: Side,
+        val inCheck: Boolean,
+        val isYourTurn: Boolean = false,
+        val playerName: String? = null,
+    ) : GameStatusUi
 
     data class Finished(val result: GameResult) : GameStatusUi
 }
@@ -64,6 +72,7 @@ internal fun LocalGame.toUiState(bots: List<BotInfo> = emptyList()): PlayUiState
             side = position.sideToMove,
             inCheck = position.isCheck,
             isYourTurn = botOpponent != null && position.sideToMove == botOpponent.humanSide,
+            playerName = if (botOpponent == null) players.of(position.sideToMove) else null,
         ),
         canUndo = (game.moves.isNotEmpty() || game.isOver) && !isBotTurn,
         rotateBoard = rotateBoard,

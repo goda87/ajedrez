@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.navigation.SubgraphContributor
+import com.goda87.ajedrez.navigation.TopBarAction
 import com.goda87.ajedrez.navigation.TopLevelDestination
 import com.goda87.ajedrez.play.presentation.resources.Res
 import com.goda87.ajedrez.play.presentation.resources.play_tab
@@ -28,10 +29,12 @@ public data object PlayRoute : NavKey
 
 @Inject
 @ContributesIntoSet(AppScope::class)
-internal class PlaySubgraph : SubgraphContributor {
+internal class PlaySubgraph(topBarActions: Set<TopBarAction>) : SubgraphContributor {
+    private val topBarActions = topBarActions.sortedBy(TopBarAction::order)
+
     context(scope: EntryProviderScope<NavKey>)
     override fun contribute(navigator: Navigator) {
-        scope.playScreen(navigator)
+        scope.playScreen(navigator, topBarActions)
         scope.newGameScreen(navigator)
     }
 

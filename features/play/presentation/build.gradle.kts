@@ -11,6 +11,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.features.play.domain)
+            // The players of a game are profiles: their nicknames name the sides.
+            implementation(projects.features.profiles.domain)
             implementation(projects.libs.chessboard)
         }
         jvmTest.dependencies {

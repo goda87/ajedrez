@@ -5,6 +5,7 @@ import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Move
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.logging.NoOpLogger
+import com.goda87.ajedrez.play.domain.ArchivedGame
 import com.goda87.ajedrez.play.domain.BotInfo
 import com.goda87.ajedrez.play.domain.BotPlayer
 import com.goda87.ajedrez.play.domain.EndGameUseCase
@@ -39,15 +40,15 @@ class PlayViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = object : LocalGameRepository {
         override val current = MutableStateFlow(LocalGame())
-        val archive = mutableListOf<Game>()
+        val archive = mutableListOf<ArchivedGame>()
 
         override suspend fun save(game: LocalGame) {
             current.value = game
         }
 
-        override suspend fun archived(): List<Game> = archive
+        override suspend fun archived(): List<ArchivedGame> = archive
 
-        override suspend fun archive(game: Game) {
+        override suspend fun archive(game: ArchivedGame) {
             archive += game
         }
     }

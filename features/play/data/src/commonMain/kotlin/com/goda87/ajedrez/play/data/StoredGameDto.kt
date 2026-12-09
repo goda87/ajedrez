@@ -3,8 +3,10 @@ package com.goda87.ajedrez.play.data
 import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Side
+import com.goda87.ajedrez.play.domain.ArchivedGame
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
+import com.goda87.ajedrez.play.domain.Players
 import kotlinx.serialization.Serializable
 
 /**
@@ -16,6 +18,9 @@ internal data class StoredGameDto(
     val initialFen: String,
     val moves: List<String>,
     val manualResult: String? = null,
+    /** The players' names (`Players`); absent in games saved before names existed. */
+    val white: String? = null,
+    val black: String? = null,
 )
 
 @Serializable
@@ -31,13 +36,14 @@ internal data class StoredLocalGameDto(
 internal data class StoredBotDto(val botId: String, val botSide: String)
 
 internal fun LocalGame.toDto(): StoredLocalGameDto = StoredLocalGameDto(
-    game = game.toDto(),
+    game = ArchivedGame(game, players).toDto(),
     rotateBoard = rotateBoard,
     bot = (opponent as? Opponent.Bot)?.let { StoredBotDto(it.botId, it.botSide.name) },
 )
 
 internal fun StoredLocalGameDto.toLocalGame(): LocalGame = LocalGame(
     game = game.toGame(),
+    players = game.players,
     rotateBoard = rotateBoard,
     opponent = bot?.let { stored ->
         val side = Side.entries.firstOrNull { it.name == stored.botSide }
@@ -50,6 +56,12 @@ internal fun Game.toDto(): StoredGameDto = StoredGameDto(
     moves = moves.map { it.uci },
     manualResult = result?.toManualCode(),
 )
+
+internal fun ArchivedGame.toDto(): StoredGameDto = game.toDto().copy(white = players.white, black = players.black)
+
+internal fun StoredGameDto.toArchivedGame(): ArchivedGame = ArchivedGame(toGame(), players)
+
+private val StoredGameDto.players: Players get() = Players(white, black)
 
 internal fun StoredGameDto.toGame(): Game =
     Game.fromUci(initialFen, moves, manualResult?.let(::manualResultFromCode))

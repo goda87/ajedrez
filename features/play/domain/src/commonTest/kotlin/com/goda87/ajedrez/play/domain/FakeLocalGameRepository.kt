@@ -5,15 +5,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeLocalGameRepository(initial: LocalGame = LocalGame()) : LocalGameRepository {
     override val current = MutableStateFlow(initial)
-    val archive = mutableListOf<Game>()
+    val archive = mutableListOf<ArchivedGame>()
 
     override suspend fun save(game: LocalGame) {
         current.value = game
     }
 
-    override suspend fun archived(): List<Game> = archive.toList()
+    override suspend fun archived(): List<ArchivedGame> = archive.toList()
 
-    override suspend fun archive(game: Game) {
+    override suspend fun archive(game: ArchivedGame) {
         archive.add(0, game)
     }
 }

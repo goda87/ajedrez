@@ -98,29 +98,42 @@ public class EndGameUseCase(private val repository: LocalGameRepository) {
 
 /** Who the person wants to play with in a new game. */
 public sealed interface NewGameChoice {
-    public data object PassAndPlay : NewGameChoice
+    /** Two people on this device; [players] names them when they have a profile. */
+    public data class PassAndPlay(val players: Players = Players()) : NewGameChoice
 
-    /** [humanSide] `null` = random. */
-    public data class AgainstBot(val botId: String, val humanSide: Side?) : NewGameChoice
+    /** [humanSide] `null` = random. The names only label the game (screen, PGN). */
+    public data class AgainstBot(
+        val botId: String,
+        val humanSide: Side?,
+        val humanName: String? = null,
+        val botName: String? = null,
+    ) : NewGameChoice
 }
 
 /** Archives the current game if anything was played, then starts a new one, keeping the display options. */
 @Inject
 public class StartNewGameUseCase(private val repository: LocalGameRepository) {
-    public suspend operator fun invoke(choice: NewGameChoice = NewGameChoice.PassAndPlay, random: Random = Random) {
+    public suspend operator fun invoke(choice: NewGameChoice = NewGameChoice.PassAndPlay(), random: Random = Random) {
         val current = repository.current.value
-        if (current.game.moves.isNotEmpty()) repository.archive(current.game)
-        val opponent = when (choice) {
-            NewGameChoice.PassAndPlay -> {
-                Opponent.Human
+        if (current.game.moves.isNotEmpty()) repository.archive(ArchivedGame(current.game, current.players))
+        val (opponent, players) = when (choice) {
+            is NewGameChoice.PassAndPlay -> {
+                Opponent.Human to choice.players
             }
 
             is NewGameChoice.AgainstBot -> {
                 val human = choice.humanSide ?: if (random.nextBoolean()) Side.WHITE else Side.BLACK
-                Opponent.Bot(choice.botId, human.opposite)
+                val players = if (human == Side.WHITE) {
+                    Players(white = choice.humanName, black = choice.botName)
+                } else {
+                    Players(white = choice.botName, black = choice.humanName)
+                }
+                Opponent.Bot(choice.botId, human.opposite) to players
             }
         }
-        repository.save(LocalGame(game = Game.new(), rotateBoard = current.rotateBoard, opponent = opponent))
+        repository.save(
+            LocalGame(game = Game.new(), rotateBoard = current.rotateBoard, opponent = opponent, players = players),
+        )
     }
 }
 

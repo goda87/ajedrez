@@ -1,5 +1,8 @@
 package com.goda87.ajedrez.play.presentation
 
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,11 +18,13 @@ import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.play.domain.BotInfo
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
+import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.presentation.resources.Res
 import com.goda87.ajedrez.play.presentation.resources.bot_owl_name
 import com.goda87.ajedrez.play.presentation.resources.play_bot_thinking
 import com.goda87.ajedrez.play.presentation.resources.play_bot_won
 import com.goda87.ajedrez.play.presentation.resources.play_offer_draw
+import com.goda87.ajedrez.play.presentation.resources.play_turn_named
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
@@ -41,6 +46,20 @@ class PlayScreenUiTest {
         onNodeWithTag("square_e2").performClick()
         onNodeWithTag("square_e4").performClick()
         assertEquals(listOf(Move.parseUci("e2e4")), moves)
+    }
+
+    @Test
+    fun passAndPlayNamesWhoMovesAndShowsTheTopBarActions() = runComposeUiTest {
+        val local = LocalGame(Game.new().playSan("e4"), players = Players(white = "Ana", black = "Leo"))
+        setContent {
+            AppTheme {
+                PlayScreen(local.toUiState(), PlayActions(), topBarActions = {
+                    Text("switch", Modifier.testTag("action"))
+                })
+            }
+        }
+        onNodeWithTag("status").assertTextEquals(runBlocking { getString(Res.string.play_turn_named, "Leo") })
+        onNodeWithTag("action").assertExists()
     }
 
     @Test

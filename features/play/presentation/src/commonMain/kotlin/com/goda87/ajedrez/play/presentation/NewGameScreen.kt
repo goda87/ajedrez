@@ -2,6 +2,7 @@ package com.goda87.ajedrez.play.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -33,13 +36,18 @@ import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.navigation.Navigator
+import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.presentation.resources.Res
 import com.goda87.ajedrez.play.presentation.resources.play_bot_elo
+import com.goda87.ajedrez.play.presentation.resources.play_new_game_black
+import com.goda87.ajedrez.play.presentation.resources.play_new_game_guest
 import com.goda87.ajedrez.play.presentation.resources.play_new_game_side
+import com.goda87.ajedrez.play.presentation.resources.play_new_game_start
 import com.goda87.ajedrez.play.presentation.resources.play_new_game_title
 import com.goda87.ajedrez.play.presentation.resources.play_new_game_vs_bot
 import com.goda87.ajedrez.play.presentation.resources.play_new_game_vs_human
 import com.goda87.ajedrez.play.presentation.resources.play_new_game_vs_human_hint
+import com.goda87.ajedrez.play.presentation.resources.play_new_game_white
 import com.goda87.ajedrez.play.presentation.resources.play_side_black
 import com.goda87.ajedrez.play.presentation.resources.play_side_random
 import com.goda87.ajedrez.play.presentation.resources.play_side_white
@@ -67,6 +75,7 @@ internal fun EntryProviderScope<NavKey>.newGameScreen(navigator: Navigator) {
             actions = NewGameActions(
                 onBack = navigator::goBack,
                 onSideChange = viewModel::onSideChange,
+                onPlayerChange = viewModel::onPlayerChange,
                 onPassAndPlay = viewModel::onPassAndPlay,
                 onBotChosen = viewModel::onBotChosen,
             ),
@@ -77,8 +86,11 @@ internal fun EntryProviderScope<NavKey>.newGameScreen(navigator: Navigator) {
 internal data class NewGameActions(
     val onBack: () -> Unit = {},
     val onSideChange: (Side?) -> Unit = {},
+    /** `null` name = a guest. */
+    val onPlayerChange: (Side, String?) -> Unit = { _, _ -> },
     val onPassAndPlay: () -> Unit = {},
-    val onBotChosen: (String) -> Unit = {},
+    /** The bot's id and its name as shown. */
+    val onBotChosen: (String, String) -> Unit = { _, _ -> },
 )
 
 /** One tap starts the game: big targets, few words, for children. */
@@ -109,6 +121,18 @@ internal fun NewGameScreen(state: NewGameUiState, actions: NewGameActions, modif
                             stringResource(Res.string.play_new_game_vs_human_hint),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (state.playerNames.isNotEmpty()) {
+                            PlayerPicker(Side.WHITE, state, actions.onPlayerChange)
+                            PlayerPicker(Side.BLACK, state, actions.onPlayerChange)
+                            // With pickers inside, the card no longer reads as a button by itself.
+                            Button(
+                                onClick = actions.onPassAndPlay,
+                                modifier = Modifier.fillMaxWidth().padding(top = AppTheme.spacing.m)
+                                    .testTag("start_pass_and_play"),
+                            ) {
+                                Text(stringResource(Res.string.play_new_game_start))
+                            }
+                        }
                     }
                 }
             }
@@ -121,7 +145,28 @@ internal fun NewGameScreen(state: NewGameUiState, actions: NewGameActions, modif
             }
             item { SidePicker(state.humanSide, actions.onSideChange) }
             items(state.bots, key = { it.id }) { bot ->
-                BotCard(bot, highlighted = bot.id == state.lastBotId, onClick = { actions.onBotChosen(bot.id) })
+                val name = stringResource(bot.name)
+                BotCard(bot, highlighted = bot.id == state.lastBotId, onClick = { actions.onBotChosen(bot.id, name) })
+            }
+        }
+    }
+}
+
+/** Who plays [side] in a two-player game: one of the profiles or a guest. */
+@Composable
+private fun PlayerPicker(side: Side, state: NewGameUiState, onChange: (Side, String?) -> Unit) {
+    val selected = state.players.of(side)
+    val label = if (side == Side.WHITE) Res.string.play_new_game_white else Res.string.play_new_game_black
+    Column(Modifier.padding(top = AppTheme.spacing.s)) {
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+            (state.playerNames + null).forEach { name ->
+                FilterChip(
+                    selected = selected == name,
+                    onClick = { onChange(side, name) },
+                    label = { Text(name ?: stringResource(Res.string.play_new_game_guest)) },
+                    modifier = Modifier.testTag("${side.name.lowercase()}_${name ?: "guest"}"),
+                )
             }
         }
     }
@@ -196,6 +241,8 @@ private fun NewGameScreenPreview() {
                 bots = listOf("ant" to 150, "owl" to 650, "robot" to 3000).map { (id, elo) -> botUi(id, elo) },
                 humanSide = Side.WHITE,
                 lastBotId = "owl",
+                playerNames = listOf("Ana", "Leo"),
+                players = Players(white = "Ana", black = "Leo"),
             ),
             NewGameActions(),
         )

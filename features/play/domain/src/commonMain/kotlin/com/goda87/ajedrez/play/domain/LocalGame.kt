@@ -11,6 +11,27 @@ public data class LocalGame(
     /** Turn the board towards whoever has to move (only meaningful against a human). */
     val rotateBoard: Boolean = true,
     val opponent: Opponent = Opponent.Human,
+    val players: Players = Players(),
+)
+
+/**
+ * Who plays each side, by the name shown and written to the PGN `White`/`Black` tags: a profile's nickname or a
+ * bot's name, copied when the game starts so renaming a profile later does not rewrite old games. `null` = a guest
+ * without a profile, or a game saved before names existed.
+ */
+public data class Players(val white: String? = null, val black: String? = null) {
+    public fun of(side: Side): String? = if (side == Side.WHITE) white else black
+}
+
+/** A finished or abandoned game kept in the archive. */
+public data class ArchivedGame(val game: Game, val players: Players = Players())
+
+/** The game as PGN, with the players' names; unknown names stay `?`, as the PGN standard asks. */
+public fun Game.toPgn(players: Players): String = toPgn(
+    buildMap {
+        players.white?.let { put("White", it) }
+        players.black?.let { put("Black", it) }
+    },
 )
 
 public sealed interface Opponent {
@@ -31,9 +52,9 @@ public interface LocalGameRepository {
     public suspend fun save(game: LocalGame)
 
     /** Finished or abandoned games, most recent first. */
-    public suspend fun archived(): List<Game>
+    public suspend fun archived(): List<ArchivedGame>
 
-    public suspend fun archive(game: Game)
+    public suspend fun archive(game: ArchivedGame)
 }
 
 /** A bot of the gallery, as the domain sees it: names and pictures belong to the UI. */
