@@ -64,11 +64,11 @@ answers *what's next*.
 
 | Lib | Purpose |
 |---|---|
-| `chess` | Chess rules (ADR-0005): `Square`, `Piece`, `Move`, `Position` (immutable, legal moves, check/mate, SAN), `Game` (history, undo, automatic draws, PGN), `GameResult`. kchesslib only inside `KChessAdapter` |
+| `chess` | Chess rules (ADR-0005): `Square`, `Piece`, `Move`, `Position` (immutable, legal moves, check/mate, SAN, castling rights; `attacks`/`attackers`/`ray` in `Attacks.kt`), `Game` (history, undo, automatic draws, PGN), `GameResult`. kchesslib only inside `KChessAdapter` |
 | `di` | `@DebugBuild`, `@ApplicationScope` (graph-lifetime `CoroutineScope`), `AppInfo` |
 | `chessboard` | `ChessBoard(state, onMove)`: stateless Compose board — tap/drag, legal-move dots, last move, check, promotion picker, arrows/highlights, a11y per square (`square_e4` test tags). `BoardUiState`, `BoardColors` presets. Pieces: cburnett (GPLv2+) from `tools/pieces/` |
 | `engine` | `ChessEngine` (`bestMove` with `UCI_Elo`, MultiPV `analyse`), `StockfishChessEngine` over `UciBackend` (`NativeStockfishBackend` in `nonWebMain`, `WorkerStockfishBackend` in wasm, served from `stockfish/`), `WinProbability`, `BotCatalog` / `BotStrategy` / `BotFactory` (Kotlin bots up to ≈ 1250, Stockfish above; `approxElo` measured by `tools/bot-arena`) |
-| `coach` | The coach (phase 3), pure Kotlin on top of `engine`. `MoveClassifier` (pure): `PositionEval` before/after → `MoveVerdict` (`MoveClass` best … blunder, missed win, brilliant; win-chance loss; Lichess accuracy), thresholds in `CoachThresholds`. `PositionEvaluator` (one per app, FEN cache) and `GameAnalyzer` (one move, or a whole game in N + 1 searches). `jvmTest` checks the thresholds against the real Stockfish |
+| `coach` | The coach (phase 3), pure Kotlin on top of `engine`. `MoveClassifier` (pure): `PositionEval` before/after → `MoveVerdict` (`MoveClass` best … blunder, missed win, brilliant; win-chance loss; Lichess accuracy), thresholds in `CoachThresholds`. `PositionEvaluator` (one per app, FEN cache) and `GameAnalyzer` (one move, or a whole game in N + 1 searches). `jvmTest` checks the thresholds against the real Stockfish. `Motifs.detect(MoveContext)`: engine-free `MotifDetector`s (mate in one missed/allowed, hanging piece, missed capture, bad trade, fork, pin/skewer, discovered attack, opening principles); texts live in the UI |
 | `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
 | `storage` | `KeyValueStore` (+ `InMemoryKeyValueStore`); `SharedPreferencesStore` / `UserDefaultsStore` / `PropertiesFileStore` (`~/.ajedrez/`) / `LocalStorageStore`, chosen by each shell's graph factory |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |

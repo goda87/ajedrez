@@ -44,6 +44,12 @@ Funciones puras `(Position, Move, Analysis) -> List<Motif>`, cada una con tests:
 - `BadTrade` — cambiar pieza de más valor por una de menos.
 - Principios de apertura: desarrollar piezas menores, controlar el centro, enrocar pronto, no sacar la dama
   pronto, no mover la misma pieza dos veces sin motivo.
+- [x] Hecho en `libs/coach` (`Motif`, `MotifDetector`, `Motifs.detect(MoveContext)`), sin motor: los mates en una
+      se comprueban jugando cada jugada legal. Ataques en `libs/chess` (`Position.attacks/attackers/ray`). Una
+      pieza solo "cuelga" si hay una captura **legal** (un atacante clavado no cuenta), y `MissedCapture` solo se
+      señala si el motor quería esa captura (puede estar envenenada). Cada detector tiene ≥ 3 posiciones positivas y
+      ≥ 2 negativas. Falta: las plantillas de texto, que irán con la UI del entrenador (3.3), porque `libs/coach`
+      no puede depender de Compose.
 
 `Motif` → texto con **plantillas** en `composeResources` (`values-es`), con variables (pieza, casilla). Tono:
 segunda persona, positivo, frases cortas. Ejemplo: *"¡Ojo! Tu alfil en c4 está solo y el peón negro puede

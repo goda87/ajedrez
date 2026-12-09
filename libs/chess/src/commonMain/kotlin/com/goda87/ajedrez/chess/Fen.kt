@@ -31,6 +31,8 @@ internal object Fen {
 
     fun fullmoveNumber(fen: String): Int = fen.split(' ')[FULLMOVES].toInt()
 
+    fun castling(fen: String): String = fen.split(' ')[CASTLING]
+
     fun enPassant(fen: String): Square? = Square.parse(fen.split(' ')[EN_PASSANT])
 
     fun placement(fen: String): Array<Piece?> = parsePlacement(fen.substringBefore(' '))
