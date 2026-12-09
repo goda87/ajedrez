@@ -44,16 +44,15 @@ answers *what's next*.
 
 | Feature | Modules | Responsibility |
 |---|---|---|
-| `play` | `domain`, `data`, `presentation` | Tab "Jugar" (start destination): game vs a person (pass and play) or a bot, persisted in `KeyValueStore` (`play.current`, `play.archive`), undo/draw/resign/rematch, board rotation. `NewGameRoute`: bot gallery + side picker. `EngineBotPlayer` (data) adapts `libs/engine`; bot names/avatars live in `BotUi.kt` |
-| `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`), app version. In-memory storage — swap for DataStore to persist |
+| `play` | `domain`, `data`, `presentation` | Tab "Jugar" (start destination): game vs a person (pass and play) or a bot, persisted per profile in `KeyValueStore` (`profile.<id>.play.current` / `.play.archive`; `PlayProfileData` adopts/deletes them), undo/draw/resign/rematch, board rotation. `NewGameRoute`: bot gallery + side picker. `EngineBotPlayer` (data) adapts `libs/engine`; bot names/avatars live in `BotUi.kt` |
+| `profiles` | `domain`, `data`, `presentation` | Local player profiles (nickname + piece avatar + colour + child/adult). `ProfileGate` (an `AppGate`): first-run "¡Hola!" form and "¿Quién juega?" when there are several. `ProfilesRoute` (from Ajustes): add/edit/reorder/delete (double confirmation), switch player. Per-profile data: `ProfileId?.scopedKey()` + `ProfileDataOwner` set |
+| `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`, stored in `KeyValueStore`), contributed `SettingsLink`s, app version |
 
 ## Planned modules (not created yet)
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| `features/profiles` | 2 | Local player profiles, "¿Quién juega?", profile management (several children per family) |
 | `tools/bot-arena` | 2.4 | Bot-vs-bot calibration of the ladder |
-| `tools/bot-arena` | 2 | Bot calibration matches |
 | `libs/coach` | 3 | Move classification, motif detectors, explanation templates |
 | `features/review` | 3 | Post-game review |
 | `features/puzzles`, `tools/puzzle-pack` | 4 | Puzzles from the Lichess DB, lessons |
@@ -74,7 +73,7 @@ answers *what's next*.
 | `storage` | `KeyValueStore` (+ `InMemoryKeyValueStore`); `SharedPreferencesStore` / `UserDefaultsStore` / `PropertiesFileStore` (`~/.ajedrez/`) / `LocalStorageStore`, chosen by each shell's graph factory |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |
 | `network` | `createHttpClient()`, `NetworkModule` (the app's `HttpClient`), `HttpError`, `AppJson`. Engine injected by the shell |
-| `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer` |
+| `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer`, `AppGate` (UI shown before the app, nested by `App()`), `SettingsLink` (a settings entry opening another feature's route) |
 | `designsystem` | `AppTheme` (colors, spacing), `AppTopBar`, `LoadingContent` / `ErrorContent` / `EmptyContent`, `common_*` strings. Re-exports Material 3 + icons |
 
 ## Build logic (`build-logic/convention/`)
