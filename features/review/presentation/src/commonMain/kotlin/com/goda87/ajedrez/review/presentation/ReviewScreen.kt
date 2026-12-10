@@ -119,8 +119,7 @@ internal fun EntryProviderScope<NavKey>.reviewScreen(navigator: Navigator) {
                 onRetryMove = viewModel::onRetryMove,
                 onShowSolution = viewModel::onShowSolution,
                 onExitRetry = viewModel::onExitRetry,
-                onReload = viewModel::onReload,
-                onRetryAnalysis = viewModel::onRetryAnalysis,
+                onTryAgain = { viewModel.open(route.gameKey) },
             ),
             onBack = navigator::goBack,
         )
@@ -137,8 +136,7 @@ internal data class ReviewActions(
     val onRetryMove: (Move) -> Unit = {},
     val onShowSolution: () -> Unit = {},
     val onExitRetry: () -> Unit = {},
-    val onReload: () -> Unit = {},
-    val onRetryAnalysis: () -> Unit = {},
+    val onTryAgain: () -> Unit = {},
 )
 
 @Composable
@@ -156,7 +154,7 @@ internal fun ReviewScreen(
         when (state) {
             ReviewUiState.Loading -> LoadingContent(inner)
             ReviewUiState.NotFound -> EmptyContent(inner, stringResource(Res.string.review_not_found))
-            ReviewUiState.Error -> ErrorContent(inner, stringResource(Res.string.review_error), actions.onReload)
+            ReviewUiState.Error -> ErrorContent(inner, stringResource(Res.string.review_error), actions.onTryAgain)
             is ReviewUiState.Ready -> ReadyContent(state, actions, inner)
         }
     }
@@ -212,7 +210,7 @@ private fun ColumnScope.ReviewPanel(
     }
     EvalGraph(state.evals, state.ply, state.moments, actions.onSelectPly)
     if (state.analysisFailed) {
-        OutlinedButton(onClick = actions.onRetryAnalysis, modifier = Modifier.testTag("review_retry_analysis")) {
+        OutlinedButton(onClick = actions.onTryAgain, modifier = Modifier.testTag("review_retry_analysis")) {
             Text(stringResource(Res.string.review_analysis_retry))
         }
     }

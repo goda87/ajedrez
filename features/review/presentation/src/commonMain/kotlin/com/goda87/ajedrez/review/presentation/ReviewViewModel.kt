@@ -51,28 +51,33 @@ internal class ReviewViewModel(
         _state.value = updated.toUiState()
     }
 
+    /**
+     * Opens the game [gameKey]. Opening the same game again does nothing, unless something failed: then it tries
+     * again (the analysis, or reading the game), which is what "Intentarlo otra vez" does.
+     */
     fun open(gameKey: String) {
-        if (openedKey == gameKey) return
+        if (openedKey == gameKey) {
+            tryAgain()
+            return
+        }
         openedKey = gameKey
         load(gameKey)
     }
 
-    /** After [ReviewUiState.Error]: read the game again. */
-    fun onReload() {
-        openedKey?.let(::load)
-    }
-
-    /** After a failed analysis: let the engine try again. */
-    fun onRetryAnalysis() {
-        val game = model?.takeIf { it.analysisFailed }?.game ?: return
-        update { it.copy(analysisFailed = false, progress = 0f) }
-        viewModelScope.launch { analyse(game) }
+    private fun tryAgain() {
+        val failed = model?.takeIf { it.analysisFailed }
+        if (failed != null) {
+            update { it.copy(analysisFailed = false, progress = 0f) }
+            viewModelScope.launch { analyse(failed.game) }
+        } else if (_state.value == ReviewUiState.Error) {
+            openedKey?.let(::load)
+        }
     }
 
     private fun load(gameKey: String) {
         _state.value = ReviewUiState.Loading
         viewModelScope.launch {
-            val found = runCatchingLogged("find the game") { games.find(gameKey) }
+            val found = logger.runCatchingLogged("find the game") { games.find(gameKey) }
             val game = found.getOrElse {
                 _state.value = ReviewUiState.Error
                 return@launch
@@ -89,12 +94,13 @@ internal class ReviewViewModel(
     }
 
     private suspend fun nameOpening(game: ReviewableGame) {
-        val opening = attempt("name the opening") { openings.book().openingOf(game.game) } ?: return
+        val opening =
+            logger.runCatchingLogged("name the opening") { openings.book().openingOf(game.game) }.getOrNull() ?: return
         update { it.copy(opening = opening) }
     }
 
     private suspend fun analyse(game: ReviewableGame) {
-        runCatchingLogged("analyse the game") {
+        logger.runCatchingLogged("analyse the game") {
             analyseGame(game.key, game.game).collect { progress ->
                 update { current ->
                     when (progress) {
@@ -128,7 +134,7 @@ internal class ReviewViewModel(
         if (!position.isLegal(move)) return
         update { it.copy(retry = retry.copy(status = RetryStatus.CHECKING, tried = move)) }
         retryJob = viewModelScope.launch {
-            val verdict = attempt("check the retry") { analyzer.classify(position, move) }
+            val verdict = logger.runCatchingLogged("check the retry") { analyzer.classify(position, move) }.getOrNull()
             val status = when {
                 verdict == null -> RetryStatus.TRYING
                 verdict.solvesMoment -> RetryStatus.SOLVED
@@ -144,23 +150,18 @@ internal class ReviewViewModel(
         retryJob?.cancel()
         update { current -> current.copy(retry = null, ply = (current.retry?.index ?: (current.ply - 1)) + 1) }
     }
-
-    private suspend fun <T> attempt(what: String, block: suspend () -> T): T? =
-        runCatchingLogged(what, block).getOrNull()
-
-    /** Runs [block]; a failure is logged and returned, a cancellation goes on. */
-    private suspend fun <T> runCatchingLogged(what: String, block: suspend () -> T): Result<T> = try {
-        Result.success(block())
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (
-        @Suppress("TooGenericExceptionCaught") error: Exception,
-    ) {
-        logger.error(TAG, "Could not $what", error)
-        Result.failure(error)
-    }
-
-    private companion object {
-        const val TAG = "ReviewViewModel"
-    }
 }
+
+/** Runs [block]; a failure is logged and returned, a cancellation goes on. */
+private suspend fun <T> Logger.runCatchingLogged(what: String, block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (
+    @Suppress("TooGenericExceptionCaught") error: Exception,
+) {
+    error(TAG, "Could not $what", error)
+    Result.failure(error)
+}
+
+private const val TAG = "ReviewViewModel"

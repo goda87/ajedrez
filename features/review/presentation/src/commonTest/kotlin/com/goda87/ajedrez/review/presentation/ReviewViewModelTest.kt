@@ -244,7 +244,7 @@ class ReviewViewModelTest {
         assertNull(viewModel.ready.progress)
 
         failing = false
-        viewModel.onRetryAnalysis()
+        viewModel.open(game.contentKey)
         advanceUntilIdle()
         assertFalse(viewModel.ready.analysisFailed)
         assertEquals(MoveClass.BLUNDER, viewModel.ready.moments.single().classification)
