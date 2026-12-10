@@ -29,6 +29,16 @@
 - Lecciones iniciales: cómo se mueve cada pieza (minijuegos "come todos los peones con la torre"), jaque, jaque
   mate, mate de la escalera (dos torres), enroque, captura al paso, coronación, valor de las piezas.
 - Progreso local con estrellas.
+- [x] Hecho en `features/lessons` (`PHASE_LOG/2026-12-10_lessons.md`): **12 lecciones**, pestaña «Aprender».
+  - La torre, el alfil, la dama, el caballo, el rey y el peón (con la coronación).
+  - El valor de las piezas, el jaque y el jaque mate.
+  - El mate de la escalera, el enroque y la captura al paso.
+  - Las lecciones están en Kotlin (`LessonCatalog`) y sus textos en `strings.xml`, en los tres idiomas, en lugar de
+    JSON: así comprueba los pasos el compilador y los textos se traducen como el resto.
+  - En los minijuegos el rival no se mueve: «pasa» salvo si está en jaque. En el mate de la escalera, su rey se
+    defiende.
+  - Estrellas: 3 sin fallos, 2 con hasta dos fallos o reinicios, 1 con más; se guarda la mejor.
+  - Un test resuelve cada paso de cada lección, la escalera incluida, contra el rey que se defiende.
 
 ## Motivación (sin patrones oscuros)
 - Racha diaria con "días de descanso" incluidos, estrellas, medallas por hitos.
