@@ -120,11 +120,11 @@ features/play ✅      Local pass-and-play and games vs bots (tab "Jugar")
 features/profiles ✅  Local player profiles (several children per device): "¿Quién juega?", management, per-profile data
 features/credits ✅   Credits and third-party licenses (pure UI, reached from Ajustes)
 features/review ✅    Post-game review with the coach: "Mis partidas", analysis, key moments, retries
-features/puzzles    Lichess puzzles + lessons
+features/puzzles ✅   Lichess puzzles (daily, rated, by theme, streak) + lessons
 features/account    Invitation redeem, family profiles, linked devices
 features/online     Club members, challenges, online games
 server/             Ktor (JVM) + SQLite backend, Docker image
-tools/              JVM utilities: bot-arena calibration ✅, puzzle-pack builder
+tools/              JVM utilities: bot-arena calibration ✅, puzzle-pack builder ✅
 ```
 
 ### Chess-specific rules

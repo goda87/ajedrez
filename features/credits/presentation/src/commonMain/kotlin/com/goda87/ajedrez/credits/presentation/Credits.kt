@@ -9,6 +9,7 @@ import com.goda87.ajedrez.credits.presentation.resources.credits_use_ktor
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_metro
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_openings
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_pieces
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_puzzles
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_stockfish
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_stockfish_multiplatform
 import org.jetbrains.compose.resources.StringResource
@@ -51,6 +52,7 @@ internal val credits: List<Credit> = listOf(
         orLater = true,
     ),
     Credit("chess-openings", "Lichess and contributors", Res.string.credits_use_openings, License.CC0_1_0),
+    Credit("Lichess puzzle database", "Lichess and its players", Res.string.credits_use_puzzles, License.CC0_1_0),
     Credit("kchesslib", "Lukas Kusik and the chesslib authors", Res.string.credits_use_kchesslib, License.APACHE_2_0),
     Credit("Kotlin, kotlinx", "JetBrains", Res.string.credits_use_kotlin, License.APACHE_2_0),
     Credit("Compose Multiplatform", "JetBrains and Google", Res.string.credits_use_compose, License.APACHE_2_0),
