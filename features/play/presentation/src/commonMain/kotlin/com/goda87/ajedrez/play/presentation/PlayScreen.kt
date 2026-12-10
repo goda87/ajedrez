@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -13,8 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -44,6 +50,7 @@ import com.goda87.ajedrez.coach.MoveClass
 import com.goda87.ajedrez.coach.MoveContext
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.theme.AppTheme
+import com.goda87.ajedrez.navigation.GameReviewLinks
 import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.navigation.TopBarAction
 import com.goda87.ajedrez.play.domain.BotInfo
@@ -58,11 +65,13 @@ import com.goda87.ajedrez.play.presentation.resources.play_confirm_draw
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_no
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_resign
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_yes
+import com.goda87.ajedrez.play.presentation.resources.play_my_games
 import com.goda87.ajedrez.play.presentation.resources.play_new_game
 import com.goda87.ajedrez.play.presentation.resources.play_no_moves_yet
 import com.goda87.ajedrez.play.presentation.resources.play_offer_draw
 import com.goda87.ajedrez.play.presentation.resources.play_rematch
 import com.goda87.ajedrez.play.presentation.resources.play_resign
+import com.goda87.ajedrez.play.presentation.resources.play_review_game
 import com.goda87.ajedrez.play.presentation.resources.play_rotate_board
 import com.goda87.ajedrez.play.presentation.resources.play_title
 import com.goda87.ajedrez.play.presentation.resources.play_turn_named
@@ -71,7 +80,11 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal fun EntryProviderScope<NavKey>.playScreen(navigator: Navigator, topBarActions: List<TopBarAction>) {
+internal fun EntryProviderScope<NavKey>.playScreen(
+    navigator: Navigator,
+    topBarActions: List<TopBarAction>,
+    reviewLinks: GameReviewLinks,
+) {
     entry<PlayRoute> {
         val viewModel: PlayViewModel = metroViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -85,6 +98,8 @@ internal fun EntryProviderScope<NavKey>.playScreen(navigator: Navigator, topBarA
                 onNewGame = { navigator.navigate(NewGameRoute) },
                 onRematch = viewModel::onRematch,
                 onRotateBoardChange = viewModel::onRotateBoardChange,
+                onReview = { key -> navigator.navigate(reviewLinks.review(key)) },
+                onMyGames = { navigator.navigate(reviewLinks.games) },
                 coach = CoachActions(
                     onHint = viewModel::onHint,
                     onUndo = viewModel::onUndo,
@@ -104,6 +119,8 @@ internal data class PlayActions(
     val onNewGame: () -> Unit = {},
     val onRematch: () -> Unit = {},
     val onRotateBoardChange: (Boolean) -> Unit = {},
+    val onReview: (String) -> Unit = {},
+    val onMyGames: () -> Unit = {},
     val coach: CoachActions = CoachActions(),
 )
 
@@ -125,7 +142,14 @@ internal fun PlayScreen(
 
     Scaffold(
         modifier = modifier,
-        topBar = { AppTopBar(title = stringResource(Res.string.play_title), actions = topBarActions) },
+        topBar = {
+            AppTopBar(title = stringResource(Res.string.play_title)) {
+                IconButton(onClick = actions.onMyGames, modifier = Modifier.testTag("my_games")) {
+                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(Res.string.play_my_games))
+                }
+                topBarActions()
+            }
+        },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).padding(AppTheme.spacing.m)) {
             val spacing = Arrangement.spacedBy(AppTheme.spacing.m)
@@ -164,6 +188,7 @@ internal fun PlayScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.GamePanel(
     state: PlayUiState,
@@ -178,7 +203,8 @@ private fun ColumnScope.GamePanel(
     state.coach?.let { CoachPanel(it, actions.coach) }
     MoveList(state.moves, wide)
     val isOver = state.status is GameStatusUi.Finished
-    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    // Wraps on narrow phones (a Pixel 4 cut "Rendirse" in two).
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
         OutlinedButton(onClick = actions.onUndo, enabled = state.canUndo, modifier = Modifier.testTag("undo")) {
             Text(stringResource(Res.string.play_undo))
         }
@@ -192,10 +218,15 @@ private fun ColumnScope.GamePanel(
             Text(stringResource(Res.string.play_resign))
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
         if (isOver) {
             Button(onClick = actions.onRematch, modifier = Modifier.testTag("rematch")) {
                 Text(stringResource(Res.string.play_rematch))
+            }
+        }
+        state.reviewKey?.let { key ->
+            OutlinedButton(onClick = { actions.onReview(key) }, modifier = Modifier.testTag("review_game")) {
+                Text(stringResource(Res.string.play_review_game))
             }
         }
         // Starting another game never loses this one: it goes to the archive.

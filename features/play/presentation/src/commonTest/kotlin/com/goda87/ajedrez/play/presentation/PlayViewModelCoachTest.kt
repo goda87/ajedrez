@@ -199,4 +199,13 @@ class PlayViewModelCoachTest {
         assertEquals(ArrowKind.THREAT, threat.kind)
         assertEquals("e4", threat.to.name)
     }
+
+    @Test
+    fun onceTheGameIsOverTheCoachInvitesToTheReviewInsteadOfOfferingHints() {
+        val mate = listOf("f3", "e5", "g4", "Qh4#").fold(Game.new()) { g, m -> g.playSan(m) }
+        val local = LocalGame(mate, opponent = Opponent.Bot("owl", Side.BLACK))
+        val coach = local.toUiState().withCoach(local, CoachSettings.forChild, CoachState()).coach
+        assertEquals(CoachMessage.GameOver, coach?.message)
+        assertEquals(false, coach?.canAskHint)
+    }
 }

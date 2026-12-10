@@ -132,7 +132,12 @@ internal fun PlayUiState.withCoach(local: LocalGame, settings: CoachSettings, co
         canUndo = canUndo || warning,
         bot = if (warning) this.bot?.copy(mood = BotMood.WAITING) else this.bot,
         coach = CoachUi(
-            message = coach.message,
+            // Once the game is over, hints are pointless: the coach invites to the review instead.
+            message = if (game.isOver && (coach.message is CoachMessage.Ready || hint != null)) {
+                CoachMessage.GameOver
+            } else {
+                coach.message
+            },
             canAskHint = personToMove && !coach.reviewing && (hint?.level ?: 0) < HintLevels.ARROW,
             isReviewing = coach.reviewing,
         ),

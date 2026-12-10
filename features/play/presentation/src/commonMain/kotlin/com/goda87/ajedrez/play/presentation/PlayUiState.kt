@@ -6,6 +6,7 @@ import com.goda87.ajedrez.chessboard.BoardUiState
 import com.goda87.ajedrez.play.domain.BotInfo
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
+import com.goda87.ajedrez.play.domain.contentKey
 import com.goda87.ajedrez.play.domain.humanSides
 import com.goda87.ajedrez.play.domain.isBotTurn
 import com.goda87.ajedrez.play.domain.orientation
@@ -22,6 +23,8 @@ internal data class PlayUiState(
     val bot: BotOpponentUi? = null,
     /** Present when playing against a bot with the coach on. */
     val coach: CoachUi? = null,
+    /** The finished game's `contentKey`, to open its review; `null` while it is being played. */
+    val reviewKey: String? = null,
 ) {
     val isAgainstBot: Boolean get() = bot != null
 }
@@ -92,6 +95,7 @@ internal fun LocalGame.toUiState(bots: List<BotInfo> = emptyList()): PlayUiState
             playerName = if (botOpponent == null) players.of(position.sideToMove) else null,
         ),
         canUndo = (game.moves.isNotEmpty() || game.isOver) && !isBotTurn,
+        reviewKey = game.contentKey.takeIf { game.isOver && game.moves.isNotEmpty() },
         rotateBoard = rotateBoard,
         bot = botOpponent?.let { bot ->
             val elo = bots.firstOrNull { it.id == bot.botId }?.approxElo ?: 0

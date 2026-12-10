@@ -150,3 +150,9 @@ public class SetRotateBoardUseCase(private val repository: LocalGameRepository) 
 public class ListBotsUseCase(private val bots: BotPlayer) {
     public operator fun invoke(): List<BotInfo> = bots.bots
 }
+
+/** The active profile's finished or abandoned games, most recent first. */
+@Inject
+public class ListArchivedGamesUseCase(private val repository: LocalGameRepository) {
+    public suspend operator fun invoke(): List<ArchivedGame> = repository.archived()
+}

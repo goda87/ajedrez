@@ -107,3 +107,24 @@ public val LocalGame.humanSides: Set<Side>
         opponent is Opponent.Bot -> setOf(opponent.humanSide)
         else -> Side.entries.toSet()
     }
+
+/**
+ * Names a game by its start and its moves, so another feature (the review) can point at a game of the archive
+ * without ids: the same moves are the same game to analyse. FNV-1a, 64 bits, in hex.
+ */
+public val Game.contentKey: String
+    get() {
+        var hash = ContentKey.OFFSET
+        val text = initialPosition.fen + moves.joinToString(separator = " ", prefix = "|") { it.uci }
+        text.encodeToByteArray().forEach { byte ->
+            hash = (hash xor (byte.toLong() and ContentKey.BYTE_MASK)) * ContentKey.PRIME
+        }
+        return hash.toULong().toString(ContentKey.RADIX)
+    }
+
+private object ContentKey {
+    const val OFFSET = -0x340d631b7bdddcdbL
+    const val PRIME = 0x100000001b3L
+    const val BYTE_MASK = 0xffL
+    const val RADIX = 16
+}
