@@ -158,6 +158,19 @@ class PlayViewModelCoachTest {
     }
 
     @Test
+    fun turningTheCoachOffDuringAWarningLetsTheBotAnswer() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.onMove(blunder)
+        advanceUntilIdle()
+        assertIs<CoachMessage.Warning>(vm.state.value.coach?.message)
+
+        coachSettings.settings.value = CoachSettings.forAdult
+        advanceUntilIdle()
+        assertEquals(6, repository.current.value.game.moves.size)
+        assertNull(vm.state.value.coach)
+    }
+
+    @Test
     fun withTheCoachOffThereIsNoCoachAtAll() = runTest(dispatcher) {
         coachSettings.settings.value = CoachSettings.forAdult
         val vm = viewModel()

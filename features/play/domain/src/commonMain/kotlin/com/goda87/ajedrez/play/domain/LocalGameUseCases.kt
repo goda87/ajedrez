@@ -1,6 +1,7 @@
 package com.goda87.ajedrez.play.domain
 
 import com.goda87.ajedrez.chess.Game
+import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Move
 import com.goda87.ajedrez.chess.Side
 import dev.zacsweers.metro.Inject
@@ -57,10 +58,14 @@ public class UndoMoveUseCase(private val repository: LocalGameRepository) {
     public suspend operator fun invoke() {
         repository.update { current ->
             var game = current.game
-            val wasOver = game.isOver
+            // Undoing a resignation only reopens the game. A mate, stalemate or automatic draw is undone like any
+            // move: otherwise, after the bot's mating move, the bot would be to move and would simply play it again.
+            val declared = game.result.let {
+                it is GameResult.Resignation || it is GameResult.Timeout || it == GameResult.Agreement
+            }
             game = game.undo()
             val opponent = current.opponent
-            if (!wasOver && opponent is Opponent.Bot) {
+            if (!declared && opponent is Opponent.Bot) {
                 // Back to a position where the person moves, unless that would go past the start.
                 while (game.moves.isNotEmpty() && game.position.sideToMove == opponent.botSide) game = game.undo()
             }
@@ -127,7 +132,10 @@ public sealed interface NewGameChoice {
 public class StartNewGameUseCase(private val repository: LocalGameRepository) {
     public suspend operator fun invoke(choice: NewGameChoice = NewGameChoice.PassAndPlay(), random: Random = Random) {
         val current = repository.current.value
-        if (current.game.moves.isNotEmpty()) repository.archive(ArchivedGame(current.game, current.players))
+        if (current.game.moves.isNotEmpty()) {
+            val botSide = (current.opponent as? Opponent.Bot)?.botSide
+            repository.archive(ArchivedGame(current.game, current.players, botSide))
+        }
         val (opponent, players) = when (choice) {
             is NewGameChoice.PassAndPlay -> {
                 Opponent.Human to choice.players

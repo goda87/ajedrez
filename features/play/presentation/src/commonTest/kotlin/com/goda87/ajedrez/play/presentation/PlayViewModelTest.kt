@@ -19,6 +19,7 @@ import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.PlayBotMoveUseCase
 import com.goda87.ajedrez.play.domain.PlayMoveUseCase
+import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.domain.RecordBotResultUseCase
 import com.goda87.ajedrez.play.domain.ResolveCoachedSidesUseCase
 import com.goda87.ajedrez.play.domain.SetRotateBoardUseCase
@@ -123,7 +124,8 @@ class PlayViewModelTest {
 
     @Test
     fun rematchArchivesThePreviousGameAndKeepsTheOpponent() = runTest(dispatcher) {
-        repository.current.value = LocalGame(opponent = Opponent.Bot("ant", Side.BLACK))
+        val players = Players(white = "Ana", black = "Hormi", whiteProfile = "ana")
+        repository.current.value = LocalGame(opponent = Opponent.Bot("ant", Side.BLACK), players = players)
         val vm = viewModel()
         backgroundScope.launch { vm.state.collect {} }
         vm.onMove(move("d2d4"))
@@ -134,6 +136,8 @@ class PlayViewModelTest {
         assertEquals(1, repository.archive.size)
         assertEquals(emptyList(), vm.state.value.moves)
         assertEquals(Opponent.Bot("ant", Side.BLACK), repository.current.value.opponent)
+        // The child is still the child: the review and the profile's archive tell them from the bot by their profile.
+        assertEquals(players, repository.current.value.players)
     }
 
     @Test
