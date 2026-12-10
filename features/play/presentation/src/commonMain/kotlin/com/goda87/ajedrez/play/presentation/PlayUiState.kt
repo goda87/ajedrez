@@ -18,6 +18,8 @@ internal data class PlayUiState(
     val moves: List<MoveUi>,
     val status: GameStatusUi,
     val canUndo: Boolean,
+    /** Resigning or agreeing a draw; not while the coach waits for the mover of a warned move. */
+    val canEnd: Boolean = true,
     val rotateBoard: Boolean,
     /** Present when playing against a bot. */
     val bot: BotOpponentUi? = null,

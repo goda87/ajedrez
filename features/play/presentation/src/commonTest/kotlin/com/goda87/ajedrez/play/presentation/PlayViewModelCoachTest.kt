@@ -34,6 +34,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -287,5 +288,53 @@ class PlayViewModelCoachTest {
         advanceUntilIdle()
         assertNull(vm.state.value.coach)
         assertEquals(Side.entries.toSet(), vm.state.value.board.movableSides)
+    }
+
+    @Test
+    fun takingBackTheOtherPlayersMoveDoesNotWarnAboutAKeptMoveAgain() = runTest(dispatcher) {
+        val vm = twoPlayers { copy(black = "Leo", blackProfile = "leo") }
+        vm.onMove(blunder)
+        advanceUntilIdle()
+        vm.onKeepMove()
+        advanceUntilIdle()
+        vm.onMove(requireNotNull(Move.parseUci("c6e5")))
+        advanceUntilIdle()
+        vm.onUndo()
+        advanceUntilIdle()
+        assertEquals(5, repository.current.value.game.moves.size)
+        assertFalse(vm.state.value.coach?.message is CoachMessage.Warning)
+        assertEquals(Side.entries.toSet(), vm.state.value.board.movableSides)
+    }
+
+    @Test
+    fun nobodyMovesWhileTheCoachLooksAtAMove() {
+        val local = LocalGame(beforeBlunder.play(blunder), opponent = Opponent.Human)
+        val state = local.toUiState()
+            .withCoach(local, mapOf(Side.WHITE to CoachSettings.forChild), CoachState(reviewing = true))
+        assertEquals(emptySet(), state.board.movableSides)
+    }
+
+    @Test
+    fun duringAWarningNobodyCanResignOrAgreeADraw() = runTest(dispatcher) {
+        val vm = twoPlayers()
+        assertTrue(vm.state.value.canEnd)
+        vm.onMove(blunder)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.canEnd, "resigning would make the other player lose")
+        vm.onKeepMove()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.canEnd)
+    }
+
+    @Test
+    fun afterAResignationTheCoachInvitesToTheReviewInsteadOfPraisingAgain() = runTest(dispatcher) {
+        val vm = twoPlayers()
+        vm.onMove(requireNotNull(Move.parseUci("b1c3")))
+        advanceUntilIdle()
+        assertIs<CoachMessage.Praise>(vm.state.value.coach?.message)
+        vm.onResign()
+        advanceUntilIdle()
+        assertEquals(CoachMessage.GameOver, vm.state.value.coach?.message)
+        assertFalse(checkNotNull(vm.state.value.coach).isReviewing)
     }
 }

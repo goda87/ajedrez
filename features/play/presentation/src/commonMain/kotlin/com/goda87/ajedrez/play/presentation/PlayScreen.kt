@@ -211,11 +211,11 @@ private fun ColumnScope.GamePanel(
         }
         // A bot cannot agree to a draw (yet): the person can resign or play on.
         if (!state.isAgainstBot) {
-            OutlinedButton(onClick = { confirm(Confirmation.DRAW) }, enabled = !isOver) {
+            OutlinedButton(onClick = { confirm(Confirmation.DRAW) }, enabled = !isOver && state.canEnd) {
                 Text(stringResource(Res.string.play_offer_draw))
             }
         }
-        OutlinedButton(onClick = { confirm(Confirmation.RESIGN) }, enabled = !isOver) {
+        OutlinedButton(onClick = { confirm(Confirmation.RESIGN) }, enabled = !isOver && state.canEnd) {
             Text(stringResource(Res.string.play_resign))
         }
     }
