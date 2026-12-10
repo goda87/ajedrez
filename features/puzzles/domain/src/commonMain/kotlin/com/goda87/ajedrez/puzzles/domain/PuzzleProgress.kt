@@ -113,8 +113,11 @@ public class DailyPuzzleUseCase(private val repository: PuzzleProgressRepository
 }
 
 /**
- * Records a finished puzzle. [Rated], [Theme] and [Daily] change the rating ([PuzzleAttempt.isClean] counts as
- * solved); a [Streak] only remembers the best streak, passed as [streak].
+ * Records how a puzzle went: at its first mistake (or when the answer is shown), and when it is finished. [Rated],
+ * [Theme] and [Daily] change the rating ([PuzzleAttempt.isClean] counts as solved) once per puzzle, the first time
+ * it is recorded: a miss stays a miss even if the child leaves and tries again, and the daily puzzle cannot be
+ * replayed for points. A [Streak] only remembers the best streak, passed as [streak]. A solved puzzle counts once;
+ * the daily one, once a day.
  */
 @Inject
 public class RecordPuzzleUseCase(private val repository: PuzzleProgressRepository) {
@@ -123,14 +126,15 @@ public class RecordPuzzleUseCase(private val repository: PuzzleProgressRepositor
         val rated = mode !is PuzzleMode.Streak
         val clean = attempt.isClean
         repository.update { progress ->
+            val firstTime = puzzle.id !in progress.recent
+            val daily = progress.daily?.takeIf { mode == PuzzleMode.Daily && it.puzzleId == puzzle.id }
+            val dailyAgain = daily?.solved == true
             progress.copy(
-                rating = if (rated) progress.rating.after(puzzle.rating, clean) else progress.rating,
+                rating = if (rated && firstTime) progress.rating.after(puzzle.rating, clean) else progress.rating,
                 recent = (progress.recent - puzzle.id + puzzle.id).takeLast(PuzzleProgress.RECENT),
-                solved = progress.solved + if (attempt.isSolved) 1 else 0,
+                solved = progress.solved + if (attempt.isSolved && !dailyAgain) 1 else 0,
                 bestStreak = maxOf(progress.bestStreak, streak),
-                daily = progress.daily?.let { daily ->
-                    if (mode == PuzzleMode.Daily && daily.puzzleId == puzzle.id) daily.copy(solved = true) else daily
-                },
+                daily = if (daily != null && attempt.isSolved) daily.copy(solved = true) else progress.daily,
             )
         }
     }

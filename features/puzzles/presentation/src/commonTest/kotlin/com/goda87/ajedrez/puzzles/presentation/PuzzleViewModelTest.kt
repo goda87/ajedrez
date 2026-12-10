@@ -71,10 +71,12 @@ class PuzzleViewModelTest {
 
     private fun move(uci: String) = requireNotNull(Move.parseUci(uci))
 
-    private fun TestScope.opened(mode: PuzzleMode, vararg lines: String): PuzzleViewModel {
-        val book = PuzzleBook.parse(lines.joinToString("\n"))
+    private fun TestScope.opened(mode: PuzzleMode, vararg lines: String): PuzzleViewModel =
+        opened(mode, PuzzleBook.parse(lines.joinToString("\n")).let { book -> PuzzleBookSource { book } })
+
+    private fun TestScope.opened(mode: PuzzleMode, books: PuzzleBookSource): PuzzleViewModel {
         val vm = PuzzleViewModel(
-            books = { book },
+            books = books,
             observeProgress = ObservePuzzleProgressUseCase(progress),
             dailyPuzzle = DailyPuzzleUseCase(progress) { today },
             record = RecordPuzzleUseCase(progress),
@@ -171,6 +173,44 @@ class PuzzleViewModelTest {
         vm.onNext()
         advanceUntilIdle()
         assertEquals(PuzzleMode.Rated, vm.solving.mode)
+    }
+
+    @Test
+    fun aMissCountsAtOnceEvenIfTheChildLeavesBeforeSolving() = runTest(dispatcher) {
+        val vm = opened(PuzzleMode.Rated, Puzzles.FORK)
+        vm.onMove(move("g4h6"))
+        advanceUntilIdle()
+        assertTrue(progress.progress.value.rating.rating < PuzzleRating.START)
+        val missed = progress.progress.value.rating
+        vm.onMove(move("g4h6"))
+        advanceUntilIdle()
+        assertEquals(missed, progress.progress.value.rating, "a puzzle is rated once")
+    }
+
+    @Test
+    fun anotherMateStaysOnTheBoard() = runTest(dispatcher) {
+        val vm = opened(PuzzleMode.Rated, "x\t6k1/p4ppp/8/8/8/8/8/2RR2K1 b - - 0 1\ta7a6 c1c8\t500\tbackRankMate")
+        vm.onMove(move("d1d8"))
+        advanceUntilIdle()
+        val state = vm.solving
+        assertEquals(PuzzleStatus.SOLVED, state.status)
+        assertEquals(move("d1d8"), state.board.lastMove)
+        assertTrue(state.board.position.isCheckmate)
+    }
+
+    @Test
+    fun thePuzzlesCanBeLoadedAgainAfterAFailure() = runTest(dispatcher) {
+        var failing = true
+        val book = PuzzleBook.parse(Puzzles.MATE_IN_1)
+        val vm = opened(PuzzleMode.Rated) {
+            check(!failing) { "offline" }
+            book
+        }
+        assertEquals(PuzzleUiState.Unavailable, vm.state.value)
+        failing = false
+        vm.onReload()
+        advanceUntilIdle()
+        assertEquals(PuzzleStatus.YOUR_TURN, vm.solving.status)
     }
 
     @Test

@@ -37,7 +37,7 @@ import com.goda87.ajedrez.chessboard.localizedSan
 import com.goda87.ajedrez.coachui.CoachAvatar
 import com.goda87.ajedrez.coachui.motifText
 import com.goda87.ajedrez.designsystem.component.AppTopBar
-import com.goda87.ajedrez.designsystem.component.EmptyContent
+import com.goda87.ajedrez.designsystem.component.ErrorContent
 import com.goda87.ajedrez.designsystem.component.LoadingContent
 import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.navigation.Navigator
@@ -76,7 +76,12 @@ internal fun EntryProviderScope<NavKey>.puzzleScreen(navigator: Navigator) {
         val state by viewModel.state.collectAsStateWithLifecycle()
         PuzzleScreen(
             state = state,
-            actions = PuzzleActions(onMove = viewModel::onMove, onHint = viewModel::onHint, onNext = viewModel::onNext),
+            actions = PuzzleActions(
+                onMove = viewModel::onMove,
+                onHint = viewModel::onHint,
+                onNext = viewModel::onNext,
+                onReload = viewModel::onReload,
+            ),
             onBack = navigator::goBack,
         )
     }
@@ -86,6 +91,7 @@ internal data class PuzzleActions(
     val onMove: (Move) -> Unit = {},
     val onHint: () -> Unit = {},
     val onNext: () -> Unit = {},
+    val onReload: () -> Unit = {},
 )
 
 @Composable
@@ -105,7 +111,13 @@ internal fun PuzzleScreen(
         val inner = Modifier.fillMaxSize().padding(padding)
         when (state) {
             PuzzleUiState.Loading -> LoadingContent(inner)
-            PuzzleUiState.Unavailable -> EmptyContent(inner, stringResource(Res.string.puzzles_loading_error))
+
+            PuzzleUiState.Unavailable -> ErrorContent(
+                inner,
+                stringResource(Res.string.puzzles_loading_error),
+                actions.onReload,
+            )
+
             is PuzzleUiState.Solving -> SolvingContent(state, actions, inner)
         }
     }

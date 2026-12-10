@@ -30,11 +30,13 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Where a puzzle is. */
 internal enum class PuzzleStatus {
@@ -90,6 +92,8 @@ internal data class PuzzleModel(
     val streak: Int = 0,
     val ratingBefore: Int,
     val ratingAfter: Int? = null,
+    /** The first mistake (or the answer shown) was recorded already: see [RecordPuzzleUseCase]. */
+    val missRecorded: Boolean = false,
 )
 
 /**
@@ -118,6 +122,16 @@ internal class PuzzleViewModel(
     fun open(mode: PuzzleMode) {
         if (opened == mode) return
         opened = mode
+        load(mode)
+    }
+
+    /** After [PuzzleUiState.Unavailable]: read the pack again (it may have failed to load) and pick a puzzle. */
+    fun onReload() {
+        opened?.let(::load)
+    }
+
+    private fun load(mode: PuzzleMode) {
+        _state.value = PuzzleUiState.Loading
         viewModelScope.launch {
             book = attempt("load the puzzles") { books.book() } ?: PuzzleBook.EMPTY
             start(mode, streak = 0)
@@ -133,7 +147,7 @@ internal class PuzzleViewModel(
                 if (current.mode == PuzzleMode.Streak) {
                     finishStreak(current.copy(attempt = attempt))
                 } else {
-                    update(current.copy(attempt = attempt, status = PuzzleStatus.WRONG))
+                    missed(current.copy(attempt = attempt, status = PuzzleStatus.WRONG))
                 }
             }
 
@@ -162,7 +176,7 @@ internal class PuzzleViewModel(
         } else if (current.mode == PuzzleMode.Streak) {
             finishStreak(current.copy(attempt = current.attempt.copy(solutionShown = true), hint = 2))
         } else {
-            update(current.copy(attempt = current.attempt.copy(solutionShown = true), hint = 2))
+            missed(current.copy(attempt = current.attempt.copy(solutionShown = true), hint = 2))
         }
     }
 
@@ -223,12 +237,24 @@ internal class PuzzleViewModel(
         }
     }
 
+    /**
+     * A wrong move or the answer shown: recorded at once, the first time, so leaving the puzzle cannot erase the miss
+     * (a later solve no longer changes the rating).
+     */
+    private fun missed(next: PuzzleModel) {
+        update(next.copy(missRecorded = true))
+        if (next.missRecorded) return
+        viewModelScope.launch { recordFinally("record the miss") { record(next.attempt, next.mode) } }
+    }
+
     private fun solved(done: PuzzleModel) {
         val streak = if (done.mode == PuzzleMode.Streak) done.streak + 1 else done.streak
         update(done.copy(status = PuzzleStatus.SOLVED, streak = streak))
         viewModelScope.launch {
-            attempt("record the puzzle") { record(done.attempt, done.mode, streak) }
-            attempt("record the practice") { recordPractice() }
+            recordFinally("record the puzzle") {
+                record(done.attempt, done.mode, streak)
+                recordPractice()
+            }
             val after = observeProgress().value.rating.rating.roundToInt()
             model?.takeIf { it.attempt.puzzle == done.attempt.puzzle }?.let { update(it.copy(ratingAfter = after)) }
         }
@@ -237,9 +263,16 @@ internal class PuzzleViewModel(
     private fun finishStreak(over: PuzzleModel) {
         update(over.copy(status = PuzzleStatus.STREAK_OVER, shownPly = over.attempt.ply))
         viewModelScope.launch {
-            attempt("record the streak") { record(over.attempt, PuzzleMode.Streak, over.streak) }
-            attempt("record the practice") { recordPractice() }
+            recordFinally("record the streak") {
+                record(over.attempt, PuzzleMode.Streak, over.streak)
+                recordPractice()
+            }
         }
+    }
+
+    /** Records even if the child leaves right away (the ViewModel is cleared): what happened, happened. */
+    private suspend fun recordFinally(what: String, block: suspend () -> Unit) {
+        withContext(NonCancellable) { attempt(what, block) }
     }
 
     private fun animate(block: suspend () -> Unit) {
@@ -296,11 +329,12 @@ private fun PuzzleModel.board(waiting: Boolean): BoardUiState {
     val puzzle = attempt.puzzle
     val expected = attempt.expected
     val showAnswer = hint >= 2 || status == PuzzleStatus.STREAK_OVER
+    val played = attempt.played
     return BoardUiState(
-        position = puzzle.moves.take(shownPly).fold(puzzle.start) { position, move -> position.play(move) },
+        position = played.take(shownPly).fold(puzzle.start) { position, move -> position.play(move) },
         orientation = puzzle.solver,
         movableSides = if (waiting) setOf(puzzle.solver) else emptySet(),
-        lastMove = puzzle.moves.getOrNull(shownPly - 1),
+        lastMove = played.getOrNull(shownPly - 1),
         arrows = listOfNotNull(expected?.takeIf { showAnswer }?.let { BoardArrow(it.from, it.to, ArrowKind.BEST) }),
         highlights = expected?.takeIf { hint == 1 }?.let { mapOf(it.from to SquareHighlight.HINT) }.orEmpty(),
     )

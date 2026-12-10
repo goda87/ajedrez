@@ -59,4 +59,33 @@ class PuzzleProgressTest {
         assertEquals(PuzzleRating(), repository.progress.value.rating)
         assertEquals(7, repository.progress.value.bestStreak)
     }
+
+    @Test
+    fun theSolvedDailyPuzzleCannotBeReplayedForPoints() = runTest {
+        repository.progress.value = PuzzleProgress(daily = DailyPuzzle(date, mateInOne.id))
+        val solved = PuzzleAttempt(mateInOne).play(mateInOne.moves[1]).first
+        record(solved, PuzzleMode.Daily)
+        val once = repository.progress.value
+        record(solved, PuzzleMode.Daily)
+        record(solved, PuzzleMode.Daily)
+        assertEquals(once.rating, repository.progress.value.rating)
+        assertEquals(1, repository.progress.value.solved)
+    }
+
+    @Test
+    fun aMissIsKeptEvenIfTheChildLeavesAndSolvesItCleanlyLater() = runTest {
+        repository.progress.value = PuzzleProgress(daily = DailyPuzzle(date, mateInOne.id))
+        // The first mistake is recorded at once.
+        record(PuzzleAttempt(mateInOne, mistakes = 1), PuzzleMode.Daily)
+        val missed = repository.progress.value
+        assertTrue(missed.rating.rating < PuzzleRating.START)
+        assertEquals(false, missed.daily?.solved)
+        assertEquals(0, missed.solved)
+
+        val clean = PuzzleAttempt(mateInOne).play(mateInOne.moves[1]).first
+        record(clean, PuzzleMode.Daily)
+        assertEquals(missed.rating, repository.progress.value.rating)
+        assertEquals(true, repository.progress.value.daily?.solved)
+        assertEquals(1, repository.progress.value.solved)
+    }
 }

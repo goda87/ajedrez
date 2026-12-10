@@ -63,7 +63,11 @@ class PuzzleTest {
         // After 1... a6, both Rc8# and Rd8# mate on the back rank; the pack stores Rc8#.
         val puzzle = PuzzleBook.parse("x\t6k1/p4ppp/8/8/8/8/8/2RR2K1 b - - 0 1\ta7a6 c1c8\t500\tbackRankMate")
             .puzzles.single()
-        assertEquals(PuzzleStep.SOLVED, PuzzleAttempt(puzzle).play(move("d1d8")).second)
+        val (other, solved) = PuzzleAttempt(puzzle).play(move("d1d8"))
+        assertEquals(PuzzleStep.SOLVED, solved)
+        // The board keeps the child's mate, not the stored one.
+        assertEquals(listOf(move("a7a6"), move("d1d8")), other.played)
+        assertEquals(PuzzleAttempt(puzzle).position.play(move("d1d8")), other.position)
         assertEquals(PuzzleStep.WRONG, PuzzleAttempt(puzzle).play(move("d1d7")).second)
         // A longer puzzle: right moves are answered until the last one.
         val mateInTwo = PuzzleAttempt(assertNotNull(Samples.BOOK.byId("7rWwx")))

@@ -35,16 +35,19 @@ internal class PuzzleBookLoader(
     private val mutex = Mutex()
     private var book: PuzzleBook? = null
 
-    /** An empty book if the file cannot be read; the screens then say the puzzles are not available. */
+    /**
+     * An empty book if the file cannot be read; the screens then say the puzzles are not available. Only a book that
+     * loaded is kept: after a failure (on the web, the file comes over the network) the next call tries again.
+     */
     @OptIn(ExperimentalResourceApi::class)
     override suspend fun book(): PuzzleBook = mutex.withLock {
         book ?: try {
             val (loaded, took) = measureTimedValue {
-                val tsv = Res.readBytes(PUZZLES).decodeToString()
-                withContext(dispatcher) { PuzzleBook.parse(tsv) }
+                // Reading 2.8 MB and decoding it is no job for the main thread.
+                withContext(dispatcher) { PuzzleBook.parse(Res.readBytes(PUZZLES).decodeToString()) }
             }
             logger.info(TAG, "Loaded ${loaded.puzzles.size} puzzles in $took")
-            loaded
+            loaded.also { book = it }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (
@@ -52,7 +55,7 @@ internal class PuzzleBookLoader(
         ) {
             logger.error(TAG, "Could not read the puzzles", error)
             PuzzleBook.EMPTY
-        }.also { book = it }
+        }
     }
 
     private companion object {
