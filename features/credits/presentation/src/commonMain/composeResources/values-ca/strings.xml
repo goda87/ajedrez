@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="credits_settings_link">Crèdits i llicències</string>
+    <string name="credits_title">Crèdits i llicències</string>
+    <string name="credits_free_software">Ajedrez és programari lliure: pots fer-lo servir, estudiar-lo, compartir-lo i modificar-lo d’acord amb la Llicència Pública General de GNU, versió 3 o posterior. S’ofereix sense cap garantia.</string>
+    <string name="credits_source_code">Codi font</string>
+    <string name="credits_app_license">Llicència d’Ajedrez</string>
+    <string name="credits_third_party">Fet amb</string>
+    <string name="credits_license_of">Llicència: %1$s</string>
+    <string name="credits_use_stockfish">El motor que mou els bots</string>
+    <string name="credits_use_stockfish_multiplatform">Executa Stockfish a totes les plataformes</string>
+    <string name="credits_use_kchesslib">Regles dels escacs i notació</string>
+    <string name="credits_use_openings">Noms de les obertures a la revisió de partides</string>
+    <string name="credits_use_pieces">Les peces del tauler</string>
+    <string name="credits_use_kotlin">Llenguatge, corrutines i serialització</string>
+    <string name="credits_use_compose">La interfície</string>
+    <string name="credits_use_androidx">Navegació i cicle de vida de les pantalles</string>
+    <string name="credits_use_metro">Injecció de dependències</string>
+    <string name="credits_use_ktor">Xarxa</string>
+    <string name="credits_or_later">%1$s o posterior</string>
+</resources>

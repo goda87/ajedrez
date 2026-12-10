@@ -1,0 +1,18 @@
+<resources>
+    <string name="board_square_with_piece">%1$s a %2$s</string>
+    <string name="board_square_empty">%1$s, buida</string>
+    <string name="board_white_king">rei blanc</string>
+    <string name="board_white_queen">dama blanca</string>
+    <string name="board_white_rook">torre blanca</string>
+    <string name="board_white_bishop">alfil blanc</string>
+    <string name="board_white_knight">cavall blanc</string>
+    <string name="board_white_pawn">peó blanc</string>
+    <string name="board_black_king">rei negre</string>
+    <string name="board_black_queen">dama negra</string>
+    <string name="board_black_rook">torre negra</string>
+    <string name="board_black_bishop">alfil negre</string>
+    <string name="board_black_knight">cavall negre</string>
+    <string name="board_black_pawn">peó negre</string>
+    <string name="board_promotion_cancel">Cancel·la la coronació</string>
+    <string name="board_san_pieces">RDTAC</string>
+</resources>

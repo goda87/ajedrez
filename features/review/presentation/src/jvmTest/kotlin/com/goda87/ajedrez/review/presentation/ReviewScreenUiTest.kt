@@ -12,6 +12,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Side
+import com.goda87.ajedrez.chessboard.LocalizedSan
 import com.goda87.ajedrez.coach.GameAnalysis
 import com.goda87.ajedrez.coach.MoveClass
 import com.goda87.ajedrez.coach.MoveVerdict
@@ -66,8 +67,12 @@ class ReviewScreenUiTest {
         }
         val expected = runBlocking {
             listOf(
-                getString(Res.string.review_move_class, "3. Qxe5+", getString(CoachRes.string.coach_class_blunder)),
-                getString(Res.string.review_best_was, "Nc3"),
+                getString(
+                    Res.string.review_move_class,
+                    "3. ${LocalizedSan.of("Qxe5+")}",
+                    getString(CoachRes.string.coach_class_blunder),
+                ),
+                getString(Res.string.review_best_was, LocalizedSan.of("Nc3")),
             )
         }
         val said = onAllNodesWithTagTexts("review_says")
@@ -99,7 +104,7 @@ class ReviewScreenUiTest {
         assertEquals(
             listOf(
                 runBlocking {
-                    getString(Res.string.review_retry_wrong, "Qxe5+")
+                    getString(Res.string.review_retry_wrong, LocalizedSan.of("Qxe5+"))
                 },
             ),
             onAllNodesWithTagTexts("review_says"),

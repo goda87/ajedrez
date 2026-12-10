@@ -89,5 +89,8 @@ Android, **iOS (app nativa KMP, TestFlight/App Store)**, Desktop (JVM) y **Web (
 
 ## Idioma
 
-Interfaz en **español** primero (strings en `values-es`, con `values` en inglés como fallback de la plantilla).
+La app sigue el idioma del dispositivo, **sin selector propio**: **español** por defecto (strings en `values`), y
+también **inglés** (`values-en`) y **catalán** (`values-ca`). Cualquier otro idioma ve la app en español. Las jugadas
+se escriben con las letras del idioma (español y catalán: R, D, T, A, C; inglés: K, Q, R, B, N); el PGN exportado
+usa siempre las inglesas, como pide el estándar.
 Código, identificadores y commits en inglés; documentación de producto en español.

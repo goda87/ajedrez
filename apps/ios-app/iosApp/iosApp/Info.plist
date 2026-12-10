@@ -5,6 +5,16 @@
 	<!-- Lets Compose render at 120 Hz on ProMotion displays. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- The app follows the device's language, with Spanish as the default: iOS only offers the app the
+	     languages listed here, and falls back to the development region for any other. -->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>es</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>es</string>
+		<string>en</string>
+		<string>ca</string>
+	</array>
 	<!-- Add usage descriptions (NSCameraUsageDescription, NSLocationWhenInUseUsageDescription…) here before
 	     calling the matching API: a missing key does not deny the request, iOS terminates the app. -->
 </dict>

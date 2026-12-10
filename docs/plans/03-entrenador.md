@@ -51,7 +51,7 @@ Funciones puras `(Position, Move, Analysis) -> List<Motif>`, cada una con tests:
       ≥ 2 negativas. Falta: las plantillas de texto, que irán con la UI del entrenador (3.3), porque `libs/coach`
       no puede depender de Compose.
 
-`Motif` → texto con **plantillas** en `composeResources` (`values-es`), con variables (pieza, casilla). Tono:
+`Motif` → texto con **plantillas** en `composeResources` (`values`, `values-en`, `values-ca`), con variables (pieza, casilla). Tono:
 segunda persona, positivo, frases cortas. Ejemplo: *"¡Ojo! Tu alfil en c4 está solo y el peón negro puede
 comérselo. ¿Puedes protegerlo o moverlo?"*
 

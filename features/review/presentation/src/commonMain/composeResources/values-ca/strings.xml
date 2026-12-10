@@ -1,0 +1,40 @@
+<resources>
+    <string name="review_games_title">Les meves partides</string>
+    <string name="review_games_empty">Aquí apareixeran les teves partides quan acabis la primera.</string>
+    <string name="review_games_last">Última partida</string>
+    <string name="review_players">%1$s contra %2$s</string>
+    <string name="review_white">Blanques</string>
+    <string name="review_black">Negres</string>
+    <plurals name="review_move_count">
+        <item quantity="one">%1$d jugada</item>
+        <item quantity="other">%1$d jugades</item>
+    </plurals>
+    <string name="review_result_white">Guanyen les blanques</string>
+    <string name="review_result_black">Guanyen les negres</string>
+    <string name="review_result_draw">Taules</string>
+    <string name="review_result_unfinished">Sense acabar</string>
+    <string name="review_title">Revisió de la partida</string>
+    <string name="review_not_found">No trobo aquesta partida. Potser ja no està desada.</string>
+    <string name="review_analysing">Estic repassant la partida jugada a jugada…</string>
+    <string name="review_accuracy">Precisió de %1$s: %2$d %</string>
+    <string name="review_opening">Obertura: %1$s</string>
+    <string name="review_start">Posició inicial. Fes servir les fletxes o toca una jugada per recórrer la partida.</string>
+    <string name="review_move_class">%1$s: %2$s</string>
+    <string name="review_best_was">La millor era %1$s.</string>
+    <string name="review_first">Ves al principi</string>
+    <string name="review_previous">Jugada anterior</string>
+    <string name="review_next">Jugada següent</string>
+    <string name="review_last">Ves al final</string>
+    <string name="review_graph">Gràfic de qui va guanyant</string>
+    <string name="review_key_moments">Moments clau</string>
+    <string name="review_no_key_moments">No hi ha errors importants! Molt ben jugat.</string>
+    <string name="review_retry">Torna a provar aquest moment</string>
+    <string name="review_retry_prompt">Juguen les %1$s. Aquí es va jugar %2$s: trobes alguna cosa millor?</string>
+    <string name="review_retry_checking">Deixa’m pensar…</string>
+    <string name="review_retry_solved">Això és! %1$s és una gran jugada.</string>
+    <string name="review_retry_wrong">%1$s no és la millor. Torna-ho a provar!</string>
+    <string name="review_retry_show">Mostra la solució</string>
+    <string name="review_retry_back">Torna a la revisió</string>
+    <string name="review_whites">blanques</string>
+    <string name="review_blacks">negres</string>
+</resources>

@@ -52,6 +52,7 @@ import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Move
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chessboard.ChessBoard
+import com.goda87.ajedrez.chessboard.localizedSan
 import com.goda87.ajedrez.coach.GameAnalysis
 import com.goda87.ajedrez.coach.MoveClass
 import com.goda87.ajedrez.coach.MoveVerdict
@@ -317,11 +318,11 @@ private fun CoachCard(state: ReviewUiState.Ready, actions: ReviewActions, compac
 @Composable
 private fun moveLines(selected: SelectedMoveUi?): List<String> {
     if (selected == null) return listOf(stringResource(Res.string.review_start))
-    val move = "${selected.number} ${selected.san}"
+    val move = "${selected.number} ${localizedSan(selected.san)}"
     return listOfNotNull(
         selected.classification?.let { stringResource(Res.string.review_move_class, move, it.label()) } ?: move,
         selected.motif?.let { motifText(it) },
-        selected.bestSan?.let { stringResource(Res.string.review_best_was, it) },
+        selected.bestSan?.let { stringResource(Res.string.review_best_was, localizedSan(it)) },
     )
 }
 
@@ -330,17 +331,19 @@ private fun retryLines(retry: RetryUi): List<String> {
     val sideToMove = stringResource(
         if (retry.moment.mover == Side.WHITE) Res.string.review_whites else Res.string.review_blacks,
     )
-    val played = "${retry.moment.number} ${retry.moment.san}"
+    val played = "${retry.moment.number} ${localizedSan(retry.moment.san)}"
     return when (retry.status) {
         RetryStatus.TRYING -> listOf(stringResource(Res.string.review_retry_prompt, sideToMove, played))
 
         RetryStatus.CHECKING -> listOf(stringResource(Res.string.review_retry_checking))
 
-        RetryStatus.SOLVED -> listOf(stringResource(Res.string.review_retry_solved, retry.triedSan.orEmpty()))
+        RetryStatus.SOLVED -> listOf(
+            stringResource(Res.string.review_retry_solved, localizedSan(retry.triedSan.orEmpty())),
+        )
 
         RetryStatus.WRONG -> listOfNotNull(
-            stringResource(Res.string.review_retry_wrong, retry.triedSan.orEmpty()),
-            retry.solutionSan?.let { stringResource(Res.string.review_best_was, it) },
+            stringResource(Res.string.review_retry_wrong, localizedSan(retry.triedSan.orEmpty())),
+            retry.solutionSan?.let { stringResource(Res.string.review_best_was, localizedSan(it)) },
         )
     }
 }
@@ -364,7 +367,7 @@ private fun KeyMoments(moments: List<KeyMomentUi>, onRetry: (Int) -> Unit) {
                         Text(
                             stringResource(
                                 Res.string.review_move_class,
-                                "${moment.number} ${moment.san}",
+                                "${moment.number} ${localizedSan(moment.san)}",
                                 moment.classification.label(),
                             ),
                             fontWeight = FontWeight.Bold,
@@ -400,7 +403,7 @@ private fun MoveList(moves: List<ReviewMoveUi>, onSelect: (Int) -> Unit, enabled
             ) {
                 move.number?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Text(
-                    move.san,
+                    localizedSan(move.san),
                     fontWeight = if (move.isSelected) FontWeight.Bold else FontWeight.Normal,
                     color = if (move.isSelected) {
                         MaterialTheme.colorScheme.primary
