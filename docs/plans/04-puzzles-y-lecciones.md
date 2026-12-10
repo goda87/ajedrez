@@ -13,6 +13,14 @@
 - Rating de puzzles del niño con Glicko-2 simplificado, local.
 - Modos: "Puzzle del día", "Por tema", "Racha" (sin tiempo).
 - Reutiliza `libs/chessboard` (flechas/resaltados) y el entrenador (explicación de la solución).
+- [x] Hecho (`features/puzzles`, `tools/puzzle-pack`, `PHASE_LOG/2026-12-10_puzzles.md`).
+  - Paquete: 31.128 problemas de rating 400–1600, de la base del 2026-12-01, en TSV de 2,8 MB. Carga en 0,6 s
+    en un Pixel 4 (build debug) y en 0,5 s en escritorio.
+  - Modos: «Problema del día», «Entrenar» (a tu nivel), «Por tema» (13 temas) y «Racha» (cada vez más difícil,
+    sin reloj; un fallo la acaba y no cuenta para el nivel).
+  - Nivel con Glicko-2 sin volatilidad: empieza en 600. Un fallo, o ver la solución, cuenta como no resuelto.
+    La primera pista (qué pieza mover) no penaliza.
+  - Al terminar se muestran los temas y lo que hizo la jugada clave, con las frases del entrenador.
 
 ## Lecciones
 

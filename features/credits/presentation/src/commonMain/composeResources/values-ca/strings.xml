@@ -11,6 +11,7 @@
     <string name="credits_use_stockfish_multiplatform">Executa Stockfish a totes les plataformes</string>
     <string name="credits_use_kchesslib">Regles dels escacs i notació</string>
     <string name="credits_use_openings">Noms de les obertures a la revisió de partides</string>
+    <string name="credits_use_puzzles">Els problemes per practicar</string>
     <string name="credits_use_pieces">Les peces del tauler</string>
     <string name="credits_use_kotlin">Llenguatge, corrutines i serialització</string>
     <string name="credits_use_compose">La interfície</string>
