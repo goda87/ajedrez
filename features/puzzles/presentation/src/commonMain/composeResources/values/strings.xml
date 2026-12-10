@@ -41,4 +41,6 @@
     <string name="puzzles_theme_capturingDefender">Eliminar al defensor</string>
     <string name="puzzles_theme_doubleCheck">Jaque doble</string>
     <string name="puzzles_theme_smotheredMate">Mate de la coz</string>
+    <string name="puzzles_medals">Mis medallas</string>
+    <string name="puzzles_practice_streak">Días seguidos practicando: %1$d</string>
 </resources>

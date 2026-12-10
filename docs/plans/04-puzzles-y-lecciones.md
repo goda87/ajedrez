@@ -43,6 +43,13 @@
 ## Motivación (sin patrones oscuros)
 - Racha diaria con "días de descanso" incluidos, estrellas, medallas por hitos.
 - Nada de notificaciones insistentes, ni compras, ni comparaciones públicas.
+- [x] Hecho en `features/medals` (`PHASE_LOG/2026-12-10_medals.md`).
+  - Racha de **días seguidos practicando** (un problema o una lección). Un día de descanso no la rompe; dos
+    seguidos, sí.
+  - **18 medallas por hitos**: lecciones (primera, mitad, todas, todas con tres estrellas), problemas resueltos
+    (10, 50, 200 y 1000), racha de problemas (5, 10 y 20), nivel (800, 1000, 1200 y 1500) y días seguidos (3, 7
+    y 30).
+  - Solo cuenta el progreso propio, sin comparar con nadie. Se abren desde «Aprender» y «Problemas».
 
 ## Criterios de aceptación
 - El paquete de puzzles pesa < 5 MB y carga en < 1 s.

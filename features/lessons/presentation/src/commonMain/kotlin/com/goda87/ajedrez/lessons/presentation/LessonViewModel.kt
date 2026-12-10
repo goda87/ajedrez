@@ -12,6 +12,7 @@ import com.goda87.ajedrez.lessons.domain.Stars
 import com.goda87.ajedrez.lessons.domain.StepOutcome
 import com.goda87.ajedrez.lessons.domain.StepRun
 import com.goda87.ajedrez.logging.Logger
+import com.goda87.ajedrez.medals.domain.RecordPracticeUseCase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -58,6 +59,7 @@ internal sealed interface LessonUiState {
 @ContributesIntoMap(AppScope::class)
 internal class LessonViewModel(
     private val finishLesson: FinishLessonUseCase,
+    private val recordPractice: RecordPracticeUseCase,
     private val logger: Logger,
 ) : ViewModel() {
     private val _state = MutableStateFlow<LessonUiState>(LessonUiState.Loading)
@@ -108,6 +110,7 @@ internal class LessonViewModel(
             StepOutcome.DONE -> {
                 run = next
                 lastMove = move
+                viewModelScope.launch { attempt("record the practice") { recordPractice() } }
                 status = if (stepIndex == checkNotNull(lesson).steps.lastIndex) finish() else LessonStatus.STEP_DONE
             }
         }
@@ -139,18 +142,18 @@ internal class LessonViewModel(
     private fun finish(): LessonStatus {
         val id = checkNotNull(lesson).id
         val stars = Stars.of(slips)
-        viewModelScope.launch {
-            try {
-                finishLesson(id, stars)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (
-                @Suppress("TooGenericExceptionCaught") error: Exception,
-            ) {
-                logger.error(TAG, "Could not save the stars of $id", error)
-            }
-        }
+        viewModelScope.launch { attempt("save the stars of $id") { finishLesson(id, stars) } }
         return LessonStatus.FINISHED
+    }
+
+    private suspend fun attempt(what: String, block: suspend () -> Unit) = try {
+        block()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (
+        @Suppress("TooGenericExceptionCaught") error: Exception,
+    ) {
+        logger.error(TAG, "Could not $what", error)
     }
 
     private fun publish() {

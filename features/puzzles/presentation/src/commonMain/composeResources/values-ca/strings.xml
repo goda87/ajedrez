@@ -41,4 +41,6 @@
     <string name="puzzles_theme_capturingDefender">Eliminar el defensor</string>
     <string name="puzzles_theme_doubleCheck">Escac doble</string>
     <string name="puzzles_theme_smotheredMate">Mat de la coça</string>
+    <string name="puzzles_medals">Les meves medalles</string>
+    <string name="puzzles_practice_streak">Dies seguits practicant: %1$d</string>
 </resources>

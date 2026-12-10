@@ -9,7 +9,7 @@ disfrutar la app desde la fase 1 sin servidor ni coste.
 | 1 | **Núcleo de ajedrez + tablero + partida local** (padre vs hijo en un dispositivo) | [`plans/01-nucleo-y-partida-local.md`](plans/01-nucleo-y-partida-local.md) | ✅ 2026-12-08 (falta icono) |
 | 2 | **Bots por niveles** (Stockfish + bots propios para principiantes) | [`plans/02-bots.md`](plans/02-bots.md) | ✅ 2026-12-10 (faltan nombres y dibujos definitivos) |
 | 3 | **Entrenador**: pistas, avisos, revisión de partida con explicaciones | [`plans/03-entrenador.md`](plans/03-entrenador.md) | ✅ 2026-12-10 (falta ajustar umbrales con partidas reales) |
-| 4 | **Puzzles y lecciones** | [`plans/04-puzzles-y-lecciones.md`](plans/04-puzzles-y-lecciones.md) | ⏳ |
+| 4 | **Puzzles y lecciones** | [`plans/04-puzzles-y-lecciones.md`](plans/04-puzzles-y-lecciones.md) | ✅ 2026-12-10 |
 | 5 | **Backend + online cerrado** (clubs, invitaciones, partidas por turnos y en vivo) | [`plans/05-online.md`](plans/05-online.md) | ⏳ |
 | 6 | **Distribución** a la clase (web, Android, iOS opcional) | [`plans/06-distribucion.md`](plans/06-distribucion.md) | ⏳ |
 | 7 | Opcionales: Maia (bots humanos), explicaciones con LLM, notificaciones push, email del colegio | [`plans/07-opcionales.md`](plans/07-opcionales.md) | 💤 |

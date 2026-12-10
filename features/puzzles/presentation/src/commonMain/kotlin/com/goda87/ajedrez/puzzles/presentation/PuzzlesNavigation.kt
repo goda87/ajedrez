@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.goda87.ajedrez.navigation.MedalsLink
 import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.navigation.SubgraphContributor
 import com.goda87.ajedrez.navigation.TopLevelDestination
@@ -56,10 +57,10 @@ public data class PuzzleRoute(val mode: String, val theme: String? = null) : Nav
 
 @Inject
 @ContributesIntoSet(AppScope::class)
-internal class PuzzlesSubgraph : SubgraphContributor {
+internal class PuzzlesSubgraph(private val medalsLink: MedalsLink) : SubgraphContributor {
     context(scope: EntryProviderScope<NavKey>)
     override fun contribute(navigator: Navigator) {
-        scope.puzzlesHomeScreen(navigator)
+        scope.puzzlesHomeScreen(navigator, medalsLink)
         scope.puzzleScreen(navigator)
     }
 

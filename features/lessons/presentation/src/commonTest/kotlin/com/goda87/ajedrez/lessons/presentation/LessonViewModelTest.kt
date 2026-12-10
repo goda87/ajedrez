@@ -7,6 +7,8 @@ import com.goda87.ajedrez.lessons.domain.LessonCatalog
 import com.goda87.ajedrez.lessons.domain.LessonProgress
 import com.goda87.ajedrez.lessons.domain.LessonProgressRepository
 import com.goda87.ajedrez.logging.NoOpLogger
+import com.goda87.ajedrez.medals.domain.PracticeRepository
+import com.goda87.ajedrez.medals.domain.RecordPracticeUseCase
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -20,12 +22,21 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 
 class FakeLessonProgress : LessonProgressRepository {
     override val progress = MutableStateFlow(LessonProgress())
 
     override suspend fun save(progress: LessonProgress) {
         this.progress.value = progress
+    }
+}
+
+class FakePractice : PracticeRepository {
+    override val days = MutableStateFlow(emptyList<LocalDate>())
+
+    override suspend fun record(day: LocalDate) {
+        days.value = days.value + day
     }
 }
 
@@ -41,7 +52,13 @@ class LessonViewModelTest {
 
     private fun move(uci: String) = requireNotNull(Move.parseUci(uci))
 
-    private fun opened(id: String) = LessonViewModel(FinishLessonUseCase(progress), NoOpLogger).also { it.open(id) }
+    private val practice = FakePractice()
+
+    private fun opened(id: String) = LessonViewModel(
+        FinishLessonUseCase(progress),
+        RecordPracticeUseCase(practice) { LocalDate(2026, 12, 10) },
+        NoOpLogger,
+    ).also { it.open(id) }
 
     private val LessonViewModel.playing get() = assertIs<LessonUiState.Playing>(state.value)
 
@@ -64,6 +81,7 @@ class LessonViewModelTest {
         assertEquals(3, vm.playing.stars)
         assertEquals("checkmate", vm.playing.nextLessonId)
         assertEquals(mapOf("check" to 3), progress.progress.value.stars)
+        assertEquals(listOf(LocalDate(2026, 12, 10)), practice.days.value, "once per day")
     }
 
     @Test

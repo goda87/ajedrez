@@ -15,6 +15,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -47,12 +48,21 @@ internal class StoredLessonProgressRepository(
     @ApplicationScope scope: CoroutineScope,
 ) : LessonProgressRepository {
     private val json = Json { ignoreUnknownKeys = true }
-    private val _progress = MutableStateFlow(load(profiles.activeProfileId.value))
+
+    /** Whose stars [progress] holds: reloading only on a real switch keeps what was saved meanwhile. */
+    @Volatile
+    private var owner: ProfileId? = profiles.activeProfileId.value
+    private val _progress = MutableStateFlow(load(owner))
     override val progress: StateFlow<LessonProgress> = _progress.asStateFlow()
 
     init {
         scope.launch {
-            profiles.activeProfileId.collect { id -> _progress.value = withContext(ioDispatcher) { load(id) } }
+            profiles.activeProfileId.collect { id ->
+                if (id != owner) {
+                    owner = id
+                    _progress.value = withContext(ioDispatcher) { load(id) }
+                }
+            }
         }
     }
 
