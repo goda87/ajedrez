@@ -1,7 +1,9 @@
 package com.goda87.ajedrez.medals.domain
 
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
@@ -15,6 +17,11 @@ public interface PracticeRepository {
 /** Today's date where the device is. */
 public fun interface PracticeClock {
     public fun today(): LocalDate
+}
+
+/** Today's date while it is observed: now, and again each time a new day starts. */
+public fun interface DayChanges {
+    public fun days(): Flow<LocalDate>
 }
 
 /**
@@ -47,6 +54,23 @@ public object PracticeStreak {
 @Inject
 public class ObservePracticeUseCase(private val repository: PracticeRepository) {
     public operator fun invoke(): StateFlow<List<LocalDate>> = repository.days
+}
+
+/**
+ * The practice streak alive today. It follows the date too: a screen left open past the end of a streak shows it
+ * ended, without waiting for some practice to happen.
+ */
+@Inject
+public class ObservePracticeStreakUseCase(
+    private val repository: PracticeRepository,
+    private val clock: PracticeClock,
+    private val dayChanges: DayChanges,
+) {
+    public operator fun invoke(): Flow<Int> =
+        combine(repository.days, dayChanges.days()) { days, today -> PracticeStreak.current(days, today) }
+
+    /** The streak right now, for a screen's first frame. */
+    public fun now(): Int = PracticeStreak.current(repository.days.value, clock.today())
 }
 
 /** Marks today as a practice day; called when a puzzle or a lesson step is finished. */

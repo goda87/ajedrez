@@ -3,6 +3,7 @@ package com.goda87.ajedrez.medals.data
 import com.goda87.ajedrez.coroutines.IoDispatcher
 import com.goda87.ajedrez.di.ApplicationScope
 import com.goda87.ajedrez.logging.Logger
+import com.goda87.ajedrez.medals.domain.DayChanges
 import com.goda87.ajedrez.medals.domain.PracticeClock
 import com.goda87.ajedrez.medals.domain.PracticeRepository
 import com.goda87.ajedrez.profiles.domain.ProfileDataOwner
@@ -17,10 +18,15 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -102,4 +108,19 @@ internal class MedalsProfileData(
 @ContributesBinding(AppScope::class)
 internal class SystemPracticeClock : PracticeClock {
     override fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+}
+
+/**
+ * The device's date, looked at once a minute: cheap, and right after the device sleeps or the time zone changes,
+ * which a single wait until midnight would miss.
+ */
+@Inject
+@ContributesBinding(AppScope::class)
+internal class SystemDayChanges(private val clock: PracticeClock) : DayChanges {
+    override fun days(): Flow<LocalDate> = flow {
+        while (true) {
+            emit(clock.today())
+            delay(1.minutes)
+        }
+    }.distinctUntilChanged()
 }

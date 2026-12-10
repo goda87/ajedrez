@@ -88,4 +88,15 @@ class PuzzleProgressTest {
         assertEquals(true, repository.progress.value.daily?.solved)
         assertEquals(1, repository.progress.value.solved)
     }
+
+    @Test
+    fun theHighestRatingIsKeptWhenTheRatingDrops() = runTest {
+        val solved = PuzzleAttempt(mateInOne).play(mateInOne.moves[1]).first
+        record(solved, PuzzleMode.Rated)
+        val peak = repository.progress.value.rating.rating
+        val other = checkNotNull(Samples.BOOK.byId("7rWwx"))
+        record(PuzzleAttempt(other, mistakes = 1), PuzzleMode.Rated)
+        assertTrue(repository.progress.value.rating.rating < peak)
+        assertEquals(peak, repository.progress.value.peakRating)
+    }
 }

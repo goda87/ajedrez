@@ -48,6 +48,8 @@ internal data class StoredPuzzleProgressDto(
     val dailyDate: String? = null,
     val dailyId: String? = null,
     val dailySolved: Boolean = false,
+    /** Absent in progress saved before it was kept: the rating then is the best known. */
+    val peak: Double? = null,
 )
 
 /**
@@ -101,6 +103,7 @@ private fun PuzzleProgress.toDto() = StoredPuzzleProgressDto(
     dailyDate = daily?.date?.toString(),
     dailyId = daily?.puzzleId,
     dailySolved = daily?.solved ?: false,
+    peak = peakRating,
 )
 
 private fun StoredPuzzleProgressDto.toProgress() = PuzzleProgress(
@@ -113,6 +116,7 @@ private fun StoredPuzzleProgressDto.toProgress() = PuzzleProgress(
     } else {
         null
     },
+    peakRating = maxOf(peak ?: rating, rating),
 )
 
 /** A deleted profile's puzzles go with it; progress made before profiles existed goes to the first one. */

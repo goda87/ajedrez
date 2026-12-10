@@ -42,8 +42,8 @@ import com.goda87.ajedrez.lessons.domain.ObserveLessonProgressUseCase
 import com.goda87.ajedrez.lessons.domain.Stars
 import com.goda87.ajedrez.medals.domain.Medal
 import com.goda87.ajedrez.medals.domain.MedalFacts
+import com.goda87.ajedrez.medals.domain.ObservePracticeStreakUseCase
 import com.goda87.ajedrez.medals.domain.ObservePracticeUseCase
-import com.goda87.ajedrez.medals.domain.PracticeClock
 import com.goda87.ajedrez.medals.domain.PracticeStreak
 import com.goda87.ajedrez.medals.presentation.resources.Res
 import com.goda87.ajedrez.medals.presentation.resources.medals_count
@@ -78,15 +78,19 @@ internal fun EntryProviderScope<NavKey>.medalsScreen(navigator: Navigator) {
 internal data class MedalsUiState(val streak: Int, val bestStreak: Int, val earned: Set<Medal>)
 
 /** The facts medals are decided on, from the player's puzzles, lessons and practice days. */
-internal fun medalFacts(puzzles: PuzzleProgress, lessons: LessonProgress, days: List<LocalDate>) = MedalFacts(
-    lessonsFinished = lessons.stars.size,
-    lessonsTotal = LessonCatalog.lessons.size,
-    perfectLessons = lessons.stars.values.count { it == Stars.MAX },
-    puzzlesSolved = puzzles.solved,
-    bestPuzzleStreak = puzzles.bestStreak,
-    puzzleRating = puzzles.rating.rating.roundToInt(),
-    bestPracticeStreak = PracticeStreak.best(days),
-)
+internal fun medalFacts(puzzles: PuzzleProgress, lessons: LessonProgress, days: List<LocalDate>): MedalFacts {
+    // Only lessons the app has now: stars of a lesson that was renamed or removed do not count.
+    val stars = LessonCatalog.lessons.mapNotNull { lessons.stars[it.id] }
+    return MedalFacts(
+        lessonsFinished = stars.size,
+        lessonsTotal = LessonCatalog.lessons.size,
+        perfectLessons = stars.count { it == Stars.MAX },
+        puzzlesSolved = puzzles.solved,
+        bestPuzzleStreak = puzzles.bestStreak,
+        puzzleRating = puzzles.peakRating.roundToInt(),
+        bestPracticeStreak = PracticeStreak.best(days),
+    )
+}
 
 @Inject
 @ViewModelKey
@@ -95,24 +99,25 @@ internal class MedalsViewModel(
     observePuzzles: ObservePuzzleProgressUseCase,
     observeLessons: ObserveLessonProgressUseCase,
     observePractice: ObservePracticeUseCase,
-    private val clock: PracticeClock,
+    observeStreak: ObservePracticeStreakUseCase,
 ) : ViewModel() {
     private val puzzles = observePuzzles()
     private val lessons = observeLessons()
     private val practice = observePractice()
 
-    val state: StateFlow<MedalsUiState> = combine(puzzles, lessons, practice, ::toUiState)
+    val state: StateFlow<MedalsUiState> = combine(puzzles, lessons, practice, observeStreak(), ::toUiState)
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            toUiState(puzzles.value, lessons.value, practice.value),
+            toUiState(puzzles.value, lessons.value, practice.value, observeStreak.now()),
         )
 
-    private fun toUiState(puzzles: PuzzleProgress, lessons: LessonProgress, days: List<LocalDate>) = MedalsUiState(
-        streak = PracticeStreak.current(days, clock.today()),
-        bestStreak = PracticeStreak.best(days),
-        earned = Medal.earnedWith(medalFacts(puzzles, lessons, days)),
-    )
+    private fun toUiState(puzzles: PuzzleProgress, lessons: LessonProgress, days: List<LocalDate>, streak: Int) =
+        MedalsUiState(
+            streak = streak,
+            bestStreak = PracticeStreak.best(days),
+            earned = Medal.earnedWith(medalFacts(puzzles, lessons, days)),
+        )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

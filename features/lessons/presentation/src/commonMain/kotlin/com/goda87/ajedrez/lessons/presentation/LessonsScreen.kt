@@ -47,9 +47,7 @@ import com.goda87.ajedrez.lessons.presentation.resources.lessons_medals
 import com.goda87.ajedrez.lessons.presentation.resources.lessons_practice_streak
 import com.goda87.ajedrez.lessons.presentation.resources.lessons_stars
 import com.goda87.ajedrez.lessons.presentation.resources.lessons_title
-import com.goda87.ajedrez.medals.domain.ObservePracticeUseCase
-import com.goda87.ajedrez.medals.domain.PracticeClock
-import com.goda87.ajedrez.medals.domain.PracticeStreak
+import com.goda87.ajedrez.medals.domain.ObservePracticeStreakUseCase
 import com.goda87.ajedrez.navigation.MedalsLink
 import com.goda87.ajedrez.navigation.Navigator
 import dev.zacsweers.metro.AppScope
@@ -61,7 +59,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 internal fun EntryProviderScope<NavKey>.lessonsScreen(navigator: Navigator, medalsLink: MedalsLink) {
@@ -90,21 +87,18 @@ internal fun LessonProgress.items(): List<LessonItemUi> =
 @ContributesIntoMap(AppScope::class)
 internal class LessonsViewModel(
     observeProgress: ObserveLessonProgressUseCase,
-    observePractice: ObservePracticeUseCase,
-    private val clock: PracticeClock,
+    observeStreak: ObservePracticeStreakUseCase,
 ) : ViewModel() {
     private val progress = observeProgress()
-    private val practice = observePractice()
 
-    val state: StateFlow<LessonsUiState> = combine(progress, practice, ::toUiState)
+    val state: StateFlow<LessonsUiState> = combine(progress, observeStreak(), ::toUiState)
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            toUiState(progress.value, practice.value),
+            toUiState(progress.value, observeStreak.now()),
         )
 
-    private fun toUiState(progress: LessonProgress, days: List<LocalDate>) =
-        LessonsUiState(progress.items(), PracticeStreak.current(days, clock.today()))
+    private fun toUiState(progress: LessonProgress, streak: Int) = LessonsUiState(progress.items(), streak)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

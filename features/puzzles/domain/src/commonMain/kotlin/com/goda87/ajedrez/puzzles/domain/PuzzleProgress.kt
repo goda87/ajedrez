@@ -16,6 +16,8 @@ public data class PuzzleProgress(
     val solved: Int = 0,
     val bestStreak: Int = 0,
     val daily: DailyPuzzle? = null,
+    /** The highest rating reached: a level once reached is kept (the level medals), even if the rating drops. */
+    val peakRating: Double = rating.rating,
 ) {
     public companion object {
         public const val RECENT: Int = 300
@@ -129,8 +131,10 @@ public class RecordPuzzleUseCase(private val repository: PuzzleProgressRepositor
             val firstTime = puzzle.id !in progress.recent
             val daily = progress.daily?.takeIf { mode == PuzzleMode.Daily && it.puzzleId == puzzle.id }
             val dailyAgain = daily?.solved == true
+            val rating = if (rated && firstTime) progress.rating.after(puzzle.rating, clean) else progress.rating
             progress.copy(
-                rating = if (rated && firstTime) progress.rating.after(puzzle.rating, clean) else progress.rating,
+                rating = rating,
+                peakRating = maxOf(progress.peakRating, rating.rating),
                 recent = (progress.recent - puzzle.id + puzzle.id).takeLast(PuzzleProgress.RECENT),
                 solved = progress.solved + if (attempt.isSolved && !dailyAgain) 1 else 0,
                 bestStreak = maxOf(progress.bestStreak, streak),
