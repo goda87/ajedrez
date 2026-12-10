@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="credits_settings_link">Credits and licenses</string>
+    <string name="credits_title">Credits and licenses</string>
+    <string name="credits_free_software">Ajedrez is free software: you can use it, study it, share it and change it under the GNU General Public License, version 3 or later. It comes with no warranty.</string>
+    <string name="credits_source_code">Source code</string>
+    <string name="credits_app_license">Ajedrez license</string>
+    <string name="credits_third_party">Made with</string>
+    <string name="credits_license_of">License: %1$s</string>
+    <string name="credits_use_stockfish">The engine behind the bots</string>
+    <string name="credits_use_stockfish_multiplatform">Runs Stockfish on every platform</string>
+    <string name="credits_use_kchesslib">Chess rules and notation</string>
+    <string name="credits_use_openings">Opening names in the game review</string>
+    <string name="credits_use_pieces">The pieces on the board</string>
+    <string name="credits_use_kotlin">Language, coroutines and serialization</string>
+    <string name="credits_use_compose">The user interface</string>
+    <string name="credits_use_androidx">Navigation and screen lifecycle</string>
+    <string name="credits_use_metro">Dependency injection</string>
+    <string name="credits_use_ktor">Networking</string>
+    <string name="credits_or_later">%1$s or later</string>
+</resources>

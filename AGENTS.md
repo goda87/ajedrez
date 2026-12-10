@@ -20,8 +20,11 @@ The project was created from `goda87/template_cmp`: UI, ViewModels, navigation a
 | `docs/SAFETY_PRIVACY.md` | Non-negotiable rules for anything that touches accounts, clubs or online play |
 | `docs/research/` | Engines/libraries/datasets (`motores-ajedrez.md`) and hosting (`hosting-backend.md`) |
 
-Language: **code, identifiers, commits, ADR/PHASE_LOG in English; product docs and UI text in Spanish** (UI
-strings in `values-es`, English in `values` as fallback). The owner writes in Spanish — answer in Spanish.
+Language: **code, identifiers, commits, ADR/PHASE_LOG in English; product docs and UI text in Spanish**. The owner
+writes in Spanish — answer in Spanish. The app follows the device's language, with **no in-app selector**: Spanish
+is the default (`values/`), plus English (`values-en/`) and Catalan (`values-ca/`). Every string goes in all three
+(`run_pr_checks.sh` checks it). Moves are shown with the language's piece letters (`localizedSan`, Spanish
+`R D T A C`); games and PGN keep the English ones.
 
 ## Context system
 

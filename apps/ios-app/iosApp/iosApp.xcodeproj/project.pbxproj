@@ -103,11 +103,12 @@
 			};
 			buildConfigurationList = 7A1C00000000000000000800 /* Build configuration list for PBXProject "iosApp" */;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = en;
+			developmentRegion = es;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
 				es,
+				en,
+				ca,
 				Base,
 			);
 			mainGroup = 7A1C00000000000000000300;

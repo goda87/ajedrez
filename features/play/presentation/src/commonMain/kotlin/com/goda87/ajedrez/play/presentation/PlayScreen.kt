@@ -45,6 +45,7 @@ import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.Move
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chessboard.ChessBoard
+import com.goda87.ajedrez.chessboard.localizedSan
 import com.goda87.ajedrez.coach.Motifs
 import com.goda87.ajedrez.coach.MoveClass
 import com.goda87.ajedrez.coach.MoveContext
@@ -310,7 +311,7 @@ private fun MoveLine(moves: List<MoveUi>) {
     Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
         moves.forEach { move ->
             move.number?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Text(move.san, fontWeight = if (move.isLast) FontWeight.Bold else FontWeight.Normal)
+            Text(localizedSan(move.san), fontWeight = if (move.isLast) FontWeight.Bold else FontWeight.Normal)
         }
     }
 }

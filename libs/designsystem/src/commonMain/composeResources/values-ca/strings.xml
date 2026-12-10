@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_retry">Torna-ho a provar</string>
+    <string name="common_back">Enrere</string>
+    <string name="common_loading">Carregant…</string>
+    <string name="common_error_generic">Alguna cosa ha anat malament. Comprova la connexió i torna-ho a provar.</string>
+    <string name="common_empty">Encara no hi ha res aquí.</string>
+</resources>

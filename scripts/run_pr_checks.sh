@@ -49,6 +49,27 @@ else
 fi
 echo
 
+# Spanish is the default (`values`); English (`values-en`) and Catalan (`values-ca`) must have exactly the same
+# strings, or that language silently shows Spanish for the missing ones. The app follows the device's language.
+echo "▶ every string in Spanish, English and Catalan"
+UNTRANSLATED=()
+while IFS= read -r dir; do
+  keys() { grep -o '<\(string\|plurals\) name="[^"]*"' "$1" 2>/dev/null | sort; }
+  base="$(keys "${dir}/values/strings.xml")"
+  for locale in en ca; do
+    if [ "$(keys "${dir}/values-${locale}/strings.xml")" != "${base}" ]; then
+      UNTRANSLATED+=("${dir}/values-${locale}")
+    fi
+  done
+done < <(find features libs -type d -path '*/src/commonMain/composeResources' -not -path '*/build/*')
+if [ ${#UNTRANSLATED[@]} -eq 0 ]; then
+  echo "✅ every string translated"
+else
+  printf '❌ keys differ from values/: %s\n' "${UNTRANSLATED[@]}"
+  FAILURES+=("untranslated strings")
+fi
+echo
+
 # Every module with Compose resources must ship them in the APK, or the app crashes on its first string
 # ("Missing resource with path: composeResources/…"). See `androidResources` in KmpLibraryPlugin.
 echo "▶ composeResources packaged in the Android APK"
