@@ -97,4 +97,18 @@ class PositionTest {
         assertNull(Move.parseUci("z9e4"))
         assertEquals("e7e8q", Move.parseUci("e7e8q")!!.uci)
     }
+
+    @Test
+    fun passingHandsTheMoveOverUnlessInCheck() {
+        // After 1. e4 (en passant square e3), black passes: white moves again, without the en passant square.
+        val afterE4 = Position.START.play(requireNotNull(Move.parseUci("e2e4")))
+        val passed = requireNotNull(afterE4.passTurn())
+        assertEquals(Side.WHITE, passed.sideToMove)
+        assertEquals(null, passed.enPassantSquare)
+        assertEquals(afterE4.pieces, passed.pieces)
+        assertTrue(passed.isLegal(requireNotNull(Move.parseUci("d2d4"))))
+
+        val inCheck = Position.fromFen("4k3/8/8/8/8/8/8/4R1K1 b - - 0 1")
+        assertEquals(null, inCheck.passTurn())
+    }
 }
