@@ -1,0 +1,21 @@
+<resources>
+    <string name="parental_title_online">Solo para personas adultas</string>
+    <string name="parental_title_link">Enlace externo</string>
+    <string name="parental_title_change">Cambiar el PIN</string>
+    <string name="parental_reason_online">Para cambiar «Solo offline» hace falta el PIN de una persona adulta.</string>
+    <string name="parental_reason_link">Este enlace sale de la app. Hace falta el PIN de una persona adulta.</string>
+    <string name="parental_reason_change">Escribe el PIN actual y después el nuevo.</string>
+    <string name="parental_create">Crea un PIN o contraseña de al menos 4 caracteres. Solo lo debe saber la persona adulta.</string>
+    <string name="parental_pin">PIN o contraseña</string>
+    <string name="parental_pin_again">Repítelo</string>
+    <string name="parental_ok">Aceptar</string>
+    <string name="parental_cancel">Cancelar</string>
+    <string name="parental_forgot">He olvidado el PIN</string>
+    <string name="parental_reset_question">Se borrará el PIN y la app volverá a «Solo offline». Para volver a jugar online habrá que vincular este dispositivo otra vez. ¿Seguro?</string>
+    <string name="parental_reset">Sí, borrar el PIN</string>
+    <string name="parental_keep">No</string>
+    <string name="parental_error_wrong">PIN incorrecto. Te quedan %1$d intentos.</string>
+    <string name="parental_error_locked">Demasiados intentos. Espera %1$s antes de probar otra vez.</string>
+    <string name="parental_error_short">Tiene que tener al menos 4 caracteres.</string>
+    <string name="parental_error_mismatch">No coinciden. Escríbelo igual dos veces.</string>
+</resources>

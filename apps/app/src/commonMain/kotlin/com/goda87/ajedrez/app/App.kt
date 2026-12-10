@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModelStore
@@ -37,11 +38,12 @@ public fun App(entryPoint: AppEntryPoint) {
         ProvideViewModelStoreOwner {
             CompositionLocalProvider(LocalMetroViewModelFactory provides entryPoint.metroViewModelFactory) {
                 val gates = remember(entryPoint) { entryPoint.appGates.sortedBy(AppGate::order) }
+                val online by entryPoint.onlineAccess.isOpen.collectAsState()
+                val destinations = remember(entryPoint, online) {
+                    entryPoint.topLevelDestinations.filterTo(LinkedHashSet()) { online || !it.requiresOnline }
+                }
                 Gated(gates) {
-                    AppNavHost(
-                        contributors = entryPoint.subgraphContributors,
-                        destinations = entryPoint.topLevelDestinations,
-                    )
+                    AppNavHost(contributors = entryPoint.subgraphContributors, destinations = destinations)
                 }
             }
         }

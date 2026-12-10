@@ -3,6 +3,7 @@ package com.goda87.ajedrez.app.di
 import com.goda87.ajedrez.navigation.AppGate
 import com.goda87.ajedrez.navigation.SubgraphContributor
 import com.goda87.ajedrez.navigation.TopLevelDestination
+import com.goda87.ajedrez.parental.OnlineAccessGate
 import com.goda87.ajedrez.settings.domain.ObserveThemeModeUseCase
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 
@@ -17,4 +18,7 @@ public interface AppEntryPoint : ViewModelGraph {
     public val topLevelDestinations: Set<TopLevelDestination>
     public val observeThemeMode: ObserveThemeModeUseCase
     public val appGates: Set<AppGate>
+
+    /** Online tabs show only while it is open (ADR-0008). */
+    public val onlineAccess: OnlineAccessGate
 }
