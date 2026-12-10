@@ -45,8 +45,8 @@ class NewGameViewModelTest {
     private val games = object : LocalGameRepository {
         override val current = MutableStateFlow(LocalGame())
 
-        override suspend fun save(game: LocalGame) {
-            current.value = game
+        override suspend fun update(transform: (LocalGame) -> LocalGame) {
+            current.value = transform(current.value)
         }
 
         override suspend fun archived(): List<ArchivedGame> = emptyList()

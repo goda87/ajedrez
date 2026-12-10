@@ -26,7 +26,8 @@ public data class PuzzleProgress(
 public interface PuzzleProgressRepository {
     public val progress: StateFlow<PuzzleProgress>
 
-    public suspend fun save(progress: PuzzleProgress)
+    /** Replaces the progress with [transform] of the active profile's current one. */
+    public suspend fun update(transform: (PuzzleProgress) -> PuzzleProgress)
 }
 
 /** Today's date where the device is, for the daily puzzle. */
@@ -94,13 +95,19 @@ public class ObservePuzzleProgressUseCase(private val repository: PuzzleProgress
 @Inject
 public class DailyPuzzleUseCase(private val repository: PuzzleProgressRepository, private val today: Today) {
     public suspend operator fun invoke(book: PuzzleBook, random: Random = Random): DailyPuzzle? {
-        val progress = repository.progress.value
         val date = today.date()
-        progress.daily?.takeIf { it.date == date && book.byId(it.puzzleId) != null }?.let { return it }
-        val puzzle = PuzzlePicker.near(book, progress.rating.rating.toInt(), progress.recent, random = random)
-            ?: return null
-        val daily = DailyPuzzle(date, puzzle.id)
-        repository.save(progress.copy(daily = daily))
+
+        fun chosenToday(progress: PuzzleProgress) =
+            progress.daily?.takeIf { it.date == date && book.byId(it.puzzleId) != null }
+        chosenToday(repository.progress.value)?.let { return it }
+        var daily: DailyPuzzle? = null
+        repository.update { progress ->
+            val chosen = chosenToday(progress)
+                ?: PuzzlePicker.near(book, progress.rating.rating.toInt(), progress.recent, random = random)
+                    ?.let { DailyPuzzle(date, it.id) }
+            daily = chosen
+            if (chosen == null) progress else progress.copy(daily = chosen)
+        }
         return daily
     }
 }
@@ -112,11 +119,10 @@ public class DailyPuzzleUseCase(private val repository: PuzzleProgressRepository
 @Inject
 public class RecordPuzzleUseCase(private val repository: PuzzleProgressRepository) {
     public suspend operator fun invoke(attempt: PuzzleAttempt, mode: PuzzleMode, streak: Int = 0) {
-        val progress = repository.progress.value
         val puzzle = attempt.puzzle
         val rated = mode !is PuzzleMode.Streak
         val clean = attempt.isClean
-        repository.save(
+        repository.update { progress ->
             progress.copy(
                 rating = if (rated) progress.rating.after(puzzle.rating, clean) else progress.rating,
                 recent = (progress.recent - puzzle.id + puzzle.id).takeLast(PuzzleProgress.RECENT),
@@ -125,7 +131,7 @@ public class RecordPuzzleUseCase(private val repository: PuzzleProgressRepositor
                 daily = progress.daily?.let { daily ->
                     if (mode == PuzzleMode.Daily && daily.puzzleId == puzzle.id) daily.copy(solved = true) else daily
                 },
-            ),
-        )
+            )
+        }
     }
 }

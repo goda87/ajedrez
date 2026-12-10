@@ -114,8 +114,8 @@ class LessonTest {
         val repository = object : LessonProgressRepository {
             override val progress = MutableStateFlow(LessonProgress())
 
-            override suspend fun save(progress: LessonProgress) {
-                this.progress.value = progress
+            override suspend fun update(transform: (LessonProgress) -> LessonProgress) {
+                progress.value = transform(progress.value)
             }
         }
         val finish = FinishLessonUseCase(repository)

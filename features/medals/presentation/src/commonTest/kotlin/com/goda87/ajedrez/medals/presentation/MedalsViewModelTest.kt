@@ -31,12 +31,12 @@ class MedalsViewModelTest {
     private val puzzles = object : PuzzleProgressRepository {
         override val progress = MutableStateFlow(PuzzleProgress())
 
-        override suspend fun save(progress: PuzzleProgress) = Unit
+        override suspend fun update(transform: (PuzzleProgress) -> PuzzleProgress) = Unit
     }
     private val lessons = object : LessonProgressRepository {
         override val progress = MutableStateFlow(LessonProgress())
 
-        override suspend fun save(progress: LessonProgress) = Unit
+        override suspend fun update(transform: (LessonProgress) -> LessonProgress) = Unit
     }
     private val practice = object : PracticeRepository {
         override val days = MutableStateFlow(emptyList<LocalDate>())

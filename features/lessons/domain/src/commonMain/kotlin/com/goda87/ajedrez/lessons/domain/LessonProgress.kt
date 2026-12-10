@@ -10,7 +10,8 @@ public data class LessonProgress(val stars: Map<String, Int> = emptyMap())
 public interface LessonProgressRepository {
     public val progress: StateFlow<LessonProgress>
 
-    public suspend fun save(progress: LessonProgress)
+    /** Replaces the progress with [transform] of the active profile's current one. */
+    public suspend fun update(transform: (LessonProgress) -> LessonProgress)
 }
 
 @Inject
@@ -22,8 +23,9 @@ public class ObserveLessonProgressUseCase(private val repository: LessonProgress
 @Inject
 public class FinishLessonUseCase(private val repository: LessonProgressRepository) {
     public suspend operator fun invoke(lessonId: String, stars: Int) {
-        val progress = repository.progress.value
-        val best = maxOf(progress.stars[lessonId] ?: 0, stars.coerceIn(1, Stars.MAX))
-        repository.save(progress.copy(stars = progress.stars + (lessonId to best)))
+        repository.update { progress ->
+            val best = maxOf(progress.stars[lessonId] ?: 0, stars.coerceIn(1, Stars.MAX))
+            progress.copy(stars = progress.stars + (lessonId to best))
+        }
     }
 }

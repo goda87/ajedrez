@@ -28,7 +28,7 @@ class StoredLessonProgressRepositoryTest {
 
     @Test
     fun eachProfileKeepsItsStars() = runTest {
-        repository().save(progress)
+        repository().update { progress }
         assertEquals(progress, repository().progress.value)
         val repository = repository()
         profiles.activeProfileId.value = ProfileId("leo")
@@ -40,7 +40,7 @@ class StoredLessonProgressRepositoryTest {
     fun unreadableStarsStartOverAndADeletedProfileTakesThemWithIt() = runTest {
         store.putString(ProfileId("ana").scopedKey(LessonKeys.PROGRESS), "nope")
         assertEquals(LessonProgress(), repository().progress.value)
-        repository().save(progress)
+        repository().update { progress }
         LessonsProfileData(store, StandardTestDispatcher(testScheduler)).deleteDataOf(ProfileId("ana"))
         assertEquals(LessonProgress(), repository().progress.value)
     }

@@ -48,7 +48,10 @@ internal class StoredLocalGameRepository(
     /** Archiving is read-modify-write, of up to two profiles' archives. */
     private val archiveMutex = Mutex()
 
-    /** Whose game [current] is. Read and written together with it, on whichever thread saves or switches. */
+    /** A save and a switch of profile never interleave: a game is always written under the profile it belongs to. */
+    private val switching = Mutex()
+
+    /** Whose game [current] is. Changed together with it, under [switching]. */
     @Volatile
     private var profile: ProfileId? = profiles.activeProfileId.value
 
@@ -59,14 +62,20 @@ internal class StoredLocalGameRepository(
         scope.launch { profiles.activeProfileId.collect(::switchTo) }
     }
 
-    override suspend fun save(game: LocalGame) {
-        // Captured with the in-memory update: a switch of profile right after cannot send this game to the next one.
-        val owner = profile
-        _current.value = game
-        val encoded = json.encodeToString(game.toDto())
-        // The in-memory value is already visible, so the disk must follow even if the caller is cancelled now
-        // (the play screen collects `current` with collectLatest, which cancels the very coroutine that saved).
-        withContext(ioDispatcher + NonCancellable) { store.putString(owner.scopedKey(PlayKeys.CURRENT), encoded) }
+    override suspend fun update(transform: (LocalGame) -> LocalGame) {
+        // The play screen collects `current` with collectLatest, which cancels the very coroutine that saved: once the
+        // lock is taken, the in-memory value and the disk must both change.
+        withContext(NonCancellable) {
+            switching.withLock {
+                val before = _current.value
+                val game = transform(before)
+                if (game === before) return@withLock
+                val owner = profile
+                _current.value = game
+                val encoded = json.encodeToString(game.toDto())
+                withContext(ioDispatcher) { store.putString(owner.scopedKey(PlayKeys.CURRENT), encoded) }
+            }
+        }
     }
 
     override suspend fun archived(): List<ArchivedGame> = withContext(ioDispatcher) {
@@ -90,11 +99,10 @@ internal class StoredLocalGameRepository(
         }
     }
 
-    private suspend fun switchTo(id: ProfileId?) {
-        if (id == profile) return
-        val game = withContext(ioDispatcher) { loadCurrent(id) }
+    private suspend fun switchTo(id: ProfileId?) = switching.withLock {
+        if (id == profile) return@withLock
+        _current.value = withContext(ioDispatcher) { loadCurrent(id) }
         profile = id
-        _current.value = game
     }
 
     private fun loadCurrent(owner: ProfileId?): LocalGame {

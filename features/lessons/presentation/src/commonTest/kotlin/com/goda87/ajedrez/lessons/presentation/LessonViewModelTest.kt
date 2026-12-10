@@ -27,8 +27,8 @@ import kotlinx.datetime.LocalDate
 class FakeLessonProgress : LessonProgressRepository {
     override val progress = MutableStateFlow(LessonProgress())
 
-    override suspend fun save(progress: LessonProgress) {
-        this.progress.value = progress
+    override suspend fun update(transform: (LessonProgress) -> LessonProgress) {
+        progress.value = transform(progress.value)
     }
 }
 

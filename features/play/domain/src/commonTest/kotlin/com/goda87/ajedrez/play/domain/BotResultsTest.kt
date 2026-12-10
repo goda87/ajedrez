@@ -45,7 +45,7 @@ class BotResultsTest {
         record()
         // The child takes the mate back and goes on to win: the win counts, the loss does not.
         UndoMoveUseCase(repo)()
-        repo.save(repo.current.value.copy(game = repo.current.value.game.resign(Side.BLACK)))
+        repo.update { it.copy(game = repo.current.value.game.resign(Side.BLACK)) }
         record()
         assertEquals(mapOf("ant" to BotRecord(wins = 1)), results.records.value)
     }

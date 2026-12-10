@@ -64,7 +64,12 @@ public interface LocalGameRepository {
     /** The current game; a fresh one if nothing was saved. */
     public val current: StateFlow<LocalGame>
 
-    public suspend fun save(game: LocalGame)
+    /**
+     * Replaces the current game with [transform] of it. The transform sees the game of the profile it is saved for:
+     * a switch of profile in between cannot send one child's game to another. Returning the same instance saves
+     * nothing.
+     */
+    public suspend fun update(transform: (LocalGame) -> LocalGame)
 
     /** The active profile's finished or abandoned games, most recent first. */
     public suspend fun archived(): List<ArchivedGame>

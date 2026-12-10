@@ -11,8 +11,8 @@ import kotlinx.datetime.LocalDate
 class FakePuzzleProgress(initial: PuzzleProgress = PuzzleProgress()) : PuzzleProgressRepository {
     override val progress = MutableStateFlow(initial)
 
-    override suspend fun save(progress: PuzzleProgress) {
-        this.progress.value = progress
+    override suspend fun update(transform: (PuzzleProgress) -> PuzzleProgress) {
+        progress.value = transform(progress.value)
     }
 }
 

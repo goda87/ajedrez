@@ -25,8 +25,8 @@ class FakeLocalGames(current: LocalGame = LocalGame(), var archive: List<Archive
     LocalGameRepository {
     override val current = MutableStateFlow(current)
 
-    override suspend fun save(game: LocalGame) {
-        current.value = game
+    override suspend fun update(transform: (LocalGame) -> LocalGame) {
+        current.value = transform(current.value)
     }
 
     override suspend fun archived(): List<ArchivedGame> = archive

@@ -63,9 +63,8 @@ public class RecordBotResultUseCase(
         val outcome = before.botOutcome
         if (outcome == null || outcome == before.countedOutcome) return
         results.record(bot.botId, outcome, replacing = before.countedOutcome)
-        val now = repository.current.value
         // A new game may have started meanwhile; the result is counted all the same, only the mark is moot.
-        if (now.game === before.game) repository.save(now.copy(countedOutcome = outcome))
+        repository.update { now -> if (now.game === before.game) now.copy(countedOutcome = outcome) else now }
     }
 }
 

@@ -6,6 +6,7 @@ import com.goda87.ajedrez.logging.Logger
 import com.goda87.ajedrez.profiles.domain.ProfileDataOwner
 import com.goda87.ajedrez.profiles.domain.ProfileId
 import com.goda87.ajedrez.profiles.domain.ProfileRepository
+import com.goda87.ajedrez.profiles.domain.ProfileScopedState
 import com.goda87.ajedrez.profiles.domain.scopedKey
 import com.goda87.ajedrez.puzzles.domain.DailyPuzzle
 import com.goda87.ajedrez.puzzles.domain.PuzzleProgress
@@ -18,15 +19,11 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -64,34 +61,18 @@ internal class StoredPuzzleProgressRepository(
     private val store: KeyValueStore,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val logger: Logger,
-    private val profiles: ProfileRepository,
+    profiles: ProfileRepository,
     @ApplicationScope scope: CoroutineScope,
 ) : PuzzleProgressRepository {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Whose progress [progress] holds: reloading only on a real switch keeps what was saved meanwhile. */
-    @Volatile
-    private var owner: ProfileId? = profiles.activeProfileId.value
-    private val _progress = MutableStateFlow(load(owner))
-    override val progress: StateFlow<PuzzleProgress> = _progress.asStateFlow()
-
-    init {
-        scope.launch {
-            profiles.activeProfileId.collect { id ->
-                if (id != owner) {
-                    owner = id
-                    _progress.value = withContext(ioDispatcher) { load(id) }
-                }
-            }
-        }
+    private val state = ProfileScopedState(profiles, scope, ioDispatcher, ::load) { owner, progress ->
+        store.putString(owner.scopedKey(PuzzleKeys.PROGRESS), json.encodeToString(progress.toDto()))
     }
+    override val progress: StateFlow<PuzzleProgress> = state.value
 
-    override suspend fun save(progress: PuzzleProgress) {
-        val owner = profiles.activeProfileId.value
-        _progress.value = progress
-        withContext(ioDispatcher + NonCancellable) {
-            store.putString(owner.scopedKey(PuzzleKeys.PROGRESS), json.encodeToString(progress.toDto()))
-        }
+    override suspend fun update(transform: (PuzzleProgress) -> PuzzleProgress) {
+        state.update(transform)
     }
 
     private fun load(owner: ProfileId?): PuzzleProgress {
