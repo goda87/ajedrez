@@ -43,4 +43,6 @@
     <string name="lesson_castling_2">No es pot enrocar si el rei passa per una casella atacada. Cap a quin costat pots enrocar ara?</string>
     <string name="lesson_enpassant_title">Captura al pas</string>
     <string name="lesson_enpassant_1">El peó negre acaba d’avançar dues caselles i s’ha posat al costat del teu. Només ara el pots capturar com si hagués avançat una casella: captura al pas!</string>
+    <string name="lessons_medals">Les meves medalles</string>
+    <string name="lessons_practice_streak">Dies seguits practicant: %1$d</string>
 </resources>

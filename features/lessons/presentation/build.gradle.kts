@@ -12,6 +12,8 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.features.lessons.domain)
             implementation(projects.libs.chessboard)
+            // Finishing one counts as a practice day, and the home shows the streak (features/medals).
+            implementation(projects.features.medals.domain)
         }
         jvmTest.dependencies {
             implementation(libs.jetbrains.compose.ui.test)

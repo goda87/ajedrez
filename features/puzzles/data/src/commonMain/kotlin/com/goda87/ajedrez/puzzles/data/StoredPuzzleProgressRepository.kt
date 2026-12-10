@@ -18,6 +18,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -67,12 +68,21 @@ internal class StoredPuzzleProgressRepository(
     @ApplicationScope scope: CoroutineScope,
 ) : PuzzleProgressRepository {
     private val json = Json { ignoreUnknownKeys = true }
-    private val _progress = MutableStateFlow(load(profiles.activeProfileId.value))
+
+    /** Whose progress [progress] holds: reloading only on a real switch keeps what was saved meanwhile. */
+    @Volatile
+    private var owner: ProfileId? = profiles.activeProfileId.value
+    private val _progress = MutableStateFlow(load(owner))
     override val progress: StateFlow<PuzzleProgress> = _progress.asStateFlow()
 
     init {
         scope.launch {
-            profiles.activeProfileId.collect { id -> _progress.value = withContext(ioDispatcher) { load(id) } }
+            profiles.activeProfileId.collect { id ->
+                if (id != owner) {
+                    owner = id
+                    _progress.value = withContext(ioDispatcher) { load(id) }
+                }
+            }
         }
     }
 

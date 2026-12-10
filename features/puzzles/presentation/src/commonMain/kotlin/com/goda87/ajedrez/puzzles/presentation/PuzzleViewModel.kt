@@ -12,6 +12,7 @@ import com.goda87.ajedrez.coach.Motif
 import com.goda87.ajedrez.coach.Motifs
 import com.goda87.ajedrez.coach.MoveContext
 import com.goda87.ajedrez.logging.Logger
+import com.goda87.ajedrez.medals.domain.RecordPracticeUseCase
 import com.goda87.ajedrez.puzzles.domain.DailyPuzzleUseCase
 import com.goda87.ajedrez.puzzles.domain.ObservePuzzleProgressUseCase
 import com.goda87.ajedrez.puzzles.domain.Puzzle
@@ -103,6 +104,7 @@ internal class PuzzleViewModel(
     private val observeProgress: ObservePuzzleProgressUseCase,
     private val dailyPuzzle: DailyPuzzleUseCase,
     private val record: RecordPuzzleUseCase,
+    private val recordPractice: RecordPracticeUseCase,
     private val logger: Logger,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PuzzleUiState>(PuzzleUiState.Loading)
@@ -226,6 +228,7 @@ internal class PuzzleViewModel(
         update(done.copy(status = PuzzleStatus.SOLVED, streak = streak))
         viewModelScope.launch {
             attempt("record the puzzle") { record(done.attempt, done.mode, streak) }
+            attempt("record the practice") { recordPractice() }
             val after = observeProgress().value.rating.rating.roundToInt()
             model?.takeIf { it.attempt.puzzle == done.attempt.puzzle }?.let { update(it.copy(ratingAfter = after)) }
         }
@@ -233,7 +236,10 @@ internal class PuzzleViewModel(
 
     private fun finishStreak(over: PuzzleModel) {
         update(over.copy(status = PuzzleStatus.STREAK_OVER, shownPly = over.attempt.ply))
-        viewModelScope.launch { attempt("record the streak") { record(over.attempt, PuzzleMode.Streak, over.streak) } }
+        viewModelScope.launch {
+            attempt("record the streak") { record(over.attempt, PuzzleMode.Streak, over.streak) }
+            attempt("record the practice") { recordPractice() }
+        }
     }
 
     private fun animate(block: suspend () -> Unit) {

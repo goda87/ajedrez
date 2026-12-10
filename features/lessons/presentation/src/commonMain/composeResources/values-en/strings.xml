@@ -43,4 +43,6 @@
     <string name="lesson_castling_2">You cannot castle if the king passes through an attacked square. Which way can you castle now?</string>
     <string name="lesson_enpassant_title">En passant</string>
     <string name="lesson_enpassant_1">The black pawn has just moved two squares and landed next to yours. Only now can you capture it as if it had moved one: capture en passant!</string>
+    <string name="lessons_medals">My medals</string>
+    <string name="lessons_practice_streak">Days in a row practising: %1$d</string>
 </resources>

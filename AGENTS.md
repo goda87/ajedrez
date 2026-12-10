@@ -122,6 +122,7 @@ features/credits ✅   Credits and third-party licenses (pure UI, reached from A
 features/review ✅    Post-game review with the coach: "Mis partidas", analysis, key moments, retries
 features/puzzles ✅   Lichess puzzles (daily, rated, by theme, streak)
 features/lessons ✅   Lessons with stars: how pieces move, check, mate, castling, en passant…
+features/medals ✅    Practice streak (rest days allowed) and milestone medals
 features/account    Invitation redeem, family profiles, linked devices
 features/online     Club members, challenges, online games
 server/             Ktor (JVM) + SQLite backend, Docker image

@@ -35,6 +35,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.goda87.ajedrez.designsystem.component.AppTopBar
+import com.goda87.ajedrez.designsystem.component.LinkCard
 import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.lessons.domain.LessonCatalog
 import com.goda87.ajedrez.lessons.domain.LessonProgress
@@ -42,8 +43,14 @@ import com.goda87.ajedrez.lessons.domain.ObserveLessonProgressUseCase
 import com.goda87.ajedrez.lessons.domain.Stars
 import com.goda87.ajedrez.lessons.presentation.resources.Res
 import com.goda87.ajedrez.lessons.presentation.resources.lessons_intro
+import com.goda87.ajedrez.lessons.presentation.resources.lessons_medals
+import com.goda87.ajedrez.lessons.presentation.resources.lessons_practice_streak
 import com.goda87.ajedrez.lessons.presentation.resources.lessons_stars
 import com.goda87.ajedrez.lessons.presentation.resources.lessons_title
+import com.goda87.ajedrez.medals.domain.ObservePracticeUseCase
+import com.goda87.ajedrez.medals.domain.PracticeClock
+import com.goda87.ajedrez.medals.domain.PracticeStreak
+import com.goda87.ajedrez.navigation.MedalsLink
 import com.goda87.ajedrez.navigation.Navigator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
@@ -52,20 +59,28 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
-internal fun EntryProviderScope<NavKey>.lessonsScreen(navigator: Navigator) {
+internal fun EntryProviderScope<NavKey>.lessonsScreen(navigator: Navigator, medalsLink: MedalsLink) {
     entry<LessonsRoute> {
         val viewModel: LessonsViewModel = metroViewModel()
-        val lessons by viewModel.lessons.collectAsStateWithLifecycle()
-        LessonsScreen(lessons, onOpen = { navigator.navigate(LessonRoute(it)) })
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        LessonsScreen(
+            state.lessons,
+            onOpen = { navigator.navigate(LessonRoute(it)) },
+            practiceStreak = state.practiceStreak,
+            onMedals = { navigator.navigate(medalsLink.route()) },
+        )
     }
 }
 
 /** A lesson in the list, with the stars won (0 = not finished yet). */
 internal data class LessonItemUi(val id: String, val stars: Int)
+
+internal data class LessonsUiState(val lessons: List<LessonItemUi>, val practiceStreak: Int)
 
 internal fun LessonProgress.items(): List<LessonItemUi> =
     LessonCatalog.lessons.map { LessonItemUi(it.id, stars[it.id] ?: 0) }
@@ -73,12 +88,23 @@ internal fun LessonProgress.items(): List<LessonItemUi> =
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-internal class LessonsViewModel(observeProgress: ObserveLessonProgressUseCase) : ViewModel() {
+internal class LessonsViewModel(
+    observeProgress: ObserveLessonProgressUseCase,
+    observePractice: ObservePracticeUseCase,
+    private val clock: PracticeClock,
+) : ViewModel() {
     private val progress = observeProgress()
+    private val practice = observePractice()
 
-    val lessons: StateFlow<List<LessonItemUi>> = progress
-        .map { it.items() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), progress.value.items())
+    val state: StateFlow<LessonsUiState> = combine(progress, practice, ::toUiState)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            toUiState(progress.value, practice.value),
+        )
+
+    private fun toUiState(progress: LessonProgress, days: List<LocalDate>) =
+        LessonsUiState(progress.items(), PracticeStreak.current(days, clock.today()))
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -86,7 +112,13 @@ internal class LessonsViewModel(observeProgress: ObserveLessonProgressUseCase) :
 }
 
 @Composable
-internal fun LessonsScreen(lessons: List<LessonItemUi>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun LessonsScreen(
+    lessons: List<LessonItemUi>,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    practiceStreak: Int = 0,
+    onMedals: () -> Unit = {},
+) {
     Scaffold(modifier = modifier, topBar = { AppTopBar(title = stringResource(Res.string.lessons_title)) }) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -95,6 +127,14 @@ internal fun LessonsScreen(lessons: List<LessonItemUi>, onOpen: (String) -> Unit
         ) {
             item {
                 Text(stringResource(Res.string.lessons_intro), modifier = Modifier.padding(bottom = AppTheme.spacing.s))
+            }
+            item {
+                LinkCard(
+                    title = stringResource(Res.string.lessons_medals),
+                    subtitle = stringResource(Res.string.lessons_practice_streak, practiceStreak),
+                    onClick = onMedals,
+                    modifier = Modifier.testTag("lessons_medals"),
+                )
             }
             items(lessons, key = { it.id }) { lesson ->
                 Card(Modifier.fillMaxWidth().clickable { onOpen(lesson.id) }.testTag("lesson_${lesson.id}")) {

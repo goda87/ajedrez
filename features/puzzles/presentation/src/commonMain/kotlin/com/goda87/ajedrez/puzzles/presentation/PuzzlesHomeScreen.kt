@@ -31,10 +31,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.goda87.ajedrez.designsystem.component.AppTopBar
+import com.goda87.ajedrez.designsystem.component.LinkCard
 import com.goda87.ajedrez.designsystem.theme.AppTheme
+import com.goda87.ajedrez.medals.domain.ObservePracticeUseCase
+import com.goda87.ajedrez.medals.domain.PracticeClock
+import com.goda87.ajedrez.medals.domain.PracticeStreak
+import com.goda87.ajedrez.navigation.MedalsLink
 import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.puzzles.domain.ObservePuzzleProgressUseCase
 import com.goda87.ajedrez.puzzles.domain.PuzzleMode
+import com.goda87.ajedrez.puzzles.domain.PuzzleProgress
 import com.goda87.ajedrez.puzzles.domain.PuzzleTheme
 import com.goda87.ajedrez.puzzles.domain.Today
 import com.goda87.ajedrez.puzzles.presentation.resources.Res
@@ -43,6 +49,8 @@ import com.goda87.ajedrez.puzzles.presentation.resources.puzzles_daily
 import com.goda87.ajedrez.puzzles.presentation.resources.puzzles_daily_done
 import com.goda87.ajedrez.puzzles.presentation.resources.puzzles_daily_todo
 import com.goda87.ajedrez.puzzles.presentation.resources.puzzles_level
+import com.goda87.ajedrez.puzzles.presentation.resources.puzzles_medals
+import com.goda87.ajedrez.puzzles.presentation.resources.puzzles_practice_streak
 import com.goda87.ajedrez.puzzles.presentation.resources.puzzles_rated
 import com.goda87.ajedrez.puzzles.presentation.resources.puzzles_rated_detail
 import com.goda87.ajedrez.puzzles.presentation.resources.puzzles_solved_count
@@ -57,15 +65,20 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
-internal fun EntryProviderScope<NavKey>.puzzlesHomeScreen(navigator: Navigator) {
+internal fun EntryProviderScope<NavKey>.puzzlesHomeScreen(navigator: Navigator, medalsLink: MedalsLink) {
     entry<PuzzlesRoute> {
         val viewModel: PuzzlesHomeViewModel = metroViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
-        PuzzlesHomeScreen(state, onOpen = { navigator.navigate(PuzzleRoute.of(it)) })
+        PuzzlesHomeScreen(
+            state,
+            onOpen = { navigator.navigate(PuzzleRoute.of(it)) },
+            onMedals = { navigator.navigate(medalsLink.route()) },
+        )
     }
 }
 
@@ -75,24 +88,35 @@ internal data class PuzzlesHomeUiState(
     val solved: Int,
     val bestStreak: Int,
     val dailyDone: Boolean,
+    /** Days in a row with practice (puzzles or lessons), rest days allowed. */
+    val practiceStreak: Int = 0,
 )
 
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
-internal class PuzzlesHomeViewModel(observeProgress: ObservePuzzleProgressUseCase, private val today: Today) :
-    ViewModel() {
+internal class PuzzlesHomeViewModel(
+    observeProgress: ObservePuzzleProgressUseCase,
+    observePractice: ObservePracticeUseCase,
+    private val today: Today,
+    private val practiceClock: PracticeClock,
+) : ViewModel() {
     private val progress = observeProgress()
+    private val practice = observePractice()
 
-    val state: StateFlow<PuzzlesHomeUiState> = progress
-        .map(::toUiState)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), toUiState(progress.value))
+    val state: StateFlow<PuzzlesHomeUiState> = combine(progress, practice, ::toUiState)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            toUiState(progress.value, practice.value),
+        )
 
-    private fun toUiState(progress: com.goda87.ajedrez.puzzles.domain.PuzzleProgress) = PuzzlesHomeUiState(
+    private fun toUiState(progress: PuzzleProgress, days: List<LocalDate>) = PuzzlesHomeUiState(
         rating = progress.rating.rating.roundToInt(),
         solved = progress.solved,
         bestStreak = progress.bestStreak,
         dailyDone = progress.daily?.let { it.solved && it.date == today.date() } == true,
+        practiceStreak = PracticeStreak.current(days, practiceClock.today()),
     )
 
     private companion object {
@@ -102,7 +126,12 @@ internal class PuzzlesHomeViewModel(observeProgress: ObservePuzzleProgressUseCas
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PuzzlesHomeScreen(state: PuzzlesHomeUiState, onOpen: (PuzzleMode) -> Unit, modifier: Modifier = Modifier) {
+internal fun PuzzlesHomeScreen(
+    state: PuzzlesHomeUiState,
+    onOpen: (PuzzleMode) -> Unit,
+    modifier: Modifier = Modifier,
+    onMedals: () -> Unit = {},
+) {
     Scaffold(modifier = modifier, topBar = { AppTopBar(title = stringResource(Res.string.puzzles_title)) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(AppTheme.spacing.m),
@@ -121,6 +150,12 @@ internal fun PuzzlesHomeScreen(state: PuzzlesHomeUiState, onOpen: (PuzzleMode) -
                 Text(
                     stringResource(Res.string.puzzles_solved_count, state.solved),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LinkCard(
+                    title = stringResource(Res.string.puzzles_medals),
+                    subtitle = stringResource(Res.string.puzzles_practice_streak, state.practiceStreak),
+                    onClick = onMedals,
+                    modifier = Modifier.testTag("puzzles_medals"),
                 )
                 ModeCard(
                     title = stringResource(Res.string.puzzles_daily),

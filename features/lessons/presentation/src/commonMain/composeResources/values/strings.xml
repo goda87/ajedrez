@@ -43,4 +43,6 @@
     <string name="lesson_castling_2">No se puede enrocar si el rey pasa por una casilla atacada. ¿Hacia qué lado puedes enrocar ahora?</string>
     <string name="lesson_enpassant_title">Captura al paso</string>
     <string name="lesson_enpassant_1">El peón negro acaba de avanzar dos casillas y se ha puesto al lado del tuyo. Solo ahora puedes capturarlo como si hubiera avanzado una: ¡captura al paso!</string>
+    <string name="lessons_medals">Mis medallas</string>
+    <string name="lessons_practice_streak">Días seguidos practicando: %1$d</string>
 </resources>

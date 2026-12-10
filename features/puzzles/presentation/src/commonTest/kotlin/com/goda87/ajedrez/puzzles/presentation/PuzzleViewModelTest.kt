@@ -5,6 +5,8 @@ import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chessboard.ArrowKind
 import com.goda87.ajedrez.chessboard.SquareHighlight
 import com.goda87.ajedrez.logging.NoOpLogger
+import com.goda87.ajedrez.medals.domain.PracticeRepository
+import com.goda87.ajedrez.medals.domain.RecordPracticeUseCase
 import com.goda87.ajedrez.puzzles.domain.DailyPuzzleUseCase
 import com.goda87.ajedrez.puzzles.domain.ObservePuzzleProgressUseCase
 import com.goda87.ajedrez.puzzles.domain.PuzzleBook
@@ -47,9 +49,18 @@ internal object Puzzles {
     const val FORK = "AQcMH\t4k3/5p2/p3p1p1/1p1bPN2/5PNP/8/1K6/8 b - - 0 50\te6f5 g4f6 e8e7 f6d5\t429\tfork"
 }
 
+class FakePractice : PracticeRepository {
+    override val days = MutableStateFlow(emptyList<LocalDate>())
+
+    override suspend fun record(day: LocalDate) {
+        days.value = days.value + day
+    }
+}
+
 class PuzzleViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val progress = FakePuzzleProgress()
+    private val practice = FakePractice()
     private val today = LocalDate(2026, 12, 10)
 
     @BeforeTest
@@ -67,6 +78,7 @@ class PuzzleViewModelTest {
             observeProgress = ObservePuzzleProgressUseCase(progress),
             dailyPuzzle = DailyPuzzleUseCase(progress) { today },
             record = RecordPuzzleUseCase(progress),
+            recordPractice = RecordPracticeUseCase(practice) { today },
             logger = NoOpLogger,
         )
         vm.open(mode)
@@ -153,6 +165,7 @@ class PuzzleViewModelTest {
         vm.onMove(move("f1f8"))
         advanceUntilIdle()
         assertEquals(true, progress.progress.value.daily?.solved)
+        assertEquals(listOf(today), practice.days.value, "a finished puzzle is a practice day")
         assertEquals(today, progress.progress.value.daily?.date)
         assertTrue(vm.solving.clean)
         vm.onNext()

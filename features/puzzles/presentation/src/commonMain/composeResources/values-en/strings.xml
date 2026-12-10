@@ -41,4 +41,6 @@
     <string name="puzzles_theme_capturingDefender">Removing the defender</string>
     <string name="puzzles_theme_doubleCheck">Double check</string>
     <string name="puzzles_theme_smotheredMate">Smothered mate</string>
+    <string name="puzzles_medals">My medals</string>
+    <string name="puzzles_practice_streak">Days in a row practising: %1$d</string>
 </resources>
