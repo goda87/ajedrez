@@ -125,7 +125,7 @@
     <string name="coach_praise_good">¡Bien jugado!</string>
     <string name="coach_settings_link">Entrenador</string>
     <string name="coach_settings_title">Entrenador</string>
-    <string name="coach_settings_intro">Profe Peón ayuda a quien está jugando contra los bots. Cada jugador tiene sus propios ajustes.</string>
+    <string name="coach_settings_intro">Profe Peón ayuda a cada jugador: contra los bots y en las partidas a dos (los invitados juegan sin entrenador). Cada jugador tiene sus propios ajustes.</string>
     <string name="coach_settings_enabled">Entrenador activo</string>
     <string name="coach_settings_warnings">Preguntar «¿Seguro?» tras</string>
     <string name="coach_settings_warnings_always">Cualquier error</string>

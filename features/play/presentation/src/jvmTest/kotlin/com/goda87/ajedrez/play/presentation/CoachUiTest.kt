@@ -46,7 +46,7 @@ class CoachUiTest {
         setContent {
             AppTheme {
                 PlayScreen(
-                    local.toUiState().withCoach(local, CoachSettings.forChild, coach),
+                    local.toUiState().withCoach(local, mapOf(Side.WHITE to CoachSettings.forChild), coach),
                     PlayActions(coach = CoachActions(onUndo = { undone++ }, onKeep = { kept++ })),
                 )
             }

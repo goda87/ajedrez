@@ -3,8 +3,10 @@ package com.goda87.ajedrez.play.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.goda87.ajedrez.chess.Move
+import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.coach.Coach
 import com.goda87.ajedrez.logging.Logger
+import com.goda87.ajedrez.play.domain.CoachSettings
 import com.goda87.ajedrez.play.domain.EndGameUseCase
 import com.goda87.ajedrez.play.domain.GameEnding
 import com.goda87.ajedrez.play.domain.ListBotsUseCase
@@ -15,7 +17,9 @@ import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.PlayBotMoveUseCase
 import com.goda87.ajedrez.play.domain.PlayMoveUseCase
+import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.domain.RecordBotResultUseCase
+import com.goda87.ajedrez.play.domain.ResolveCoachedSidesUseCase
 import com.goda87.ajedrez.play.domain.SetRotateBoardUseCase
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
 import com.goda87.ajedrez.play.domain.UndoMoveUseCase
@@ -26,10 +30,14 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -38,9 +46,12 @@ import kotlinx.coroutines.launch
  * Whenever it is the bot's turn the bot is asked to move; any change to the game meanwhile (undo, new game)
  * cancels that request. When a game against a bot ends, its result is counted for the active profile.
  *
- * With the coach on (games against a bot), the person's move is reviewed before the bot answers: a bad enough
- * move stops the game with a warning until the person takes it back or keeps it. See [CoachTurns].
+ * With the coach on, a coached player's move is reviewed before the game goes on (the bot answers, or the other
+ * player moves): a bad enough move stops the game with a warning until the mover takes it back or keeps it. Against
+ * a bot the person is coached with the active player's settings; in a two-player game, each player with a profile
+ * with their own. See [CoachTurns].
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
@@ -55,48 +66,71 @@ internal class PlayViewModel(
     private val setRotateBoard: SetRotateBoardUseCase,
     private val recordBotResult: RecordBotResultUseCase,
     observeCoachSettings: ObserveCoachSettingsUseCase,
+    private val resolveCoachedSides: ResolveCoachedSidesUseCase,
     coach: Coach,
     private val logger: Logger,
 ) : ViewModel() {
     private val localGame = observeLocalGame()
     private val bots = listBots()
-    private val coachSettings = observeCoachSettings()
-    private val coachTurns = CoachTurns(coach, coachSettings)
+    private val coachTurns = CoachTurns(coach)
 
-    val state: StateFlow<PlayUiState> = combine(localGame, coachSettings, coachTurns.state) { game, settings, coach ->
-        game.toUiState(bots).withCoach(game, settings, coach)
+    /**
+     * The coached sides, for the players they were resolved for: only who plays, and the active player's settings,
+     * change them. `null` until the first resolution.
+     */
+    private val coachedSides: StateFlow<CoachedSides?> =
+        combine(localGame.map { it.whoPlays }.distinctUntilChanged(), observeCoachSettings(), ::Pair)
+            .mapLatest { (who, active) ->
+                val sides = attemptOr(emptyMap(), "find the coached sides") {
+                    resolveCoachedSides(LocalGame(opponent = who.first, players = who.second), active)
+                }
+                CoachedSides(who, sides)
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val state: StateFlow<PlayUiState> = combine(localGame, coachedSides, coachTurns.state) { game, coached, coach ->
+        game.toUiState(bots).withCoach(game, coached.sidesFor(game), coach)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        localGame.value.toUiState(bots).withCoach(localGame.value, coachSettings.value, coachTurns.state.value),
+        localGame.value.toUiState(bots),
     )
 
     init {
         viewModelScope.launch {
-            localGame.collectLatest { game ->
+            combine(localGame, coachedSides, ::Pair).collectLatest { (game, coached) ->
                 coachTurns.onGameChanged(game.game)
+                // Wait for the coached sides of these players: the bot must not answer before the coach looked.
+                if (coached?.who != game.whoPlays) return@collectLatest
+                val sides = coached.sides
                 when {
                     game.isBotTurn -> {
-                        val botMayMove = attemptOr(true, "review the move") { coachTurns.reviewBeforeBot(game) }
+                        val botMayMove = attemptOr(true, "review the move") { coachTurns.reviewLastMove(game, sides) }
                         if (botMayMove) attempt("let the bot move") { playBotMove() }
                     }
 
                     game.hasUncountedResult -> {
                         attempt("count the result") { recordBotResult() }
                     }
+
+                    game.opponent == Opponent.Human -> {
+                        attempt("review the move") { coachTurns.reviewLastMove(game, sides) }
+                    }
                 }
             }
         }
     }
 
-    /** The person keeps the move the coach warned about: the bot may answer now. */
+    /** The mover keeps the move the coach warned about: the game goes on (against a bot, it answers now). */
     fun onKeepMove() {
         coachTurns.dismissWarning()
         launch("let the bot move") { playBotMove() }
     }
 
     /** The next, more precise hint for the person's move. */
-    fun onHint() = launch("hint") { coachTurns.nextHint(localGame.value) }
+    fun onHint() = launch("hint") {
+        val game = localGame.value
+        coachTurns.nextHint(game, coachedSides.value.sidesFor(game))
+    }
 
     fun onMove(move: Move) = launch("play $move") { playMove(move) }
 
@@ -149,3 +183,12 @@ internal class PlayViewModel(
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
+
+private val LocalGame.whoPlays: Pair<Opponent, Players> get() = opponent to players
+
+/** The coached sides of the players [who]. */
+private data class CoachedSides(val who: Pair<Opponent, Players>, val sides: Map<Side, CoachSettings>)
+
+/** No coach until the sides of [game]'s players are known. */
+private fun CoachedSides?.sidesFor(game: LocalGame): Map<Side, CoachSettings> =
+    this?.takeIf { it.who == game.whoPlays }?.sides.orEmpty()

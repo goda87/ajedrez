@@ -125,7 +125,7 @@
     <string name="coach_praise_good">Well played!</string>
     <string name="coach_settings_link">Coach</string>
     <string name="coach_settings_title">Coach</string>
-    <string name="coach_settings_intro">Coach Pawn helps whoever is playing against the bots. Each player has their own settings.</string>
+    <string name="coach_settings_intro">Coach Pawn helps every player: against the bots and in two-player games (guests play without a coach). Each player has their own settings.</string>
     <string name="coach_settings_enabled">Coach on</string>
     <string name="coach_settings_warnings">Ask “Are you sure?” after</string>
     <string name="coach_settings_warnings_always">Any mistake</string>
