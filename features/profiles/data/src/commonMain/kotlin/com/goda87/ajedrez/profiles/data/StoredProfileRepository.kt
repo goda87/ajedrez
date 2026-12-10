@@ -2,6 +2,7 @@ package com.goda87.ajedrez.profiles.data
 
 import com.goda87.ajedrez.coroutines.IoDispatcher
 import com.goda87.ajedrez.logging.Logger
+import com.goda87.ajedrez.profiles.domain.NicknameProblem
 import com.goda87.ajedrez.profiles.domain.PlayerProfile
 import com.goda87.ajedrez.profiles.domain.ProfileAvatar
 import com.goda87.ajedrez.profiles.domain.ProfileColor
@@ -9,6 +10,7 @@ import com.goda87.ajedrez.profiles.domain.ProfileDraft
 import com.goda87.ajedrez.profiles.domain.ProfileId
 import com.goda87.ajedrez.profiles.domain.ProfileKind
 import com.goda87.ajedrez.profiles.domain.ProfileRepository
+import com.goda87.ajedrez.profiles.domain.SaveProfileResult
 import com.goda87.ajedrez.storage.KeyValueStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -42,6 +44,9 @@ internal class StoredProfileRepository(
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
 
+    /** Additions one at a time, from the nickname check to the new list: see [add]. */
+    private val adding = Mutex()
+
     private val _profiles = MutableStateFlow(loadProfiles())
     override val profiles: StateFlow<List<PlayerProfile>> = _profiles.asStateFlow()
 
@@ -54,11 +59,24 @@ internal class StoredProfileRepository(
     override val askingWhoPlays: StateFlow<Boolean> = _askingWhoPlays.asStateFlow()
 
     @OptIn(ExperimentalUuidApi::class)
-    override suspend fun add(draft: ProfileDraft): PlayerProfile {
-        val profile =
-            PlayerProfile(ProfileId(Uuid.random().toString()), draft.nickname, draft.avatar, draft.color, draft.kind)
-        edit { it + profile }
-        return profile
+    override suspend fun add(
+        draft: ProfileDraft,
+        problem: (List<PlayerProfile>) -> NicknameProblem?,
+        beforeFirst: suspend (ProfileId) -> Unit,
+    ): SaveProfileResult = withContext(NonCancellable) {
+        adding.withLock {
+            problem(_profiles.value)?.let { return@withLock SaveProfileResult.Invalid(it) }
+            val profile = PlayerProfile(
+                ProfileId(Uuid.random().toString()),
+                draft.nickname,
+                draft.avatar,
+                draft.color,
+                draft.kind,
+            )
+            if (_profiles.value.isEmpty()) beforeFirst(profile.id)
+            edit { it + profile }
+            SaveProfileResult.Saved(profile)
+        }
     }
 
     override suspend fun update(profile: PlayerProfile) = edit { list ->

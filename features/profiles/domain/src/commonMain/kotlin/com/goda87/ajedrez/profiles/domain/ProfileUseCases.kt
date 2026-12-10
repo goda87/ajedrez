@@ -55,14 +55,16 @@ public class CreateProfileUseCase(
 ) {
     public suspend operator fun invoke(draft: ProfileDraft): SaveProfileResult {
         val nickname = Nickname.normalize(draft.nickname)
-        val existing = repository.profiles.value
-        Nickname.problem(nickname, existing)?.let { return SaveProfileResult.Invalid(it) }
-        val profile = repository.add(draft.copy(nickname = nickname))
-        if (existing.isEmpty()) {
-            dataOwners.forEach { it.adoptUnownedData(profile.id) }
-            repository.setActive(profile.id)
+        val result = repository.add(
+            draft.copy(nickname = nickname),
+            problem = { existing -> Nickname.problem(nickname, existing) },
+            beforeFirst = { id -> dataOwners.forEach { it.adoptUnownedData(id) } },
+        )
+        // The first profile is active already; this also answers "who is playing?".
+        if (result is SaveProfileResult.Saved && repository.profiles.value.size == 1) {
+            repository.setActive(result.profile.id)
         }
-        return SaveProfileResult.Saved(profile)
+        return result
     }
 }
 

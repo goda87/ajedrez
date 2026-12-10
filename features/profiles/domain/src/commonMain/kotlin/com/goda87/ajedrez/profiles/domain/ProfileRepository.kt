@@ -16,7 +16,17 @@ public interface ProfileRepository {
      */
     public val askingWhoPlays: StateFlow<Boolean>
 
-    public suspend fun add(draft: ProfileDraft): PlayerProfile
+    /**
+     * Adds a profile, unless [problem] finds one with the profiles there are at that moment: the check and the
+     * addition are one step, so two quick taps cannot create the same nickname twice. When the profile is the first
+     * one, [beforeFirst] runs before anyone can see it (the data played before profiles existed must be its own by
+     * the time the app shows it); the first profile is also the active one.
+     */
+    public suspend fun add(
+        draft: ProfileDraft,
+        problem: (List<PlayerProfile>) -> NicknameProblem? = { null },
+        beforeFirst: suspend (ProfileId) -> Unit = {},
+    ): SaveProfileResult
 
     public suspend fun update(profile: PlayerProfile)
 
