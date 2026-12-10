@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.app.di
 
+import com.goda87.ajedrez.navigation.AppGate
 import com.goda87.ajedrez.navigation.SubgraphContributor
 import com.goda87.ajedrez.navigation.TopLevelDestination
 import com.goda87.ajedrez.settings.domain.ObserveThemeModeUseCase
@@ -15,4 +16,5 @@ public interface AppEntryPoint : ViewModelGraph {
     public val subgraphContributors: Set<SubgraphContributor>
     public val topLevelDestinations: Set<TopLevelDestination>
     public val observeThemeMode: ObserveThemeModeUseCase
+    public val appGates: Set<AppGate>
 }

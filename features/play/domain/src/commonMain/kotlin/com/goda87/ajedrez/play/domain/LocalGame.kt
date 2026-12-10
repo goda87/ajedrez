@@ -1,14 +1,63 @@
 package com.goda87.ajedrez.play.domain
 
 import com.goda87.ajedrez.chess.Game
+import com.goda87.ajedrez.chess.Move
+import com.goda87.ajedrez.chess.Side
 import kotlinx.coroutines.flow.StateFlow
 
-/** A pass-and-play game on this device, plus how it is shown. */
+/** The game on this device: against someone sitting next to you, or against a bot. */
 public data class LocalGame(
     val game: Game = Game.new(),
-    /** Turn the board towards whoever has to move. */
+    /** Turn the board towards whoever has to move (only meaningful against a human). */
     val rotateBoard: Boolean = true,
+    val opponent: Opponent = Opponent.Human,
+    val players: Players = Players(),
+    /** Against a bot: the result already counted in the bot results (see [RecordBotResultUseCase]). */
+    val countedOutcome: BotOutcome? = null,
 )
+
+/**
+ * Who plays each side, by the name shown and written to the PGN `White`/`Black` tags: a profile's nickname or a
+ * bot's name, copied when the game starts so renaming a profile later does not rewrite old games. `null` = a guest
+ * without a profile, or a game saved before names existed.
+ *
+ * [whiteProfile] and [blackProfile] are the ids of the profiles playing (`ProfileId.value`), `null` for a guest or
+ * a bot: a two-player game is archived for both players.
+ */
+public data class Players(
+    val white: String? = null,
+    val black: String? = null,
+    val whiteProfile: String? = null,
+    val blackProfile: String? = null,
+) {
+    public fun of(side: Side): String? = if (side == Side.WHITE) white else black
+
+    public fun profileOf(side: Side): String? = if (side == Side.WHITE) whiteProfile else blackProfile
+
+    /** The profiles that played this game. */
+    val profiles: Set<String> get() = setOfNotNull(whiteProfile, blackProfile)
+}
+
+/** A finished or abandoned game kept in the archive. */
+public data class ArchivedGame(val game: Game, val players: Players = Players())
+
+/** The game as PGN, with the players' names; unknown names stay `?`, as the PGN standard asks. */
+public fun Game.toPgn(players: Players): String = toPgn(
+    buildMap {
+        players.white?.let { put("White", it) }
+        players.black?.let { put("Black", it) }
+    },
+)
+
+public sealed interface Opponent {
+    /** Pass and play: both sides are people on this device. */
+    public data object Human : Opponent
+
+    /** [botId] (see [BotInfo.id]) plays [botSide]; the person plays the other side. */
+    public data class Bot(val botId: String, val botSide: Side) : Opponent {
+        val humanSide: Side get() = botSide.opposite
+    }
+}
 
 /** The game in progress (resumed after a restart) and the archive of earlier ones. */
 public interface LocalGameRepository {
@@ -17,8 +66,44 @@ public interface LocalGameRepository {
 
     public suspend fun save(game: LocalGame)
 
-    /** Finished or abandoned games, most recent first. */
-    public suspend fun archived(): List<Game>
+    /** The active profile's finished or abandoned games, most recent first. */
+    public suspend fun archived(): List<ArchivedGame>
 
-    public suspend fun archive(game: Game)
+    /** Into the active profile's archive and that of every other existing profile in [ArchivedGame.players]. */
+    public suspend fun archive(game: ArchivedGame)
 }
+
+/** A bot of the gallery, as the domain sees it: names and pictures belong to the UI. */
+public data class BotInfo(val id: String, val approxElo: Int)
+
+/** The bots. Implemented on top of `libs/engine` in the data layer. */
+public interface BotPlayer {
+    /** Weakest first. */
+    public val bots: List<BotInfo>
+
+    /**
+     * The move [botId] plays in [game]. Takes a human-looking amount of time, never answers instantly, and falls
+     * back to a simple bot if the engine fails, so a game never gets stuck.
+     */
+    public suspend fun chooseMove(botId: String, game: Game): Move
+}
+
+/** Side shown at the bottom of the board. */
+public val LocalGame.orientation: Side
+    get() = when {
+        opponent is Opponent.Bot -> opponent.humanSide
+        rotateBoard -> game.position.sideToMove
+        else -> Side.WHITE
+    }
+
+/** Whether the bot has to move now. */
+public val LocalGame.isBotTurn: Boolean
+    get() = opponent is Opponent.Bot && !game.isOver && game.position.sideToMove == opponent.botSide
+
+/** Sides a person may move on this device right now. */
+public val LocalGame.humanSides: Set<Side>
+    get() = when {
+        game.isOver -> emptySet()
+        opponent is Opponent.Bot -> setOf(opponent.humanSide)
+        else -> Side.entries.toSet()
+    }

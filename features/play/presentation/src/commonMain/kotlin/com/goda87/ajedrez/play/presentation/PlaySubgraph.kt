@@ -1,14 +1,18 @@
 package com.goda87.ajedrez.play.presentation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.goda87.ajedrez.navigation.Navigator
+import com.goda87.ajedrez.navigation.SettingsLink
 import com.goda87.ajedrez.navigation.SubgraphContributor
+import com.goda87.ajedrez.navigation.TopBarAction
 import com.goda87.ajedrez.navigation.TopLevelDestination
 import com.goda87.ajedrez.play.presentation.resources.Res
+import com.goda87.ajedrez.play.presentation.resources.coach_settings_link
 import com.goda87.ajedrez.play.presentation.resources.play_tab
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
@@ -22,21 +26,27 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 
-/** The "Jugar" tab: a pass-and-play game on this device. */
+/** The "Jugar" tab: a game on this device, against a person or a bot. */
 @Serializable
 public data object PlayRoute : NavKey
 
 @Inject
 @ContributesIntoSet(AppScope::class)
-internal class PlaySubgraph : SubgraphContributor {
+internal class PlaySubgraph(topBarActions: Set<TopBarAction>) : SubgraphContributor {
+    private val topBarActions = topBarActions.sortedBy(TopBarAction::order)
+
     context(scope: EntryProviderScope<NavKey>)
     override fun contribute(navigator: Navigator) {
-        scope.playScreen()
+        scope.playScreen(navigator, topBarActions)
+        scope.newGameScreen(navigator)
+        scope.coachSettingsScreen(navigator)
     }
 
     override val routeSerializers: SerializersModule = SerializersModule {
         polymorphic(NavKey::class) {
             subclass(PlayRoute::class)
+            subclass(NewGameRoute::class)
+            subclass(CoachSettingsRoute::class)
         }
     }
 }
@@ -53,5 +63,19 @@ public object PlayTabModule {
         icon = Icons.Outlined.PlayArrow,
         selectedIcon = Icons.Filled.PlayArrow,
         order = 0,
+    )
+}
+
+/** Ajustes › Entrenador, right after the players (the coach is set per player). */
+@ContributesTo(AppScope::class)
+@BindingContainer
+public object CoachSettingsModule {
+    @Provides
+    @IntoSet
+    internal fun provideCoachSettingsLink(): SettingsLink = SettingsLink(
+        route = CoachSettingsRoute,
+        label = Res.string.coach_settings_link,
+        icon = Icons.Filled.Face,
+        order = 100,
     )
 }

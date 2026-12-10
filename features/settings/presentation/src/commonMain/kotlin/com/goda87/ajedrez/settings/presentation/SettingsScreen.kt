@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.settings.presentation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -7,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -15,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +25,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.theme.AppTheme
+import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.settings.domain.ThemeMode
 import com.goda87.ajedrez.settings.presentation.resources.Res
 import com.goda87.ajedrez.settings.presentation.resources.settings_about
@@ -35,11 +39,15 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal fun EntryProviderScope<NavKey>.settingsScreen() {
+internal fun EntryProviderScope<NavKey>.settingsScreen(navigator: Navigator) {
     entry<SettingsRoute> {
         val viewModel: SettingsViewModel = metroViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
-        SettingsScreen(state = state, onThemeModeSelected = viewModel::onThemeModeSelected)
+        SettingsScreen(
+            state = state,
+            onThemeModeSelected = viewModel::onThemeModeSelected,
+            onLinkClick = { navigator.navigate(it) },
+        )
     }
 }
 
@@ -48,12 +56,21 @@ internal fun SettingsScreen(
     state: SettingsUiState,
     onThemeModeSelected: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
+    onLinkClick: (NavKey) -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
         topBar = { AppTopBar(title = stringResource(Res.string.settings_title)) },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            state.links.forEach { link ->
+                ListItem(
+                    modifier = Modifier.clickable { onLinkClick(link.route) }.testTag("settings_link_${link.order}"),
+                    headlineContent = { Text(stringResource(link.label)) },
+                    leadingContent = { Icon(link.icon, contentDescription = null) },
+                )
+            }
+
             SectionHeader(stringResource(Res.string.settings_theme))
             Column(Modifier.selectableGroup()) {
                 ThemeMode.entries.forEach { mode ->

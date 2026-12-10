@@ -27,6 +27,12 @@ Por cada jugada, analizar con Stockfish (MultiPV 2–3, profundidad fija ~12–1
 
 - Precisión por jugada (fórmula de Lichess): `acc = 103.1668 · e^(−0.04354·Δ) − 3.1669`, acotada a [0, 100].
 - Umbrales en un único objeto configurable; probarlos con partidas reales del niño.
+- [x] Hecho en `libs/coach` (`MoveClassifier`, `CoachThresholds`, `GameAnalyzer`). Ajustes tras probarlo con
+      Stockfish real (`PHASE_LOG/2026-12-09_coach-move-classification.md`): *Oportunidad perdida* solo si cuesta al
+      menos un error (Δ > 10) y el jugador no queda peor; *Brillante* exige no quedar peor tras el sacrificio, mirar
+      4 medias jugadas para descartar cambios con jugada intermedia, y vale aunque ya se ganara si es el único mate.
+      Partida de 40 jugadas: 4–16 s en escritorio (profundidad 12, MultiPV 3). Falta probar los umbrales con partidas
+      reales del niño.
 
 ### 3.2 Detectores de motivos (explicaciones por reglas)
 Funciones puras `(Position, Move, Analysis) -> List<Motif>`, cada una con tests:
@@ -38,6 +44,12 @@ Funciones puras `(Position, Move, Analysis) -> List<Motif>`, cada una con tests:
 - `BadTrade` — cambiar pieza de más valor por una de menos.
 - Principios de apertura: desarrollar piezas menores, controlar el centro, enrocar pronto, no sacar la dama
   pronto, no mover la misma pieza dos veces sin motivo.
+- [x] Hecho en `libs/coach` (`Motif`, `MotifDetector`, `Motifs.detect(MoveContext)`), sin motor: los mates en una
+      se comprueban jugando cada jugada legal. Ataques en `libs/chess` (`Position.attacks/attackers/ray`). Una
+      pieza solo "cuelga" si hay una captura **legal** (un atacante clavado no cuenta), y `MissedCapture` solo se
+      señala si el motor quería esa captura (puede estar envenenada). Cada detector tiene ≥ 3 posiciones positivas y
+      ≥ 2 negativas. Falta: las plantillas de texto, que irán con la UI del entrenador (3.3), porque `libs/coach`
+      no puede depender de Compose.
 
 `Motif` → texto con **plantillas** en `composeResources` (`values-es`), con variables (pieza, casilla). Tono:
 segunda persona, positivo, frases cortas. Ejemplo: *"¡Ojo! Tu alfil en c4 está solo y el peón negro puede
@@ -50,6 +62,16 @@ comérselo. ¿Puedes protegerlo o moverlo?"*
 - **Pistas progresivas** (botón 💡): 1) qué pieza mover → 2) resalta zona/casilla → 3) flecha con la jugada.
 - **Amenazas** (opcional): flecha roja a la pieza propia atacada sin defensa.
 - **Personaje entrenador** con avatar y bocadillo de texto; nunca bloquea el tablero.
+- [x] Hecho para las partidas **contra un bot** (`CoachTurns`, `CoachPanel`, plantillas en `strings.xml`).
+  - Ajustes por jugador (`play.coach`):
+    - Activado por defecto en perfiles de niño y desactivado en adultos; los adultos, además, sin avisos.
+    - Aviso por defecto: solo errores graves. Amenazas: apagadas.
+    - Interruptor en Nueva partida; el resto, en Ajustes › Entrenador.
+  - La jugada del niño se revisa **antes** de que el bot responda; mientras hay un aviso, el bot espera.
+  - Las buenas jugadas reciben elogio, con el motivo si lo hay (desarrollo, horquilla…).
+  - Personaje provisional: «Profe Peón» (círculo con inicial), hasta tener ilustraciones.
+  - Probado en el emulador con Stockfish: 2. Aa6?? dispara el aviso «El peón rival puede capturar tu alfil en a6».
+  - Pendiente: el entrenador en la partida a dos, para cada jugador con perfil.
 
 ### 3.4 Revisión de partida (`features/review`)
 - Lista de jugadas con iconos de clasificación, gráfico de evaluación, precisión de cada jugador.

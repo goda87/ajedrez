@@ -44,17 +44,15 @@ answers *what's next*.
 
 | Feature | Modules | Responsibility |
 |---|---|---|
-| `play` | `domain`, `data`, `presentation` | Tab "Jugar" (start destination): pass-and-play game, persisted in `KeyValueStore` (`play.current`, `play.archive`), undo/draw/resign/new game, board rotation |
-| `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`), app version. In-memory storage — swap for DataStore to persist |
+| `play` | `domain`, `data`, `presentation` | Tab "Jugar" (start destination): game vs a person (pass and play) or a bot, persisted per profile in `KeyValueStore` (`profile.<id>.play.current` / `.play.archive` / `.play.bots`; `PlayProfileData` adopts/deletes them), undo/draw/resign/rematch, board rotation. `NewGameRoute`: two-player game with the profiles (or a guest) on each side + bot gallery + side picker. `Players` names both sides (shown, saved, PGN tags via `Game.toPgn(players)`). Results vs each bot: `RecordBotResultUseCase` (called by `PlayViewModel` when a bot game ends; the last ending of a game counts) + `StoredBotResultsRepository`; `ObserveBotProgressUseCase` gives beaten bots and the next one (weakest not beaten), shown in the gallery. `EngineBotPlayer` (data) adapts `libs/engine`; bot names/avatars live in `BotUi.kt`. Coach (plan 3.3, games vs a bot): `CoachSettings` per profile (`play.coach`, `StoredCoachSettingsRepository`; child on, adult off), `CoachTurns` in `PlayViewModel` (review before the bot answers, warning, praise, hints) over `libs/coach`'s `Coach`, `CoachPanel` + motif texts in `CoachUi.kt`, `CoachSettingsRoute` (a `SettingsLink`) |
+| `credits` | `presentation` | "Créditos y licencias" (a `SettingsLink`): free-software notice, source-code URL (plain text until the parental gate exists), third-party credits (`Credits.kt`, keep in step with runtime deps) and the bundled license texts (`composeResources/files/licenses/`; the GPL copy must equal the root `LICENSE`, a test checks it) |
+| `profiles` | `domain`, `data`, `presentation` | Local player profiles (nickname + piece avatar + colour + child/adult). `ProfileGate` (an `AppGate`): first-run "¡Hola!" form and "¿Quién juega?" when there are several. `ProfilesRoute` (from Ajustes): add/edit/reorder/delete (double confirmation), switch player (also `SwitchPlayerAction`, a `TopBarAction` in Jugar). Per-profile data: `ProfileId?.scopedKey()` + `ProfileDataOwner` set |
+| `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`, stored in `KeyValueStore`), contributed `SettingsLink`s, app version |
 
 ## Planned modules (not created yet)
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| bot gallery in `features/play` | 2 | Choose a bot, games vs bots |
-| `libs/engine` | 2 | `ChessEngine`, Stockfish adapter, Kotlin bots, bot profiles (ADR-0006) |
-| `tools/bot-arena` | 2 | Bot calibration matches |
-| `libs/coach` | 3 | Move classification, motif detectors, explanation templates |
 | `features/review` | 3 | Post-game review |
 | `features/puzzles`, `tools/puzzle-pack` | 4 | Puzzles from the Lichess DB, lessons |
 | `libs/parental` | 5.0 | Parental PIN, `ParentalGate`, `OnlineAccessGate` (offline-only by default, ADR-0008) |
@@ -66,15 +64,26 @@ answers *what's next*.
 
 | Lib | Purpose |
 |---|---|
-| `chess` | Chess rules (ADR-0005): `Square`, `Piece`, `Move`, `Position` (immutable, legal moves, check/mate, SAN), `Game` (history, undo, automatic draws, PGN), `GameResult`. kchesslib only inside `KChessAdapter` |
+| `chess` | Chess rules (ADR-0005): `Square`, `Piece`, `Move`, `Position` (immutable, legal moves, check/mate, SAN, castling rights; `attacks`/`attackers`/`ray` in `Attacks.kt`), `Game` (history, undo, automatic draws, PGN), `GameResult`. kchesslib only inside `KChessAdapter` |
 | `di` | `@DebugBuild`, `@ApplicationScope` (graph-lifetime `CoroutineScope`), `AppInfo` |
 | `chessboard` | `ChessBoard(state, onMove)`: stateless Compose board — tap/drag, legal-move dots, last move, check, promotion picker, arrows/highlights, a11y per square (`square_e4` test tags). `BoardUiState`, `BoardColors` presets. Pieces: cburnett (GPLv2+) from `tools/pieces/` |
+| `engine` | `ChessEngine` (`bestMove` with `UCI_Elo`, MultiPV `analyse`), `StockfishChessEngine` over `UciBackend` (`NativeStockfishBackend` in `nonWebMain`, `WorkerStockfishBackend` in wasm, served from `stockfish/`), `WinProbability`, `BotCatalog` / `BotStrategy` / `BotFactory` (Kotlin bots up to ≈ 1250, Stockfish above; `approxElo` measured by `tools/bot-arena`) |
+| `coach` | The coach (phase 3), pure Kotlin on top of `engine`. `MoveClassifier` (pure): `PositionEval` before/after → `MoveVerdict` (`MoveClass` best … blunder, missed win, brilliant; win-chance loss; Lichess accuracy), thresholds in `CoachThresholds`. `PositionEvaluator` (one per app, FEN cache) and `GameAnalyzer` (one move, or a whole game in N + 1 searches). `jvmTest` checks the thresholds against the real Stockfish. `Motifs.detect(MoveContext)`: engine-free `MotifDetector`s (mate in one missed/allowed, hanging piece, missed capture, bad trade, fork, pin/skewer, discovered attack, opening principles); texts live in the UI |
 | `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
 | `storage` | `KeyValueStore` (+ `InMemoryKeyValueStore`); `SharedPreferencesStore` / `UserDefaultsStore` / `PropertiesFileStore` (`~/.ajedrez/`) / `LocalStorageStore`, chosen by each shell's graph factory |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |
 | `network` | `createHttpClient()`, `NetworkModule` (the app's `HttpClient`), `HttpError`, `AppJson`. Engine injected by the shell |
-| `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer` |
+| `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer`, `AppGate` (UI shown before the app, nested by `App()`), `SettingsLink` (a settings entry opening another feature's route), `TopBarAction` (a button another feature puts in a tab's top bar) |
 | `designsystem` | `AppTheme` (colors, spacing), `AppTopBar`, `LoadingContent` / `ErrorContent` / `EmptyContent`, `common_*` strings. Re-exports Material 3 + icons |
+
+## Tools (`tools/`)
+
+Developer utilities: JVM-only, never shipped, not part of `apps/app`.
+
+| Tool | Purpose |
+|---|---|
+| `bot-arena` | Bot calibration (plan 2.4). `match` plays two bots (or the anchor `sf1320`, Stockfish at `UCI_Elo` 1320), `ladder` runs the calibration matches in parallel processes (one native Stockfish per process), `rate` fits Elo (Bradley–Terry, anchored) and checks each level beats the previous > 65 %. Run: `./gradlew :tools:bot-arena:installDist && tools/bot-arena/build/install/bot-arena/bin/bot-arena ladder` |
+| `pieces` | `svg_to_vector.py`: converts the cburnett SVGs to vector drawables for composeResources |
 
 ## Build logic (`build-logic/convention/`)
 

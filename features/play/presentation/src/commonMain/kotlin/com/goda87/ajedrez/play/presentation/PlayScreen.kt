@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,28 +37,41 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.Move
+import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chessboard.ChessBoard
+import com.goda87.ajedrez.coach.Motifs
+import com.goda87.ajedrez.coach.MoveClass
+import com.goda87.ajedrez.coach.MoveContext
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.theme.AppTheme
+import com.goda87.ajedrez.navigation.Navigator
+import com.goda87.ajedrez.navigation.TopBarAction
+import com.goda87.ajedrez.play.domain.BotInfo
+import com.goda87.ajedrez.play.domain.CoachSettings
 import com.goda87.ajedrez.play.domain.LocalGame
+import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.presentation.resources.Res
+import com.goda87.ajedrez.play.presentation.resources.play_bot_draw
+import com.goda87.ajedrez.play.presentation.resources.play_bot_in_check
+import com.goda87.ajedrez.play.presentation.resources.play_bot_thinking
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_draw
-import com.goda87.ajedrez.play.presentation.resources.play_confirm_new_game
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_no
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_resign
 import com.goda87.ajedrez.play.presentation.resources.play_confirm_yes
 import com.goda87.ajedrez.play.presentation.resources.play_new_game
 import com.goda87.ajedrez.play.presentation.resources.play_no_moves_yet
 import com.goda87.ajedrez.play.presentation.resources.play_offer_draw
+import com.goda87.ajedrez.play.presentation.resources.play_rematch
 import com.goda87.ajedrez.play.presentation.resources.play_resign
 import com.goda87.ajedrez.play.presentation.resources.play_rotate_board
 import com.goda87.ajedrez.play.presentation.resources.play_title
+import com.goda87.ajedrez.play.presentation.resources.play_turn_named
 import com.goda87.ajedrez.play.presentation.resources.play_undo
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal fun EntryProviderScope<NavKey>.playScreen() {
+internal fun EntryProviderScope<NavKey>.playScreen(navigator: Navigator, topBarActions: List<TopBarAction>) {
     entry<PlayRoute> {
         val viewModel: PlayViewModel = metroViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -68,9 +82,16 @@ internal fun EntryProviderScope<NavKey>.playScreen() {
                 onUndo = viewModel::onUndo,
                 onResign = viewModel::onResign,
                 onAgreeDraw = viewModel::onAgreeDraw,
-                onNewGame = viewModel::onNewGame,
+                onNewGame = { navigator.navigate(NewGameRoute) },
+                onRematch = viewModel::onRematch,
                 onRotateBoardChange = viewModel::onRotateBoardChange,
+                coach = CoachActions(
+                    onHint = viewModel::onHint,
+                    onUndo = viewModel::onUndo,
+                    onKeep = viewModel::onKeepMove,
+                ),
             ),
+            topBarActions = { topBarActions.forEach { it.Content() } },
         )
     }
 }
@@ -81,22 +102,31 @@ internal data class PlayActions(
     val onResign: () -> Unit = {},
     val onAgreeDraw: () -> Unit = {},
     val onNewGame: () -> Unit = {},
+    val onRematch: () -> Unit = {},
     val onRotateBoardChange: (Boolean) -> Unit = {},
+    val coach: CoachActions = CoachActions(),
 )
 
 /** Actions that ask for confirmation first. */
 private enum class Confirmation(val question: StringResource) {
     RESIGN(Res.string.play_confirm_resign),
     DRAW(Res.string.play_confirm_draw),
-    NEW_GAME(Res.string.play_confirm_new_game),
 }
 
 @Composable
-internal fun PlayScreen(state: PlayUiState, actions: PlayActions, modifier: Modifier = Modifier) {
+internal fun PlayScreen(
+    state: PlayUiState,
+    actions: PlayActions,
+    modifier: Modifier = Modifier,
+    topBarActions: @Composable RowScope.() -> Unit = {},
+) {
     var pending by rememberSaveable { mutableStateOf<Confirmation?>(null) }
     val confirm: (Confirmation) -> Unit = { pending = it }
 
-    Scaffold(modifier = modifier, topBar = { AppTopBar(title = stringResource(Res.string.play_title)) }) { padding ->
+    Scaffold(
+        modifier = modifier,
+        topBar = { AppTopBar(title = stringResource(Res.string.play_title), actions = topBarActions) },
+    ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).padding(AppTheme.spacing.m)) {
             val spacing = Arrangement.spacedBy(AppTheme.spacing.m)
             if (maxWidth > maxHeight) {
@@ -107,13 +137,12 @@ internal fun PlayScreen(state: PlayUiState, actions: PlayActions, modifier: Modi
                     }
                 }
             } else {
-                Column(verticalArrangement = spacing) {
+                // Scrolls: the board is always a full-width square, and the coach, the moves and the buttons go
+                // below it. Squeezing them into the screen height made them overlap the board.
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = spacing) {
+                    state.bot?.let { BotHeader(it) }
                     StatusText(state.status)
-                    ChessBoard(
-                        state.board,
-                        onMove = actions.onMove,
-                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                    )
+                    ChessBoard(state.board, onMove = actions.onMove, modifier = Modifier.fillMaxWidth())
                     GamePanel(state, actions, confirm, wide = false)
                 }
             }
@@ -128,7 +157,6 @@ internal fun PlayScreen(state: PlayUiState, actions: PlayActions, modifier: Modi
                 when (confirmation) {
                     Confirmation.RESIGN -> actions.onResign()
                     Confirmation.DRAW -> actions.onAgreeDraw()
-                    Confirmation.NEW_GAME -> actions.onNewGame()
                 }
             },
             onDismiss = { pending = null },
@@ -143,39 +171,78 @@ private fun ColumnScope.GamePanel(
     confirm: (Confirmation) -> Unit,
     wide: Boolean,
 ) {
-    if (wide) StatusText(state.status)
+    if (wide) {
+        state.bot?.let { BotHeader(it) }
+        StatusText(state.status)
+    }
+    state.coach?.let { CoachPanel(it, actions.coach) }
     MoveList(state.moves, wide)
     val isOver = state.status is GameStatusUi.Finished
     Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
         OutlinedButton(onClick = actions.onUndo, enabled = state.canUndo, modifier = Modifier.testTag("undo")) {
             Text(stringResource(Res.string.play_undo))
         }
-        OutlinedButton(onClick = { confirm(Confirmation.DRAW) }, enabled = !isOver) {
-            Text(stringResource(Res.string.play_offer_draw))
+        // A bot cannot agree to a draw (yet): the person can resign or play on.
+        if (!state.isAgainstBot) {
+            OutlinedButton(onClick = { confirm(Confirmation.DRAW) }, enabled = !isOver) {
+                Text(stringResource(Res.string.play_offer_draw))
+            }
         }
         OutlinedButton(onClick = { confirm(Confirmation.RESIGN) }, enabled = !isOver) {
             Text(stringResource(Res.string.play_resign))
         }
     }
-    if (isOver) {
-        Button(onClick = actions.onNewGame, modifier = Modifier.testTag("new_game")) {
-            Text(stringResource(Res.string.play_new_game))
+    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        if (isOver) {
+            Button(onClick = actions.onRematch, modifier = Modifier.testTag("rematch")) {
+                Text(stringResource(Res.string.play_rematch))
+            }
         }
-    } else {
-        TextButton(onClick = { confirm(Confirmation.NEW_GAME) }, enabled = state.moves.isNotEmpty()) {
+        // Starting another game never loses this one: it goes to the archive.
+        TextButton(onClick = actions.onNewGame, modifier = Modifier.testTag("new_game")) {
             Text(stringResource(Res.string.play_new_game))
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(Res.string.play_rotate_board), modifier = Modifier.weight(1f))
-        Switch(checked = state.rotateBoard, onCheckedChange = actions.onRotateBoardChange)
+    if (!state.isAgainstBot) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.play_rotate_board), modifier = Modifier.weight(1f))
+            Switch(checked = state.rotateBoard, onCheckedChange = actions.onRotateBoardChange)
+        }
+    }
+}
+
+@Composable
+private fun BotHeader(opponent: BotOpponentUi) {
+    val name = stringResource(opponent.bot.name)
+    val phrases = opponent.bot.phrases
+    val says = when (opponent.mood) {
+        BotMood.GREETING, BotMood.WAITING -> stringResource(phrases.line)
+        BotMood.THINKING -> stringResource(Res.string.play_bot_thinking, name)
+        BotMood.IN_CHECK -> stringResource(Res.string.play_bot_in_check)
+        BotMood.GAVE_CHECK -> stringResource(phrases.check)
+        BotMood.WON -> stringResource(phrases.won)
+        BotMood.LOST -> stringResource(phrases.lost)
+        BotMood.DRAW -> stringResource(Res.string.play_bot_draw)
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.testTag("bot_header"),
+    ) {
+        BotAvatar(opponent.bot)
+        Column {
+            Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(says, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("bot_says"))
+        }
     }
 }
 
 @Composable
 private fun StatusText(status: GameStatusUi) {
+    // "¡Jaque!" wins over the name: it is what the player must notice.
+    val name = (status as? GameStatusUi.Turn)?.takeUnless { it.inCheck }?.playerName
     Text(
-        text = stringResource(status.label),
+        text = if (name != null) stringResource(Res.string.play_turn_named, name) else stringResource(status.label),
         style = MaterialTheme.typography.titleLarge,
         color = when (status) {
             is GameStatusUi.Finished -> MaterialTheme.colorScheme.primary
@@ -232,4 +299,28 @@ private fun ConfirmDialog(question: String, onConfirm: () -> Unit, onDismiss: ()
 private fun PlayScreenPreview() {
     val game = listOf("e4", "e5", "Nf3", "Nc6", "Bb5").fold(Game.new()) { g, m -> g.playSan(m) }
     AppTheme { PlayScreen(LocalGame(game).toUiState(), PlayActions()) }
+}
+
+@Preview
+@Composable
+private fun PlayScreenAgainstBotPreview() {
+    val game = listOf("e4", "e5", "Nf3").fold(Game.new()) { g, m -> g.playSan(m) }
+    val local = LocalGame(game, opponent = Opponent.Bot("owl", Side.BLACK))
+    AppTheme { PlayScreen(local.toUiState(listOf(BotInfo("owl", 650))), PlayActions()) }
+}
+
+@Preview
+@Composable
+private fun PlayScreenCoachWarningPreview() {
+    // 1. e4 e5 2. Qh5 Nc6 3. Qxe5+??: the coach stops the game before the bot takes the queen.
+    val game = listOf("e4", "e5", "Qh5", "Nc6", "Qxe5+").fold(Game.new()) { g, m -> g.playSan(m) }
+    val local = LocalGame(game, opponent = Opponent.Bot("owl", Side.BLACK))
+    val hanging = Motifs.detect(MoveContext(game.positions[4], game.moves[4])).first { !it.isGood }
+    val coach = CoachState(message = CoachMessage.Warning(MoveClass.BLUNDER, hanging), messageGame = game)
+    AppTheme {
+        PlayScreen(
+            local.toUiState(listOf(BotInfo("owl", 650))).withCoach(local, CoachSettings.forChild, coach),
+            PlayActions(),
+        )
+    }
 }

@@ -28,6 +28,12 @@ public class Position private constructor(
     public val halfmoveClock: Int = Fen.halfmoveClock(fen)
     public val fullmoveNumber: Int = Fen.fullmoveNumber(fen)
 
+    /** Whether [side] still has the right to castle on either wing (it may be blocked right now). */
+    public fun hasCastlingRights(side: Side): Boolean {
+        val rights = Fen.castling(fen)
+        return if (side == Side.WHITE) rights.any { it.isUpperCase() } else rights.any { it.isLowerCase() }
+    }
+
     /** En passant target square, if the last move was a double pawn push. */
     public val enPassantSquare: Square? = Fen.enPassant(fen)
 
