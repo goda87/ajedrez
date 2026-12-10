@@ -17,6 +17,7 @@
     <string name="credits_use_compose">The user interface</string>
     <string name="credits_use_androidx">Navigation and screen lifecycle</string>
     <string name="credits_use_metro">Dependency injection</string>
+    <string name="credits_use_js_joda">Dates in the web version</string>
     <string name="credits_use_ktor">Networking</string>
     <string name="credits_or_later">%1$s or later</string>
 </resources>
