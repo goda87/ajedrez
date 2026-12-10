@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.play.domain
 
+import com.goda87.ajedrez.chess.Side
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.StateFlow
 
@@ -14,8 +15,8 @@ public enum class CoachWarnings {
 }
 
 /**
- * How much the coach helps the active player in games against a bot (plan 3.3). Stored per profile; a profile that
- * never changed them gets [forChild] or [forAdult].
+ * How much the coach helps a player (plan 3.3): the active player against a bot, and each player with a profile in
+ * a two-player game. Stored per profile; a profile that never changed them gets [forChild] or [forAdult].
  */
 public data class CoachSettings(
     val enabled: Boolean,
@@ -36,6 +37,9 @@ public interface CoachSettingsRepository {
     public val settings: StateFlow<CoachSettings>
 
     public suspend fun save(settings: CoachSettings)
+
+    /** Any profile's settings (`ProfileId.value`), for the other player of a two-player game. */
+    public suspend fun settingsOf(profileId: String): CoachSettings
 }
 
 @Inject
@@ -47,5 +51,24 @@ public class ObserveCoachSettingsUseCase(private val repository: CoachSettingsRe
 public class UpdateCoachSettingsUseCase(private val repository: CoachSettingsRepository) {
     public suspend operator fun invoke(change: (CoachSettings) -> CoachSettings) {
         repository.save(change(repository.settings.value))
+    }
+}
+
+/**
+ * The sides the coach helps in [game], with each one's settings (only those with the coach on):
+ * - against a bot, the person's side, with the active player's settings ([active]);
+ * - in a two-player game, every side played by a profile, with that profile's settings. Guests get no coach.
+ */
+@Inject
+public class ResolveCoachedSidesUseCase(private val repository: CoachSettingsRepository) {
+    public suspend operator fun invoke(game: LocalGame, active: CoachSettings): Map<Side, CoachSettings> {
+        val sides = when (val opponent = game.opponent) {
+            is Opponent.Bot -> mapOf(opponent.humanSide to active)
+
+            Opponent.Human -> Side.entries.mapNotNull { side ->
+                game.players.profileOf(side)?.let { profile -> side to repository.settingsOf(profile) }
+            }.toMap()
+        }
+        return sides.filterValues { it.enabled }
     }
 }

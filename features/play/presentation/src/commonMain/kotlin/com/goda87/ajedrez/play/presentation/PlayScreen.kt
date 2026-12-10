@@ -351,7 +351,9 @@ private fun PlayScreenCoachWarningPreview() {
     val coach = CoachState(message = CoachMessage.Warning(MoveClass.BLUNDER, hanging), messageGame = game)
     AppTheme {
         PlayScreen(
-            local.toUiState(listOf(BotInfo("owl", 650))).withCoach(local, CoachSettings.forChild, coach),
+            local.toUiState(
+                listOf(BotInfo("owl", 650)),
+            ).withCoach(local, mapOf(Side.WHITE to CoachSettings.forChild), coach),
             PlayActions(),
         )
     }

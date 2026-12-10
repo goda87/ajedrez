@@ -14,12 +14,16 @@ import com.goda87.ajedrez.play.domain.CoachSettings
 import com.goda87.ajedrez.play.domain.CoachSettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 
+/** The active player's settings in [settings]; other profiles' in [byProfile] (children's defaults otherwise). */
 class FakeCoachSettings(initial: CoachSettings = CoachSettings.forAdult) : CoachSettingsRepository {
     override val settings = MutableStateFlow(initial)
+    val byProfile = mutableMapOf<String, CoachSettings>()
 
     override suspend fun save(settings: CoachSettings) {
         this.settings.value = settings
     }
+
+    override suspend fun settingsOf(profileId: String): CoachSettings = byProfile[profileId] ?: CoachSettings.forChild
 }
 
 /**

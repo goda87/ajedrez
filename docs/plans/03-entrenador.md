@@ -71,7 +71,9 @@ comérselo. ¿Puedes protegerlo o moverlo?"*
   - Las buenas jugadas reciben elogio, con el motivo si lo hay (desarrollo, horquilla…).
   - Personaje provisional: «Profe Peón» (círculo con inicial), hasta tener ilustraciones.
   - Probado en el emulador con Stockfish: 2. Aa6?? dispara el aviso «El peón rival puede capturar tu alfil en a6».
-  - Pendiente: el entrenador en la partida a dos, para cada jugador con perfil.
+- [x] También en la **partida a dos**: cada lado con perfil usa los ajustes de entrenador de ese perfil; los
+  invitados juegan sin él. Un aviso bloquea el tablero hasta que quien movió deshace o sigue
+  (`PHASE_LOG/2026-12-10_two-player-coach.md`). Probado en un Pixel 4.
 
 ### 3.4 Revisión de partida (`features/review`)
 - Lista de jugadas con iconos de clasificación, gráfico de evaluación, precisión de cada jugador.

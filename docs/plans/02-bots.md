@@ -45,10 +45,11 @@ public data class BotProfile(
 - [x] Medido: ver `PHASE_LOG/2026-12-08_engine-stockfish-and-kotlin-bots.md`.
 - [x] Web: **no** hace falta COOP/COEP. Usamos el build *single-threaded lite* de npm en un Web Worker propio,
       servido por nuestra web (la librería lo descargaba de un CDN de terceros y necesitaba SharedArrayBuffer).
-- [ ] Probar en un móvil Android real (tiempo de arranque y memoria). *(Hecho en emulador: arranque en frío
+- [x] Probar en un móvil Android real (tiempo de arranque y memoria). *(Pixel 4, Android 13, compilación release:
+      arranque en frío 0,24–0,31 s y ~65 MB en reposo; en debug, ~330 MB de PSS mientras Stockfish analiza. Antes, en emulador: arranque en frío
       0,6–0,9 s, ~33 MB en reposo y ~230 MB con Stockfish cargado (la red NNUE). La prueba encontró que el APK no
       llevaba los recursos de Compose y la app se cerraba al arrancar; corregido y vigilado en `run_pr_checks.sh`.
-      Detalle en `PHASE_LOG/2026-12-09_android-compose-resources.md`. Falta un móvil real de gama baja.)*
+      Detalle en `PHASE_LOG/2026-12-09_android-compose-resources.md`. Queda probar un móvil de gama baja.)*
 
 ### 2.2 `libs/engine`
 - [x] `ChessEngine`, `SearchLimits` (profundidad, nodos, tiempo), `EngineLine` (jugadas + `EngineScore`).

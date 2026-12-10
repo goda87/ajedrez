@@ -24,7 +24,9 @@ import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.PlayBotMoveUseCase
 import com.goda87.ajedrez.play.domain.PlayMoveUseCase
+import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.domain.RecordBotResultUseCase
+import com.goda87.ajedrez.play.domain.ResolveCoachedSidesUseCase
 import com.goda87.ajedrez.play.domain.SetRotateBoardUseCase
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
 import com.goda87.ajedrez.play.domain.UndoMoveUseCase
@@ -81,8 +83,11 @@ class PlayViewModelCoachTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel(game: Game = beforeBlunder): PlayViewModel {
-        repository.current.value = LocalGame(game, opponent = Opponent.Bot("owl", Side.BLACK))
+    private fun TestScope.viewModel(
+        game: Game = beforeBlunder,
+        local: LocalGame = LocalGame(game, opponent = Opponent.Bot("owl", Side.BLACK)),
+    ): PlayViewModel {
+        repository.current.value = local
         val vm = PlayViewModel(
             ObserveLocalGameUseCase(repository),
             ListBotsUseCase(bots),
@@ -94,6 +99,7 @@ class PlayViewModelCoachTest {
             SetRotateBoardUseCase(repository),
             RecordBotResultUseCase(repository, FakeBotResults()),
             ObserveCoachSettingsUseCase(coachSettings),
+            ResolveCoachedSidesUseCase(coachSettings),
             coachWith(engine),
             NoOpLogger,
         )
@@ -204,8 +210,69 @@ class PlayViewModelCoachTest {
     fun onceTheGameIsOverTheCoachInvitesToTheReviewInsteadOfOfferingHints() {
         val mate = listOf("f3", "e5", "g4", "Qh4#").fold(Game.new()) { g, m -> g.playSan(m) }
         val local = LocalGame(mate, opponent = Opponent.Bot("owl", Side.BLACK))
-        val coach = local.toUiState().withCoach(local, CoachSettings.forChild, CoachState()).coach
+        val coach = local.toUiState().withCoach(local, mapOf(Side.WHITE to CoachSettings.forChild), CoachState()).coach
         assertEquals(CoachMessage.GameOver, coach?.message)
         assertEquals(false, coach?.canAskHint)
+    }
+
+    /** Two players: Ana (a child, coach on by default) has white; black is [black]. */
+    private fun TestScope.twoPlayers(black: Players.() -> Players = { this }): PlayViewModel = viewModel(
+        local = LocalGame(
+            beforeBlunder,
+            opponent = Opponent.Human,
+            players = Players(white = "Ana", whiteProfile = "ana").black(),
+        ),
+    )
+
+    @Test
+    fun inATwoPlayerGameACoachedPlayersBlunderWaitsForThemBeforeTheOtherMoves() = runTest(dispatcher) {
+        val vm = twoPlayers()
+        advanceUntilIdle()
+        assertEquals(true, vm.state.value.coach?.canAskHint)
+        vm.onMove(blunder)
+        advanceUntilIdle()
+        assertIs<CoachMessage.Warning>(vm.state.value.coach?.message)
+        assertEquals(emptySet(), vm.state.value.board.movableSides, "black waits for Ana")
+
+        vm.onKeepMove()
+        advanceUntilIdle()
+        assertEquals(Side.entries.toSet(), vm.state.value.board.movableSides)
+        assertEquals(5, repository.current.value.game.moves.size)
+        assertEquals(false, vm.state.value.coach?.canAskHint, "the guest gets no hints")
+    }
+
+    @Test
+    fun inATwoPlayerGameTakingBackTheWarnedMoveUndoesOnlyThatMove() = runTest(dispatcher) {
+        val vm = twoPlayers()
+        vm.onMove(blunder)
+        advanceUntilIdle()
+        vm.onUndo()
+        advanceUntilIdle()
+        assertEquals(beforeBlunder.moves, repository.current.value.game.moves)
+        assertEquals(Side.entries.toSet(), vm.state.value.board.movableSides)
+    }
+
+    @Test
+    fun aGuestOrAPlayerWithTheCoachOffIsNotCoached() = runTest(dispatcher) {
+        coachSettings.byProfile["dad"] = CoachSettings.forAdult
+        val vm = twoPlayers { copy(black = "Dad", blackProfile = "dad") }
+        vm.onMove(requireNotNull(Move.parseUci("b1c3")))
+        advanceUntilIdle()
+        assertIs<CoachMessage.Praise>(vm.state.value.coach?.message)
+        // Whatever Dad plays, the coach says nothing to him: his coach is off.
+        vm.onMove(requireNotNull(Move.parseUci("a7a6")))
+        advanceUntilIdle()
+        assertEquals(6, repository.current.value.game.moves.size)
+        // Ana's praise stays until her next move; nothing is said about Dad's.
+        assertIs<CoachMessage.Praise>(vm.state.value.coach?.message)
+    }
+
+    @Test
+    fun withNoCoachedPlayerATwoPlayerGameHasNoCoach() = runTest(dispatcher) {
+        val vm = viewModel(local = LocalGame(beforeBlunder, opponent = Opponent.Human))
+        vm.onMove(blunder)
+        advanceUntilIdle()
+        assertNull(vm.state.value.coach)
+        assertEquals(Side.entries.toSet(), vm.state.value.board.movableSides)
     }
 }

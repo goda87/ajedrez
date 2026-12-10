@@ -71,6 +71,9 @@ internal class StoredCoachSettingsRepository(
         }
     }
 
+    override suspend fun settingsOf(profileId: String): CoachSettings =
+        withContext(ioDispatcher) { load(ProfileId(profileId)) }
+
     private fun load(owner: ProfileId?): CoachSettings {
         val stored = store.getString(owner.scopedKey(PlayKeys.COACH)) ?: return defaultFor(owner)
         return try {

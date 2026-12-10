@@ -65,4 +65,14 @@ class StoredCoachSettingsRepositoryTest {
         store.putString(ProfileId("ana").scopedKey(PlayKeys.COACH), "{nonsense")
         assertEquals(CoachSettings.forChild, repository().settings.value)
     }
+
+    @Test
+    fun anyProfilesSettingsCanBeReadForATwoPlayerGame() = runTest {
+        val custom = CoachSettings(enabled = true, warnings = CoachWarnings.NEVER)
+        repository().save(custom)
+        profiles.activeProfileId.value = ProfileId("dad")
+        val repository = repository()
+        assertEquals(custom, repository.settingsOf("ana"))
+        assertEquals(CoachSettings.forAdult, repository.settingsOf("dad"))
+    }
 }

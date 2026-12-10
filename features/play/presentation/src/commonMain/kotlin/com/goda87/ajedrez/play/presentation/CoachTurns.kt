@@ -1,6 +1,7 @@
 package com.goda87.ajedrez.play.presentation
 
 import com.goda87.ajedrez.chess.Game
+import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chess.Square
 import com.goda87.ajedrez.chessboard.ArrowKind
 import com.goda87.ajedrez.chessboard.BoardArrow
@@ -12,7 +13,6 @@ import com.goda87.ajedrez.coach.Threats
 import com.goda87.ajedrez.play.domain.CoachSettings
 import com.goda87.ajedrez.play.domain.CoachWarnings
 import com.goda87.ajedrez.play.domain.LocalGame
-import com.goda87.ajedrez.play.domain.Opponent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,8 +31,12 @@ internal data class CoachState(
     val reviewed: Game? = null,
 )
 
-/** The in-game coach's turns: review the person's move before the bot answers, warn, praise and hint. */
-internal class CoachTurns(private val coach: Coach, private val settings: StateFlow<CoachSettings>) {
+/**
+ * The in-game coach's turns: review a coached player's move (before the bot answers, or before the other player
+ * moves), warn, praise and hint. Which sides are coached, and how, comes in as `sides` (see
+ * `ResolveCoachedSidesUseCase`).
+ */
+internal class CoachTurns(private val coach: Coach) {
     private val _state = MutableStateFlow(CoachState())
     val state: StateFlow<CoachState> = _state.asStateFlow()
 
@@ -42,16 +46,15 @@ internal class CoachTurns(private val coach: Coach, private val settings: StateF
     }
 
     /**
-     * Reviews the person's last move if the coach is on and it was not reviewed yet. Returns whether the bot may
-     * answer now: `false` while a warning waits for the person.
+     * Reviews the last move if its side is coached and it was not reviewed yet. Returns whether the game may go on
+     * (the bot answer, the other player move): `false` while a warning waits for the mover.
      */
-    suspend fun reviewBeforeBot(local: LocalGame): Boolean {
-        val bot = local.opponent as? Opponent.Bot ?: return true
+    suspend fun reviewLastMove(local: LocalGame, sides: Map<Side, CoachSettings>): Boolean {
         val game = local.game
         val move = game.lastMove
         val before = game.positions.getOrNull(game.positions.size - 2)
-        val pending = settings.value.enabled && move != null && before != null &&
-            before.sideToMove == bot.humanSide && _state.value.reviewed !== game
+        val settings = before?.let { sides[it.sideToMove] }
+        val pending = settings != null && move != null && _state.value.reviewed !== game
         if (!pending) return true
         _state.update { it.copy(reviewing = true) }
         val review = try {
@@ -63,7 +66,7 @@ internal class CoachTurns(private val coach: Coach, private val settings: StateF
         } finally {
             _state.update { it.copy(reviewing = false, reviewed = game) }
         }
-        val warn = !game.isOver && review.verdict.classification in settings.value.warnings.classes
+        val warn = !game.isOver && review.verdict.classification in checkNotNull(settings).warnings.classes
         val message = if (warn) review.warning() else review.praise()
         _state.update { it.copy(message = message, messageGame = if (warn) game else null) }
         return !warn
@@ -72,10 +75,9 @@ internal class CoachTurns(private val coach: Coach, private val settings: StateF
     fun dismissWarning() = _state.update { it.copy(message = CoachMessage.Ready, messageGame = null) }
 
     /** Level 1 names the piece, 2 marks the square, 3 draws the arrow. */
-    suspend fun nextHint(local: LocalGame) {
+    suspend fun nextHint(local: LocalGame, sides: Map<Side, CoachSettings>) {
         val game = local.game
-        val humanSide = (local.opponent as? Opponent.Bot)?.humanSide
-        if (!settings.value.enabled || game.isOver || game.position.sideToMove != humanSide) return
+        if (game.isOver || game.position.sideToMove !in sides) return
         val current = (_state.value.message as? CoachMessage.Hint)?.takeIf { _state.value.messageGame === game }
         val move = current?.move ?: coach.bestMove(game.position)
         val piece = move?.let { game.position[it.from]?.type } ?: return
@@ -111,38 +113,47 @@ internal class CoachTurns(private val coach: Coach, private val settings: StateF
 }
 
 /** Adds the coach to a game against a bot: its panel, the hint and threat marks, and what a warning unlocks. */
-internal fun PlayUiState.withCoach(local: LocalGame, settings: CoachSettings, coach: CoachState): PlayUiState {
-    val bot = local.opponent as? Opponent.Bot
-    if (!settings.enabled || bot == null) return this
+internal fun PlayUiState.withCoach(
+    local: LocalGame,
+    sides: Map<Side, CoachSettings>,
+    coach: CoachState,
+): PlayUiState {
+    if (sides.isEmpty()) return this
     val game = local.game
     val warning = coach.message is CoachMessage.Warning
-    val personToMove = !game.isOver && game.position.sideToMove == bot.humanSide
+    val toMove = game.position.sideToMove.takeIf { !game.isOver && it in sides }
     val hint = coach.message as? CoachMessage.Hint
-    val threats = if (settings.showThreats && personToMove) {
-        Threats.against(game.position, bot.humanSide).map { BoardArrow(it.attacker, it.square, ArrowKind.THREAT) }
-    } else {
-        emptyList()
-    }
+    val threats = toMove?.takeIf {
+        sides.getValue(it).showThreats && !warning
+    }?.let { threatArrows(local, it) }.orEmpty()
     return copy(
         board = board.copy(
             arrows = board.arrows + threats + hint.arrows(),
             highlights = board.highlights + hint.squares(),
+            // "¿Seguro?" waits for the mover: nobody moves until they take the move back or keep it.
+            movableSides = if (warning) emptySet() else board.movableSides,
         ),
         // The bot waits for the person: they may take the move back, and the bot is not "thinking".
         canUndo = canUndo || warning,
         bot = if (warning) this.bot?.copy(mood = BotMood.WAITING) else this.bot,
         coach = CoachUi(
-            // Once the game is over, hints are pointless: the coach invites to the review instead.
-            message = if (game.isOver && (coach.message is CoachMessage.Ready || hint != null)) {
-                CoachMessage.GameOver
-            } else {
-                coach.message
-            },
-            canAskHint = personToMove && !coach.reviewing && (hint?.level ?: 0) < HintLevels.ARROW,
+            message = coach.messageFor(local),
+            canAskHint = toMove != null && !warning && !coach.reviewing && (hint?.level ?: 0) < HintLevels.ARROW,
             isReviewing = coach.reviewing,
         ),
     )
 }
+
+private fun threatArrows(local: LocalGame, side: Side): List<BoardArrow> =
+    Threats.against(local.game.position, side).map { BoardArrow(it.attacker, it.square, ArrowKind.THREAT) }
+
+/** Once the game is over, hints are pointless: the coach invites to the review instead. */
+private fun CoachState.messageFor(local: LocalGame): CoachMessage =
+    if (local.game.isOver && (message is CoachMessage.Ready || message is CoachMessage.Hint)) {
+        CoachMessage.GameOver
+    } else {
+        message
+    }
 
 private fun CoachMessage.Hint?.arrows(): List<BoardArrow> =
     if (this != null &&

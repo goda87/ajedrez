@@ -125,7 +125,7 @@
     <string name="coach_praise_good">Ben jugat!</string>
     <string name="coach_settings_link">Entrenador</string>
     <string name="coach_settings_title">Entrenador</string>
-    <string name="coach_settings_intro">El Profe Peó ajuda qui juga contra els bots. Cada jugador té la seva pròpia configuració.</string>
+    <string name="coach_settings_intro">El Profe Peó ajuda cada jugador: contra els bots i a les partides de dos (els convidats juguen sense entrenador). Cada jugador té la seva pròpia configuració.</string>
     <string name="coach_settings_enabled">Entrenador actiu</string>
     <string name="coach_settings_warnings">Preguntar «N’estàs segur?» després de</string>
     <string name="coach_settings_warnings_always">Qualsevol error</string>

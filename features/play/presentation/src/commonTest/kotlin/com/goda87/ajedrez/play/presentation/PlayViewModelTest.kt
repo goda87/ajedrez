@@ -20,6 +20,7 @@ import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.PlayBotMoveUseCase
 import com.goda87.ajedrez.play.domain.PlayMoveUseCase
 import com.goda87.ajedrez.play.domain.RecordBotResultUseCase
+import com.goda87.ajedrez.play.domain.ResolveCoachedSidesUseCase
 import com.goda87.ajedrez.play.domain.SetRotateBoardUseCase
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
 import com.goda87.ajedrez.play.domain.UndoMoveUseCase
@@ -88,6 +89,7 @@ class PlayViewModelTest {
         SetRotateBoardUseCase(repository),
         RecordBotResultUseCase(repository, results),
         ObserveCoachSettingsUseCase(coachSettings),
+        ResolveCoachedSidesUseCase(coachSettings),
         coachWith(engine),
         NoOpLogger,
     )

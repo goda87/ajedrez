@@ -29,3 +29,5 @@
 - The play screen's portrait layout **scrolls**, with the board as a full-width square. Squeezing the coach panel,
   the move list and the buttons into the screen height made them draw over the board, as seen on the Android
   emulator.
+
+> **Superseded by** `2026-12-10_two-player-coach.md` (the coach also runs in two-player games).
