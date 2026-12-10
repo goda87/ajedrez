@@ -38,8 +38,11 @@ public data class Players(
     val profiles: Set<String> get() = setOfNotNull(whiteProfile, blackProfile)
 }
 
-/** A finished or abandoned game kept in the archive. */
-public data class ArchivedGame(val game: Game, val players: Players = Players())
+/**
+ * A finished or abandoned game kept in the archive. [botSide]: the side a bot played, `null` in a game between people
+ * (and in games archived before it was recorded).
+ */
+public data class ArchivedGame(val game: Game, val players: Players = Players(), val botSide: Side? = null)
 
 /** The game as PGN, with the players' names; unknown names stay `?`, as the PGN standard asks. */
 public fun Game.toPgn(players: Players): String = toPgn(

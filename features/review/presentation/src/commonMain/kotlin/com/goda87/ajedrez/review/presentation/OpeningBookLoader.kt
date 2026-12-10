@@ -27,12 +27,16 @@ internal class OpeningBookLoader(
     private val mutex = Mutex()
     private var book: OpeningBook? = null
 
-    /** An empty book if the file cannot be read: a review without the opening's name is still a review. */
+    /**
+     * An empty book if the file cannot be read: a review without the opening's name is still a review. Only a book
+     * that loaded is kept, so the next review tries again.
+     */
     @OptIn(ExperimentalResourceApi::class)
     suspend fun book(): OpeningBook = mutex.withLock {
         book ?: try {
-            val tsv = Res.readBytes(OPENINGS).decodeToString()
-            withContext(dispatcher) { OpeningBook.parse(tsv) }
+            withContext(dispatcher) {
+                OpeningBook.parseYielding(Res.readBytes(OPENINGS).decodeToString())
+            }.also { book = it }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (
@@ -40,7 +44,7 @@ internal class OpeningBookLoader(
         ) {
             logger.error(TAG, "Could not read the opening names", error)
             OpeningBook.EMPTY
-        }.also { book = it }
+        }
     }
 
     private companion object {

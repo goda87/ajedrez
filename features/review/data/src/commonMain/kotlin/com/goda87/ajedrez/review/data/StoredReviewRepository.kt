@@ -82,10 +82,18 @@ internal class StoredReviewRepository(
                 analyses.remove(gameKey)
                 analyses[gameKey] = analysis.toDto()
                 while (analyses.size > MAX_ANALYSES) analyses.remove(analyses.keys.first())
-                store.putString(
-                    owner.scopedKey(ReviewKeys.ANALYSES),
-                    json.encodeToString<Map<String, StoredAnalysisDto>>(analyses),
-                )
+                // A cache: a write that fails (a full localStorage on the web) costs a second analysis later, never
+                // the analysis just made.
+                try {
+                    store.putString(
+                        owner.scopedKey(ReviewKeys.ANALYSES),
+                        json.encodeToString<Map<String, StoredAnalysisDto>>(analyses),
+                    )
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") error: Exception,
+                ) {
+                    logger.error(TAG, "Could not cache an analysis", error)
+                }
             }
         }
     }

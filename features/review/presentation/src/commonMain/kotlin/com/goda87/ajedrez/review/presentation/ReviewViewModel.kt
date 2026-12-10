@@ -54,8 +54,29 @@ internal class ReviewViewModel(
     fun open(gameKey: String) {
         if (openedKey == gameKey) return
         openedKey = gameKey
+        load(gameKey)
+    }
+
+    /** After [ReviewUiState.Error]: read the game again. */
+    fun onReload() {
+        openedKey?.let(::load)
+    }
+
+    /** After a failed analysis: let the engine try again. */
+    fun onRetryAnalysis() {
+        val game = model?.takeIf { it.analysisFailed }?.game ?: return
+        update { it.copy(analysisFailed = false, progress = 0f) }
+        viewModelScope.launch { analyse(game) }
+    }
+
+    private fun load(gameKey: String) {
+        _state.value = ReviewUiState.Loading
         viewModelScope.launch {
-            val game = attempt("find the game") { games.find(gameKey) }
+            val found = runCatchingLogged("find the game") { games.find(gameKey) }
+            val game = found.getOrElse {
+                _state.value = ReviewUiState.Error
+                return@launch
+            }
             if (game == null) {
                 _state.value = ReviewUiState.NotFound
                 return@launch
@@ -73,7 +94,7 @@ internal class ReviewViewModel(
     }
 
     private suspend fun analyse(game: ReviewableGame) {
-        attempt("analyse the game") {
+        runCatchingLogged("analyse the game") {
             analyseGame(game.key, game.game).collect { progress ->
                 update { current ->
                     when (progress) {
@@ -82,7 +103,7 @@ internal class ReviewViewModel(
                     }
                 }
             }
-        }
+        }.onFailure { update { it.copy(analysisFailed = true) } }
     }
 
     /** Ignored while retrying a moment: the board belongs to the retry. */
@@ -124,15 +145,19 @@ internal class ReviewViewModel(
         update { current -> current.copy(retry = null, ply = (current.retry?.index ?: (current.ply - 1)) + 1) }
     }
 
-    private suspend fun <T> attempt(what: String, block: suspend () -> T): T? = try {
-        block()
+    private suspend fun <T> attempt(what: String, block: suspend () -> T): T? =
+        runCatchingLogged(what, block).getOrNull()
+
+    /** Runs [block]; a failure is logged and returned, a cancellation goes on. */
+    private suspend fun <T> runCatchingLogged(what: String, block: suspend () -> T): Result<T> = try {
+        Result.success(block())
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (
         @Suppress("TooGenericExceptionCaught") error: Exception,
     ) {
         logger.error(TAG, "Could not $what", error)
-        null
+        Result.failure(error)
     }
 
     private companion object {

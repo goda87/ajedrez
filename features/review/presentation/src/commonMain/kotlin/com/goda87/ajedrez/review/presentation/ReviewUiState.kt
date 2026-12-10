@@ -22,6 +22,9 @@ internal sealed interface ReviewUiState {
 
     data object NotFound : ReviewUiState
 
+    /** The game could not be read. */
+    data object Error : ReviewUiState
+
     data class Ready(
         val white: String?,
         val black: String?,
@@ -43,6 +46,8 @@ internal sealed interface ReviewUiState {
         val evals: List<Float>,
         val moments: List<KeyMomentUi>,
         val retry: RetryUi?,
+        /** The engine could not go through the game: the moves can still be stepped through, and it can try again. */
+        val analysisFailed: Boolean = false,
     ) : ReviewUiState
 }
 
@@ -94,6 +99,7 @@ internal data class ReviewModel(
     val analysis: GameAnalysis? = null,
     val ply: Int = 0,
     val retry: Retry? = null,
+    val analysisFailed: Boolean = false,
 )
 
 /** Retrying the move [index]: [tried] is the last attempt, [status] how it went. */
@@ -108,14 +114,14 @@ internal fun ReviewModel.toUiState(): ReviewUiState.Ready {
     val chess = game.game
     val analysis = analysis?.takeIf { it.verdicts.size == chess.moves.size }
     val moments = analysis?.let { a ->
-        KeyMoments.of(a, game.players.humanSides).map { keyMoment(it, a) }
+        KeyMoments.of(a, game.humanSides).map { keyMoment(it, a) }
     }.orEmpty()
     return ReviewUiState.Ready(
         white = game.players.white,
         black = game.players.black,
         result = chess.result,
         opening = opening,
-        progress = progress.takeIf { analysis == null },
+        progress = progress.takeIf { analysis == null && !analysisFailed },
         whiteAccuracy = analysis?.accuracyOf(Side.WHITE)?.roundToInt(),
         blackAccuracy = analysis?.accuracyOf(Side.BLACK)?.roundToInt(),
         board = board(analysis),
@@ -148,6 +154,7 @@ internal fun ReviewModel.toUiState(): ReviewUiState.Ready {
                 )
             }
         },
+        analysisFailed = analysisFailed && analysis == null,
     )
 }
 
@@ -186,8 +193,13 @@ private fun ReviewModel.keyMoment(index: Int, analysis: GameAnalysis) = KeyMomen
     motif = motifOf(index, analysis),
 )
 
-/** What the coach says about a move: what went wrong for a slip, what went right otherwise. */
+/**
+ * What the coach says about a move: what went wrong for a slip, what went right otherwise. Only for the moves of the
+ * side the review looks through: the sentences talk to the mover ("tu caballo…"), and the opponent's knight is not
+ * the child's.
+ */
 private fun ReviewModel.motifOf(index: Int, analysis: GameAnalysis): Motif? {
+    if (mover(index) != game.perspective) return null
     val chess = game.game
     val verdict = analysis.verdicts[index]
     val motifs = Motifs.detect(

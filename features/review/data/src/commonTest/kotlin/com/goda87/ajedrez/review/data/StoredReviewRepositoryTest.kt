@@ -9,6 +9,7 @@ import com.goda87.ajedrez.logging.NoOpLogger
 import com.goda87.ajedrez.profiles.domain.ProfileId
 import com.goda87.ajedrez.profiles.domain.scopedKey
 import com.goda87.ajedrez.storage.InMemoryKeyValueStore
+import com.goda87.ajedrez.storage.KeyValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -81,5 +82,15 @@ class StoredReviewRepositoryTest {
         repository().save("game1", analysis)
         ReviewProfileData(store, StandardTestDispatcher(testScheduler)).deleteDataOf(ProfileId("ana"))
         assertNull(repository().cached("game1"))
+    }
+
+    @Test
+    fun aFullStoreOnlyCostsTheCache() = runTest {
+        val full = object : KeyValueStore by store {
+            override fun putString(key: String, value: String) = error("QuotaExceededError")
+        }
+        val repository = StoredReviewRepository(full, StandardTestDispatcher(testScheduler), NoOpLogger, profiles)
+        repository.save("game1", analysis)
+        assertNull(repository.cached("game1"))
     }
 }

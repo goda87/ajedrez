@@ -11,6 +11,7 @@ import com.goda87.ajedrez.engine.SearchLimits
 import com.goda87.ajedrez.play.domain.ArchivedGame
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.LocalGameRepository
+import com.goda87.ajedrez.profiles.domain.NicknameProblem
 import com.goda87.ajedrez.profiles.domain.PlayerProfile
 import com.goda87.ajedrez.profiles.domain.ProfileAvatar
 import com.goda87.ajedrez.profiles.domain.ProfileColor
@@ -18,6 +19,7 @@ import com.goda87.ajedrez.profiles.domain.ProfileDraft
 import com.goda87.ajedrez.profiles.domain.ProfileId
 import com.goda87.ajedrez.profiles.domain.ProfileKind
 import com.goda87.ajedrez.profiles.domain.ProfileRepository
+import com.goda87.ajedrez.profiles.domain.SaveProfileResult
 import com.goda87.ajedrez.review.domain.ReviewRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -44,7 +46,11 @@ class OneProfile : ProfileRepository {
     override val activeProfileId = MutableStateFlow<ProfileId?>(ProfileId("ana"))
     override val askingWhoPlays = MutableStateFlow(false)
 
-    override suspend fun add(draft: ProfileDraft): PlayerProfile = unused()
+    override suspend fun add(
+        draft: ProfileDraft,
+        problem: (List<PlayerProfile>) -> NicknameProblem?,
+        beforeFirst: suspend (ProfileId) -> Unit,
+    ): SaveProfileResult = unused()
 
     override suspend fun update(profile: PlayerProfile) = unused()
 
