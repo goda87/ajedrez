@@ -10,6 +10,7 @@
     <string name="credits_use_stockfish">The engine behind the bots</string>
     <string name="credits_use_stockfish_multiplatform">Runs Stockfish on every platform</string>
     <string name="credits_use_kchesslib">Chess rules and notation</string>
+    <string name="credits_use_openings">Opening names in the game review</string>
     <string name="credits_use_pieces">The pieces on the board</string>
     <string name="credits_use_kotlin">Language, coroutines and serialization</string>
     <string name="credits_use_compose">The user interface</string>

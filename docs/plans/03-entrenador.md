@@ -79,6 +79,18 @@ comérselo. ¿Puedes protegerlo o moverlo?"*
   posición en un mini-puzzle).
 - Nombre de la apertura (dataset CC0 de Lichess).
 - El análisis se ejecuta en segundo plano tras la partida con barra de progreso; resultados cacheados.
+- [x] Hecho en `features/review` (`PHASE_LOG/2026-12-10_game-review.md`).
+  - Se entra por «Revisar partida» al acabar una partida y por «Mis partidas» (icono de lista en la barra de Jugar).
+  - Lista de jugadas con insignias, gráfico de quién va ganando (se puede tocar), precisión de cada jugador,
+    nombre de la apertura y la explicación del entrenador para la jugada en el tablero, con flecha a la mejor.
+  - Momentos clave: los 3 peores errores de las personas (nunca los del bot). «Reintentar este momento» vale si el
+    motor da la jugada por excelente o mejor; si no, «Prueba otra vez» y «Ver la solución».
+  - El análisis se calcula al abrir la revisión, con barra de progreso, mientras ya se pueden recorrer las jugadas,
+    y se guarda por perfil (las 50 últimas). No se lanza solo al acabar la partida: competiría con el bot de la
+    partida siguiente por el único Stockfish.
+  - Aperturas: el dataset de Lichess (CC0) va en el APK (≈ 400 KB) y se lee la primera vez (≈ 1,2 s en escritorio).
+    Los nombres están en inglés.
+  - Medido en un Pixel 4: 40 jugadas (81 posiciones) analizadas en ≈ 13 s (criterio: < 30 s). Falta medir en web.
 
 ### 3.5 (Fase 7) Explicaciones con LLM
 Solo si las plantillas se quedan cortas: el backend recibe **solo** FEN + jugada + motivos detectados (ningún dato

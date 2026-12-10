@@ -22,6 +22,7 @@ import com.goda87.ajedrez.play.domain.BotInfo
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.domain.Players
+import com.goda87.ajedrez.play.domain.contentKey
 import com.goda87.ajedrez.play.presentation.resources.Res
 import com.goda87.ajedrez.play.presentation.resources.bot_owl_check
 import com.goda87.ajedrez.play.presentation.resources.bot_owl_name
@@ -121,5 +122,28 @@ class PlayScreenUiTest {
         val botChecks = listOf("f3", "e5", "a3", "Qh4+").fold(Game.new()) { g, m -> g.playSan(m) }
         local = LocalGame(botChecks, opponent = Opponent.Bot("owl", Side.BLACK))
         onNodeWithTag("bot_says").assertTextEquals(text(Res.string.bot_owl_check))
+    }
+
+    @Test
+    fun aFinishedGameCanBeReviewedAndTheGamesAreAlwaysAtHand() = runComposeUiTest {
+        var local by mutableStateOf(LocalGame())
+        val reviewed = mutableListOf<String>()
+        var listed = 0
+        setContent {
+            AppTheme {
+                PlayScreen(
+                    local.toUiState(),
+                    PlayActions(onReview = { reviewed += it }, onMyGames = { listed++ }),
+                )
+            }
+        }
+        onNodeWithTag("review_game").assertDoesNotExist()
+        onNodeWithTag("my_games").performClick()
+        assertEquals(1, listed)
+
+        val mate = listOf("f3", "e5", "g4", "Qh4#").fold(Game.new()) { g, m -> g.playSan(m) }
+        local = LocalGame(mate)
+        onNodeWithTag("review_game").performClick()
+        assertEquals(listOf(mate.contentKey), reviewed)
     }
 }

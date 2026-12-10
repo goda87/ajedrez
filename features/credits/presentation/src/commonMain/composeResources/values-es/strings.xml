@@ -10,6 +10,7 @@
     <string name="credits_use_stockfish">El motor que mueve a los bots</string>
     <string name="credits_use_stockfish_multiplatform">Ejecuta Stockfish en todas las plataformas</string>
     <string name="credits_use_kchesslib">Reglas del ajedrez y notación</string>
+    <string name="credits_use_openings">Nombres de las aperturas en la revisión de partidas</string>
     <string name="credits_use_pieces">Las piezas del tablero</string>
     <string name="credits_use_kotlin">Lenguaje, corrutinas y serialización</string>
     <string name="credits_use_compose">La interfaz</string>

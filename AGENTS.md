@@ -107,7 +107,8 @@ Project modules (✅ exists; the rest are planned — create them as their phase
 libs/chess ✅         Pure-Kotlin chess rules: Position, Move, FEN/SAN/PGN, legal moves, results. Also on the server.
 libs/chessboard ✅    Stateless Compose board: pieces, legal-move dots, drag/tap, arrows, highlights, promotion
 libs/engine ✅       ChessEngine interface, Stockfish adapter, Kotlin bots, bot profiles, win-probability
-libs/coach ✅        Move classification, tactical motif detectors, kid-friendly explanation templates
+libs/coach ✅        Move classification, tactical motif detectors, game analysis (pure Kotlin)
+libs/coachui ✅      The coach's face and voice in Compose: avatar, motif sentences, classification badges
 libs/api-contract   DTOs + routes + WebSocket messages shared by app and server (KMP incl. jvm)
 libs/api-client     Ktor client for the backend, on top of libs/network; enforces OnlineAccessGate
 libs/storage ✅      KeyValueStore + per-platform implementations, provided by each shell's graph factory
@@ -115,7 +116,7 @@ libs/parental       Parental PIN/password (hashed), ParentalGate, OnlineAccessGa
 features/play ✅      Local pass-and-play and games vs bots (tab "Jugar")
 features/profiles ✅  Local player profiles (several children per device): "¿Quién juega?", management, per-profile data
 features/credits ✅   Credits and third-party licenses (pure UI, reached from Ajustes)
-features/review     Post-game review with the coach
+features/review ✅    Post-game review with the coach: "Mis partidas", analysis, key moments, retries
 features/puzzles    Lichess puzzles + lessons
 features/account    Invitation redeem, family profiles, linked devices
 features/online     Club members, challenges, online games
@@ -140,7 +141,7 @@ tools/              JVM utilities: bot-arena calibration ✅, puzzle-pack builde
 |---|---|
 | `features/*/presentation` → own `domain` | ✅ |
 | `features/*/data` → own `domain`, `libs/*` | ✅ |
-| `features/*/domain` → anything but `kotlinx-*` and `libs/chess` | ❌ — domain is pure Kotlin (`libs/chess` is too) |
+| `features/*/domain` → anything but `kotlinx-*`, `libs/chess` and `libs/coach` | ❌ — domain is pure Kotlin (`libs/chess` and `libs/coach` are too) |
 | `features/A/*` → `features/B/presentation` | ❌ — share through B's `domain` or a contract in `libs/` |
 | `features/A/presentation` → `features/B/domain` | ⚠️ only when A genuinely consumes B's data; prefer a use case |
 | `features/A/data` → `features/profiles/domain` | ✅ to store data per profile (`scopedKey`, `ProfileDataOwner`) |

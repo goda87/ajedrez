@@ -16,17 +16,18 @@ import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.coach.Motifs
 import com.goda87.ajedrez.coach.MoveClass
 import com.goda87.ajedrez.coach.MoveContext
+import com.goda87.ajedrez.coachui.resources.Res as CoachRes
+import com.goda87.ajedrez.coachui.resources.coach_motif_hanging
+import com.goda87.ajedrez.coachui.resources.coach_their_knight
+import com.goda87.ajedrez.coachui.resources.coach_your_queen
 import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.play.domain.CoachSettings
 import com.goda87.ajedrez.play.domain.CoachWarnings
 import com.goda87.ajedrez.play.domain.LocalGame
 import com.goda87.ajedrez.play.domain.Opponent
 import com.goda87.ajedrez.play.presentation.resources.Res
-import com.goda87.ajedrez.play.presentation.resources.coach_motif_hanging
 import com.goda87.ajedrez.play.presentation.resources.coach_sure
-import com.goda87.ajedrez.play.presentation.resources.coach_their_knight
 import com.goda87.ajedrez.play.presentation.resources.coach_warning_blunder
-import com.goda87.ajedrez.play.presentation.resources.coach_your_queen
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
@@ -54,9 +55,9 @@ class CoachUiTest {
             .map { it.config[SemanticsProperties.Text].joinToString() }
         val expected = runBlocking {
             val sentence = getString(
-                Res.string.coach_motif_hanging,
-                getString(Res.string.coach_their_knight),
-                getString(Res.string.coach_your_queen),
+                CoachRes.string.coach_motif_hanging,
+                getString(CoachRes.string.coach_their_knight),
+                getString(CoachRes.string.coach_your_queen),
                 "e5",
             )
             listOf(

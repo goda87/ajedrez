@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.goda87.ajedrez.navigation.GameReviewLinks
 import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.navigation.SettingsLink
 import com.goda87.ajedrez.navigation.SubgraphContributor
@@ -32,12 +33,15 @@ public data object PlayRoute : NavKey
 
 @Inject
 @ContributesIntoSet(AppScope::class)
-internal class PlaySubgraph(topBarActions: Set<TopBarAction>) : SubgraphContributor {
+internal class PlaySubgraph(
+    topBarActions: Set<TopBarAction>,
+    private val reviewLinks: GameReviewLinks,
+) : SubgraphContributor {
     private val topBarActions = topBarActions.sortedBy(TopBarAction::order)
 
     context(scope: EntryProviderScope<NavKey>)
     override fun contribute(navigator: Navigator) {
-        scope.playScreen(navigator, topBarActions)
+        scope.playScreen(navigator, topBarActions, reviewLinks)
         scope.newGameScreen(navigator)
         scope.coachSettingsScreen(navigator)
     }

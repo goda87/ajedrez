@@ -15,7 +15,7 @@ kotlin {
             implementation(projects.features.profiles.domain)
             implementation(projects.libs.chessboard)
             // The in-game coach (plan 3.3): reviews, hints and threats come straight from the coach library.
-            implementation(projects.libs.coach)
+            implementation(projects.libs.coachui)
         }
         jvmTest.dependencies {
             implementation(libs.jetbrains.compose.ui.test)
