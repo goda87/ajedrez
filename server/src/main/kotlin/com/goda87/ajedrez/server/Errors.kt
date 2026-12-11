@@ -5,6 +5,8 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
@@ -30,12 +32,8 @@ internal fun Application.installErrors() {
             call.respond(HttpStatusCode.BadRequest, ApiError(ErrorCodes.BAD_REQUEST))
         }
         exception<Throwable> { call, cause ->
-            log.error(
-                "Unhandled error on {} {}",
-                call.request.local.method.value,
-                redactPath(call.request.local.uri),
-                cause,
-            )
+            // The path only: a query string may carry a secret (a WebSocket ticket, phase 5.3).
+            log.error("Unhandled error on {} {}", call.request.httpMethod.value, redactPath(call.request.path()), cause)
             call.respond(HttpStatusCode.InternalServerError, ApiError(ErrorCodes.INTERNAL))
         }
         status(HttpStatusCode.Unauthorized) { call, status ->

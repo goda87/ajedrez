@@ -3,12 +3,15 @@ package com.goda87.ajedrez.server
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.options
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.days
 
@@ -199,6 +202,82 @@ class ServerBaseTest {
             )
             val again = client.get(Paths.HEALTH) { header("X-Forwarded-For", "203.0.113.1") }
             assertEquals(HttpStatusCode.TooManyRequests, again.status)
+        }
+    }
+
+    @Test
+    fun behindAProxyOnlyTheAddressItAppendedCounts() {
+        TestServer(ServerConfig(behindProxy = true, limits = RateLimits(perMinute = 1))).run { client ->
+            // Cloudflare and Caddy append the real address to whatever the client sent.
+            client.get(Paths.HEALTH) { header("X-Forwarded-For", "198.51.100.1, 203.0.113.1") }
+            val spoofed = client.get(Paths.HEALTH) { header("X-Forwarded-For", "198.51.100.2, 203.0.113.1") }
+            assertEquals(HttpStatusCode.TooManyRequests, spoofed.status, "a made-up first address dodges nothing")
+        }
+    }
+
+    @Test
+    fun checksFailClosedOutsideSignedIn() {
+        val server = TestServer()
+        val owner = server.profile(Role.OWNER)
+        val club = server.club(owner)
+        server.run(extraRoutes = {
+            // Mistakes: no signedIn { } around them.
+            withRole(Role.OWNER) { get("/test/forgot-sign-in") { call.respond(HttpStatusCode.OK) } }
+            route("/test/forgot/{clubId}") {
+                inClub(ClubRole.MEMBER, server.dependencies) { get { call.respond(HttpStatusCode.OK) } }
+            }
+        }) { client ->
+            assertEquals(HttpStatusCode.Unauthorized, client.getAs("/test/forgot-sign-in").status)
+            assertEquals(HttpStatusCode.Unauthorized, client.getAs("/test/forgot/$club").status)
+        }
+    }
+
+    @Test
+    fun nestedChecksAnswerOnce() {
+        val server = TestServer()
+        val owner = server.profile(Role.OWNER)
+        val child = server.profile()
+        val club = server.club(owner)
+        server.join(club, child)
+        server.run(extraRoutes = {
+            signedIn {
+                route("/test/nested/{clubId}") {
+                    withRole(Role.PARENT, Role.OWNER) {
+                        inClub(ClubRole.CLUB_ADMIN, server.dependencies) { get { call.respond(HttpStatusCode.OK) } }
+                    }
+                }
+            }
+        }) { client ->
+            val refused = client.getAs("/test/nested/$club", server.token(child))
+            assertEquals(HttpStatusCode.Forbidden, refused.status)
+            assertEquals(ApiError(ErrorCodes.FORBIDDEN), refused.body())
+            assertEquals(HttpStatusCode.OK, client.getAs("/test/nested/$club", server.token(owner)).status)
+        }
+    }
+
+    @Test
+    fun onlyTheWebAppsOriginMayCallFromABrowser() {
+        val config = ServerConfig.fromEnvironment(mapOf("AJEDREZ_ALLOWED_ORIGINS" to "https://ajedrez.example/"))
+        TestServer(config).run { client ->
+            val allowed = client.options("/v1/me") {
+                header(HttpHeaders.Origin, "https://ajedrez.example")
+                header(HttpHeaders.AccessControlRequestMethod, "GET")
+                header(HttpHeaders.AccessControlRequestHeaders, "Authorization")
+            }
+            assertEquals("https://ajedrez.example", allowed.headers[HttpHeaders.AccessControlAllowOrigin])
+            val other = client.options("/v1/me") {
+                header(HttpHeaders.Origin, "https://evil.example")
+                header(HttpHeaders.AccessControlRequestMethod, "GET")
+            }
+            assertEquals(null, other.headers[HttpHeaders.AccessControlAllowOrigin])
+        }
+    }
+
+    @Test
+    fun aMisspelledOriginStopsTheServerFromStarting() {
+        assertEquals(AllowedOrigin("http", "localhost:8080"), AllowedOrigin.parse("http://localhost:8080"))
+        listOf("ajedrez.example", "https://ajedrez.example/app", "ftp://ajedrez.example").forEach {
+            assertFailsWith<IllegalArgumentException>(it) { AllowedOrigin.parse(it) }
         }
     }
 

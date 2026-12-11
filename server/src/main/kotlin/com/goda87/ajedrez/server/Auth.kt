@@ -2,8 +2,10 @@ package com.goda87.ajedrez.server
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
+import io.ktor.server.application.isHandled
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.AuthenticationChecked
 import io.ktor.server.auth.authenticate
@@ -72,7 +74,7 @@ internal class ClubCheckConfig {
 private val RoleCheck = createRouteScopedPlugin("RoleCheck", ::RoleCheckConfig) {
     val allowed = pluginConfig.allowed
     on(AuthenticationChecked) { call ->
-        val principal = call.principal<DevicePrincipal>() ?: return@on
+        val principal = call.signedInOrRefuse() ?: return@on
         if (principal.role !in allowed) call.respond(HttpStatusCode.Forbidden, ApiError(ErrorCodes.FORBIDDEN))
     }
 }
@@ -81,7 +83,7 @@ private val ClubCheck = createRouteScopedPlugin("ClubCheck", ::ClubCheckConfig) 
     val required = pluginConfig.required
     val dependencies = pluginConfig.database
     on(AuthenticationChecked) { call ->
-        val principal = call.principal<DevicePrincipal>() ?: return@on
+        val principal = call.signedInOrRefuse() ?: return@on
         val clubId = call.parameters["clubId"]
         val role = clubId?.let {
             withContext(Dispatchers.IO) { dependencies.clubRoleOf(principal, it) }
@@ -100,6 +102,17 @@ private val ClubCheck = createRouteScopedPlugin("ClubCheck", ::ClubCheckConfig) 
             }
         }
     }
+}
+
+/**
+ * The checks fail closed: used outside [signedIn] by mistake they refuse with 401 instead of letting the call
+ * through, and when an outer check already answered they do nothing.
+ */
+private suspend fun ApplicationCall.signedInOrRefuse(): DevicePrincipal? {
+    if (isHandled) return null
+    val principal = principal<DevicePrincipal>()
+    if (principal == null) respond(HttpStatusCode.Unauthorized, ApiError(ErrorCodes.UNAUTHORIZED))
+    return principal
 }
 
 private fun Route.transparentChild(name: String): Route = createChild(
