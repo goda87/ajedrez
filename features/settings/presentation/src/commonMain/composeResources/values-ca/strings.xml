@@ -8,4 +8,9 @@
     <string name="settings_theme_dark">Fosc</string>
     <string name="settings_about">Quant a</string>
     <string name="settings_version">Versió %1$s (%2$s)</string>
+    <string name="settings_parental">Control parental</string>
+    <string name="settings_offline_only">Només fora de línia</string>
+    <string name="settings_offline_only_hint">Sense connexió amb ningú: ni clubs ni partides en línia. Per canviar-ho cal el PIN d’una persona adulta.</string>
+    <string name="settings_create_pin">Crear el PIN</string>
+    <string name="settings_change_pin">Canviar el PIN</string>
 </resources>
