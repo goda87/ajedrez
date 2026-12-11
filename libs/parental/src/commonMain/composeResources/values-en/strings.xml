@@ -1,0 +1,21 @@
+<resources>
+    <string name="parental_title_online">Grown-ups only</string>
+    <string name="parental_title_link">External link</string>
+    <string name="parental_title_change">Change the PIN</string>
+    <string name="parental_reason_online">Changing “Offline only” needs a grown-up’s PIN.</string>
+    <string name="parental_reason_link">This link leaves the app. It needs a grown-up’s PIN.</string>
+    <string name="parental_reason_change">Type the current PIN, then the new one.</string>
+    <string name="parental_create">Create a PIN or password of at least 4 characters. Only the grown-up should know it.</string>
+    <string name="parental_pin">PIN or password</string>
+    <string name="parental_pin_again">Type it again</string>
+    <string name="parental_ok">OK</string>
+    <string name="parental_cancel">Cancel</string>
+    <string name="parental_forgot">I forgot the PIN</string>
+    <string name="parental_reset_question">The PIN will be deleted and the app will go back to “Offline only”. To play online again, this device will have to be linked again. Are you sure?</string>
+    <string name="parental_reset">Yes, delete the PIN</string>
+    <string name="parental_keep">No</string>
+    <string name="parental_error_wrong">Wrong PIN. %1$d tries left.</string>
+    <string name="parental_error_locked">Too many tries. Wait %1$s before trying again.</string>
+    <string name="parental_error_short">It needs at least 4 characters.</string>
+    <string name="parental_error_mismatch">They do not match. Type it the same way twice.</string>
+</resources>

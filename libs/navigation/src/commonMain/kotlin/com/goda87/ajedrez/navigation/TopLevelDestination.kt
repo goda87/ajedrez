@@ -14,6 +14,9 @@ import org.jetbrains.compose.resources.StringResource
  *
  * [label] is a [StringResource], resolved in composition: `getString()` is `suspend` and cannot run in a
  * `@Provides` function. Tabs are sorted by [order]; the lowest is the start destination.
+ *
+ * A tab with [requiresOnline] is not shown at all while the device is "solo offline" (ADR-0008). It must not be
+ * the start destination.
  */
 public data class TopLevelDestination(
     val route: NavKey,
@@ -21,4 +24,5 @@ public data class TopLevelDestination(
     val icon: ImageVector,
     val selectedIcon: ImageVector = icon,
     val order: Int,
+    val requiresOnline: Boolean = false,
 )

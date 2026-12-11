@@ -8,4 +8,9 @@
     <string name="settings_theme_dark">Oscuro</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_version">Versión %1$s (%2$s)</string>
+    <string name="settings_parental">Control parental</string>
+    <string name="settings_offline_only">Solo offline</string>
+    <string name="settings_offline_only_hint">Sin conexión con nadie: ni clubs ni partidas online. Para cambiarlo hace falta el PIN de una persona adulta.</string>
+    <string name="settings_create_pin">Crear el PIN</string>
+    <string name="settings_change_pin">Cambiar el PIN</string>
 </resources>

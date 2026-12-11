@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +31,11 @@ import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.settings.domain.ThemeMode
 import com.goda87.ajedrez.settings.presentation.resources.Res
 import com.goda87.ajedrez.settings.presentation.resources.settings_about
+import com.goda87.ajedrez.settings.presentation.resources.settings_change_pin
+import com.goda87.ajedrez.settings.presentation.resources.settings_create_pin
+import com.goda87.ajedrez.settings.presentation.resources.settings_offline_only
+import com.goda87.ajedrez.settings.presentation.resources.settings_offline_only_hint
+import com.goda87.ajedrez.settings.presentation.resources.settings_parental
 import com.goda87.ajedrez.settings.presentation.resources.settings_theme
 import com.goda87.ajedrez.settings.presentation.resources.settings_theme_dark
 import com.goda87.ajedrez.settings.presentation.resources.settings_theme_light
@@ -47,6 +54,10 @@ internal fun EntryProviderScope<NavKey>.settingsScreen(navigator: Navigator) {
             state = state,
             onThemeModeSelected = viewModel::onThemeModeSelected,
             onLinkClick = { navigator.navigate(it) },
+            parental = ParentalActions(
+                onOfflineOnlyChange = viewModel::onOfflineOnlyChange,
+                onChangePin = viewModel::onChangePin,
+            ),
         )
     }
 }
@@ -57,6 +68,7 @@ internal fun SettingsScreen(
     onThemeModeSelected: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
     onLinkClick: (NavKey) -> Unit = {},
+    parental: ParentalActions = ParentalActions(),
 ) {
     Scaffold(
         modifier = modifier,
@@ -70,6 +82,29 @@ internal fun SettingsScreen(
                     leadingContent = { Icon(link.icon, contentDescription = null) },
                 )
             }
+
+            SectionHeader(stringResource(Res.string.settings_parental))
+            ListItem(
+                modifier = Modifier
+                    .toggleable(
+                        value = state.offlineOnly,
+                        onValueChange = parental.onOfflineOnlyChange,
+                        role = Role.Switch,
+                    ).testTag("settings_offline_only"),
+                headlineContent = { Text(stringResource(Res.string.settings_offline_only)) },
+                supportingContent = { Text(stringResource(Res.string.settings_offline_only_hint)) },
+                trailingContent = { Switch(checked = state.offlineOnly, onCheckedChange = null) },
+            )
+            ListItem(
+                modifier = Modifier.clickable(onClick = parental.onChangePin).testTag("settings_pin"),
+                headlineContent = {
+                    Text(
+                        stringResource(
+                            if (state.pinSet) Res.string.settings_change_pin else Res.string.settings_create_pin,
+                        ),
+                    )
+                },
+            )
 
             SectionHeader(stringResource(Res.string.settings_theme))
             Column(Modifier.selectableGroup()) {
@@ -96,6 +131,12 @@ internal fun SettingsScreen(
         }
     }
 }
+
+/** The adult-only settings (ADR-0008); each asks for the PIN in the app-wide dialog before doing anything. */
+internal data class ParentalActions(
+    val onOfflineOnlyChange: (Boolean) -> Unit = {},
+    val onChangePin: () -> Unit = {},
+)
 
 @Composable
 private fun SectionHeader(text: String) {

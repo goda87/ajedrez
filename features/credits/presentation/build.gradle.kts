@@ -9,6 +9,9 @@ kotlin {
     configureTargets()
 
     sourceSets {
+        commonMain.dependencies {
+            implementation(projects.libs.parental)
+        }
         jvmTest.dependencies {
             implementation(libs.jetbrains.compose.ui.test)
             implementation(compose.desktop.currentOs)

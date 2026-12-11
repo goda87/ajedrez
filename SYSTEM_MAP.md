@@ -49,16 +49,15 @@ answers *what's next*.
 | `medals` | `domain`, `data`, `presentation` | "Mis medallas" (plan 4, motivation). Practice days per profile (`profile.<id>.medals.practice`, `StoredPracticeRepository`), recorded by puzzles and lessons through `RecordPracticeUseCase`; `PracticeStreak` (days in a row, one rest day allowed). `Medal` milestones decided by `MedalFacts` (lessons, puzzles, rating, practice). Opened from the Aprender and Problemas homes through `MedalsLink` (libs/navigation) |
 | `lessons` | `domain`, `data`, `presentation` | Tab "Aprender" (plan 4): 12 lessons in `LessonCatalog` (piece moves, values, check, mate, ladder mate, castling, en passant), each a list of `LessonStep(fen, goal, maxMoves)`. `StepRun` plays a step: one-move goals reject other moves; in multi-move steps the other side passes (`Position.passTurn`) unless in check, except in the mates, where its king fights back (`Opponent`). Stars by slips (`Stars`), best kept per profile (`profile.<id>.lessons.progress`). Texts in `LessonTexts.kt` (`lesson_<id>_title`, `lesson_<id>_<n>`) |
 | `puzzles` | `domain`, `data`, `presentation` | Tab "Problemas" (plan 4). `files/puzzles.tsv` (31k Lichess puzzles, CC0, built by `tools/puzzle-pack`) loaded once by `PuzzleBookLoader` (a `PuzzleBookSource`). `PuzzleAttempt` plays a puzzle (setup move first, any checkmate also solves), `PuzzleRating` (Glicko-2 without volatility, starts at 600), `PuzzlePicker` (near the rating, not seen lately), modes `PuzzleMode` daily / rated / theme / streak. Progress per profile (`profile.<id>.puzzles.progress`, `StoredPuzzleProgressRepository`, `PuzzlesProfileData`); `Today` gives the date. Screens: `PuzzlesRoute` (home) and `PuzzleRoute(mode, theme)` |
-| `credits` | `presentation` | "Créditos y licencias" (a `SettingsLink`): free-software notice, source-code URL (plain text until the parental gate exists), third-party credits (`Credits.kt`, keep in step with runtime deps) and the bundled license texts (`composeResources/files/licenses/`; the GPL copy must equal the root `LICENSE`, a test checks it) |
+| `credits` | `presentation` | "Créditos y licencias" (a `SettingsLink`): free-software notice, source-code link (opened through `ParentalGate`), third-party credits (`Credits.kt`, keep in step with runtime deps) and the bundled license texts (`composeResources/files/licenses/`; the GPL copy must equal the root `LICENSE`, a test checks it) |
 | `profiles` | `domain`, `data`, `presentation` | Local player profiles (nickname + piece avatar + colour + child/adult). `ProfileGate` (an `AppGate`): first-run "¡Hola!" form and "¿Quién juega?" when there are several. `ProfilesRoute` (from Ajustes): add/edit/reorder/delete (double confirmation), switch player (also `SwitchPlayerAction`, a `TopBarAction` in Jugar). Per-profile data: `ProfileId?.scopedKey()` + `ProfileDataOwner` set |
-| `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`, stored in `KeyValueStore`), contributed `SettingsLink`s, app version |
+| `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`, stored in `KeyValueStore`), "Control parental" (the "Solo offline" switch and create/change PIN, both through `ParentalGate`), contributed `SettingsLink`s, app version |
 
 ## Planned modules (not created yet)
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| `libs/parental` | 5.0 | Parental PIN, `ParentalGate`, `OnlineAccessGate` (offline-only by default, ADR-0008) |
-| `libs/api-contract`, `libs/api-client` | 5 | Shared DTOs/routes; Ktor client gated by `OnlineAccessGate` |
+| `libs/api-contract` | 5 | Shared DTOs/routes |
 | `features/account`, `features/online` | 5 | Invitations, profiles, devices; clubs, challenges, online games |
 | `server` | 5 | Ktor + SQLite backend, Docker (ADR-0007) |
 
@@ -77,6 +76,8 @@ answers *what's next*.
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |
 | `network` | `createHttpClient()`, `NetworkModule` (the app's `HttpClient`), `HttpError`, `AppJson`. Engine injected by the shell |
 | `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer`, `AppGate` (UI shown before the app, nested by `App()`), `SettingsLink` (a settings entry opening another feature's route), `TopBarAction` (a button another feature puts in a tab's top bar), `GameReviewLinks` (the review's routes, for play), `MedalsLink` |
+| `parental` | Parental control (ADR-0008), device-wide: `ParentalPin` (PBKDF2-HMAC-SHA256 + salt in `Pbkdf2.kt`, lock-out after 5 wrong tries), `OnlineAccessGate` / `OnlineAccess` ("Solo offline", closed on a new install), `ParentalGate` (`requestUnlock(reason)`, `changePin()`) drawn app-wide by `ParentalGateHost` (an `AppGate`), `ParentalResetListener` (online features sign out on "He olvidado el PIN"), `rememberExternalLinkOpener` (the only way to open an external link) |
+| `api-client` | The only way to the backend: `ApiClient.http` refuses every request with `OnlineDisabledException` while the gate is closed; `whileOnline { }` runs long-lived connections (WebSocket) and cancels them when it closes |
 | `designsystem` | `AppTheme` (colors, spacing), `AppTopBar`, `LinkCard`, `LoadingContent` / `ErrorContent` / `EmptyContent`, `common_*` strings. Re-exports Material 3 + icons |
 
 ## Tools (`tools/`)

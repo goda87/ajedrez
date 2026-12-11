@@ -1,0 +1,21 @@
+<resources>
+    <string name="parental_title_online">Només per a persones adultes</string>
+    <string name="parental_title_link">Enllaç extern</string>
+    <string name="parental_title_change">Canviar el PIN</string>
+    <string name="parental_reason_online">Per canviar «Només fora de línia» cal el PIN d’una persona adulta.</string>
+    <string name="parental_reason_link">Aquest enllaç surt de l’app. Cal el PIN d’una persona adulta.</string>
+    <string name="parental_reason_change">Escriu el PIN actual i després el nou.</string>
+    <string name="parental_create">Crea un PIN o una contrasenya d’almenys 4 caràcters. Només l’ha de saber la persona adulta.</string>
+    <string name="parental_pin">PIN o contrasenya</string>
+    <string name="parental_pin_again">Repeteix-lo</string>
+    <string name="parental_ok">D’acord</string>
+    <string name="parental_cancel">Cancel·la</string>
+    <string name="parental_forgot">He oblidat el PIN</string>
+    <string name="parental_reset_question">S’esborrarà el PIN i l’app tornarà a «Només fora de línia». Per tornar a jugar en línia caldrà vincular aquest dispositiu de nou. N’estàs segur?</string>
+    <string name="parental_reset">Sí, esborra el PIN</string>
+    <string name="parental_keep">No</string>
+    <string name="parental_error_wrong">PIN incorrecte. Et queden %1$d intents.</string>
+    <string name="parental_error_locked">Massa intents. Espera %1$s abans de tornar-ho a provar.</string>
+    <string name="parental_error_short">Ha de tenir almenys 4 caràcters.</string>
+    <string name="parental_error_mismatch">No coincideixen. Escriu-lo igual dues vegades.</string>
+</resources>

@@ -59,6 +59,7 @@ kotlin {
                 api(projects.features.settings.data)
                 api(projects.features.settings.domain)
                 api(projects.features.settings.presentation)
+                api(projects.libs.apiClient)
                 api(projects.libs.coach)
                 api(projects.libs.coachui)
                 api(projects.libs.coroutines)
@@ -68,6 +69,7 @@ kotlin {
                 api(projects.libs.logging)
                 api(projects.libs.navigation)
                 api(projects.libs.network)
+                api(projects.libs.parental)
                 api(projects.libs.storage)
                 api(libs.metrox.viewmodel.compose)
             }

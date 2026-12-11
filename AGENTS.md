@@ -113,9 +113,9 @@ libs/engine ✅       ChessEngine interface, Stockfish adapter, Kotlin bots, bot
 libs/coach ✅        Move classification, tactical motif detectors, game analysis (pure Kotlin)
 libs/coachui ✅      The coach's face and voice in Compose: avatar, motif sentences, classification badges
 libs/api-contract   DTOs + routes + WebSocket messages shared by app and server (KMP incl. jvm)
-libs/api-client     Ktor client for the backend, on top of libs/network; enforces OnlineAccessGate
+libs/api-client ✅  Ktor client for the backend, on top of libs/network; enforces OnlineAccessGate
 libs/storage ✅      KeyValueStore + per-platform implementations, provided by each shell's graph factory
-libs/parental       Parental PIN/password (hashed), ParentalGate, OnlineAccessGate — offline-only by default
+libs/parental ✅     Parental PIN/password (hashed), ParentalGate, OnlineAccessGate — offline-only by default
 features/play ✅      Local pass-and-play and games vs bots (tab "Jugar")
 features/profiles ✅  Local player profiles (several children per device): "¿Quién juega?", management, per-profile data
 features/credits ✅   Credits and third-party licenses (pure UI, reached from Ajustes)

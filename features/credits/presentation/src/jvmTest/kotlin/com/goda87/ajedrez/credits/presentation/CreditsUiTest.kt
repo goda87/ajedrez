@@ -26,6 +26,14 @@ class CreditsUiTest {
     }
 
     @Test
+    fun tappingTheSourceCodeAsksToOpenIt() = runComposeUiTest {
+        var asked = 0
+        setContent { AppTheme { CreditsScreen(onSourceClick = { asked++ }) } }
+        onNodeWithTag("source_code").performClick()
+        assertEquals(1, asked)
+    }
+
+    @Test
     fun licenseTextIsShown() = runComposeUiTest {
         setContent { AppTheme { LicenseTextScreen(License.APACHE_2_0) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("license_text")).fetchSemanticsNodes().isNotEmpty() }
