@@ -75,17 +75,17 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
 
 ## Tareas
 
-### 5.0 Control parental y "solo offline" (ADR-0008) — **antes de cualquier código online**
-- [ ] `libs/parental`: `ParentalPinRepository` (hash PBKDF2 + sal, bloqueo progresivo), `ParentalGate`
+### 5.0 Control parental y "solo offline" (ADR-0008) — **antes de cualquier código online** ✅
+- [x] `libs/parental`: `ParentalPin` (hash PBKDF2 + sal, bloqueo progresivo), `ParentalGate`
       (`suspend fun requestUnlock(reason): Boolean`), `OnlineAccessGate` (`StateFlow<Boolean>`, por defecto `false`).
-- [ ] Persistencia local del ajuste y del hash (misma solución que `settings`, fase 1).
-- [ ] Diálogo de PIN en `designsystem` (teclado numérico grande o contraseña), pantalla de crear/cambiar/olvidar PIN
-      en `features/settings`.
-- [ ] `TopLevelDestination.requiresOnline` en `libs/navigation`; el nav host filtra por `OnlineAccessGate`.
-- [ ] `libs/api-client`: plugin de Ktor que falla con `OnlineDisabledException` si el gate está cerrado; cierre del
-      WebSocket al cerrarse el gate.
-- [ ] Enlaces externos (créditos, privacidad) pasan por `ParentalGate`.
-- [ ] Tests: hash/verificación, bloqueo progresivo con reloj falso, api-client no hace peticiones con el gate
+- [x] Persistencia local del ajuste y del hash (misma solución que `settings`, fase 1).
+- [x] Diálogo de PIN (vive en `libs/parental`, dibujado por toda la app como `AppGate`), crear/cambiar/olvidar PIN
+      y el interruptor "Solo offline" en `features/settings`.
+- [x] `TopLevelDestination.requiresOnline` en `libs/navigation`; el nav host filtra por `OnlineAccessGate`.
+- [x] `libs/api-client`: plugin de Ktor que falla con `OnlineDisabledException` si el gate está cerrado; cierre del
+      WebSocket al cerrarse el gate (`ApiClient.whileOnline`).
+- [x] Enlaces externos (créditos, privacidad) pasan por `ParentalGate` (`rememberExternalLinkOpener`).
+- [x] Tests: hash/verificación, bloqueo progresivo con reloj falso, api-client no hace peticiones con el gate
       cerrado (`MockEngine` sin llamadas), restablecer PIN borra sesión y cierra el gate.
 
 ### 5.1 Servidor base
