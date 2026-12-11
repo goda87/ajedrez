@@ -88,12 +88,14 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
 - [x] Tests: hash/verificación, bloqueo progresivo con reloj falso, api-client no hace peticiones con el gate
       cerrado (`MockEngine` sin llamadas), restablecer PIN borra sesión y cierra el gate.
 
-### 5.1 Servidor base
-- [ ] Módulo `:server` (Ktor, Netty/CIO, ContentNegotiation, StatusPages, CallLogging, RateLimit, WebSockets).
-- [ ] SQLite (WAL) + migraciones; elegir Exposed vs SQLDelight (→ `PHASE_LOG`).
-- [ ] Auth por bearer token de dispositivo (hash SHA-256 en BD); plugin de autorización por rol/club.
-- [ ] Tests con `testApplication` de Ktor + SQLite en memoria.
-- [ ] `Dockerfile` (multi-stage, JRE 21 slim), `docker-compose.yml` local con Caddy.
+### 5.1 Servidor base ✅
+- [x] Módulo `:server` (Ktor CIO, ContentNegotiation, StatusPages, CallLogging, RateLimit, WebSockets, CORS).
+- [x] SQLite (WAL) + migraciones; **SQLDelight** (→ `PHASE_LOG/2026-12-11_server-base.md`).
+- [x] Auth por bearer token de dispositivo (hash SHA-256 en BD); autorización por rol (`withRole`) y por club
+      (`inClub`: fuera del club → 404).
+- [x] Tests con `testApplication` de Ktor + SQLite en memoria.
+- [x] `Dockerfile` (multi-stage, JRE 21), `docker-compose.yml` local con Caddy; CI construye la imagen y
+      comprueba el healthcheck.
 
 ### 5.2 Cuentas, clubs e invitaciones
 - [ ] Canje de invitación con consentimiento parental (versión de términos aceptada guardada).
