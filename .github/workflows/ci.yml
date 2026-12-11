@@ -46,6 +46,24 @@ jobs:
           path: '**/build/reports/tests/'
           retention-days: 7
 
+  server-image:
+    name: Server image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the server's Docker image
+        run: docker build -f server/Dockerfile -t ajedrez-server .
+      - name: Start it and wait for its healthcheck
+        run: |
+          docker run -d --name ajedrez -p 8080:8080 ajedrez-server
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs ajedrez
+          exit 1
+
   ios:
     name: iOS (link + tests)
     runs-on: macos-latest

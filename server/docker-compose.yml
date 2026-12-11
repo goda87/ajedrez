@@ -1,0 +1,35 @@
+# Local run behind Caddy, as in production (ADR-0007), from the repository root:
+#   docker compose -f server/docker-compose.yml up --build
+# then https://localhost/health (Caddy's own local certificate: the browser warns until you trust it).
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    environment:
+      AJEDREZ_BEHIND_PROXY: "true"
+      AJEDREZ_ALLOWED_ORIGINS: "http://localhost:8080"
+    volumes:
+      - server-data:/data
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - server
+    restart: unless-stopped
+
+volumes:
+  server-data:
+  caddy-data:
