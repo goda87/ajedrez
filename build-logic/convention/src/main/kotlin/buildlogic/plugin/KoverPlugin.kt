@@ -17,8 +17,12 @@ public class KoverPlugin : Plugin<Project> {
 
         configure<KoverProjectExtension> {
             merge {
-                // Container projects (`:apps`, `:features`, `:libs`) have no build script and no Kover.
-                allProjects { project -> project != project.rootProject && project.buildFile.exists() }
+                // Container projects (`:apps`, `:features`, `:libs`) have no build script and no Kover. The server
+                // ships on its own, and as a direct child of the root it is configured before the Android shell,
+                // which Kover's merge cannot hook into any more.
+                allProjects { project ->
+                    project != project.rootProject && project.buildFile.exists() && project.path != ":server"
+                }
                 createVariant("unitTest") {
                     add("debug", optional = true)
                     add("jvm", optional = true)

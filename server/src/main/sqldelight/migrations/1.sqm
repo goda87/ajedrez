@@ -1,0 +1,52 @@
+-- Phase 5.1: who someone is (account → profiles), how a device proves it (sessions), and the clubs that decide who
+-- sees whom (docs/SAFETY_PRIVACY.md). Times are epoch milliseconds. Ids are random UUIDs: never a count to guess.
+
+CREATE TABLE account (
+    id TEXT NOT NULL PRIMARY KEY,
+    -- Only a hash: the adult's email is for account recovery, never shown.
+    email_hash TEXT,
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE profile (
+    id TEXT NOT NULL PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    nickname TEXT NOT NULL,
+    -- From the app's closed catalogue: no photos.
+    avatar_id TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('OWNER', 'PARENT', 'CHILD')),
+    created_at INTEGER NOT NULL,
+    deleted_at INTEGER
+);
+
+CREATE INDEX profile_account ON profile(account_id);
+
+CREATE TABLE device_session (
+    id TEXT NOT NULL PRIMARY KEY,
+    profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    -- SHA-256 of the token: a copy of the database signs no one in.
+    token_hash TEXT NOT NULL UNIQUE,
+    platform TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    revoked_at INTEGER
+);
+
+CREATE INDEX device_session_profile ON device_session(profile_id);
+
+CREATE TABLE club (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_by TEXT NOT NULL REFERENCES profile(id),
+    created_at INTEGER NOT NULL
+);
+
+CREATE TABLE club_member (
+    club_id TEXT NOT NULL REFERENCES club(id) ON DELETE CASCADE,
+    profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('CLUB_ADMIN', 'MEMBER')),
+    joined_at INTEGER NOT NULL,
+    PRIMARY KEY (club_id, profile_id)
+);
+
+CREATE INDEX club_member_profile ON club_member(profile_id);

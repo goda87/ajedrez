@@ -1,0 +1,20 @@
+insertSession:
+INSERT INTO device_session(id, profile_id, token_hash, platform, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?);
+
+-- A session counts only while it is not revoked, was used after :unusedSince and its profile still exists.
+activeSession:
+SELECT s.id, s.profile_id, s.last_seen_at, p.account_id, p.role
+FROM device_session s JOIN profile p ON p.id = s.profile_id
+WHERE s.token_hash = :tokenHash
+  AND s.revoked_at IS NULL
+  AND s.last_seen_at > :unusedSince
+  AND p.deleted_at IS NULL;
+
+touchSession:
+UPDATE device_session SET last_seen_at = ? WHERE id = ?;
+
+revokeSession:
+UPDATE device_session SET revoked_at = :now WHERE id = :id AND revoked_at IS NULL;
+
+revokeSessionsOfProfile:
+UPDATE device_session SET revoked_at = :now WHERE profile_id = :profileId AND revoked_at IS NULL;

@@ -1,0 +1,16 @@
+package com.goda87.ajedrez.server
+
+/** A profile's role on the whole server (docs/SAFETY_PRIVACY.md). Stored by name. */
+enum class Role {
+    /** The administrator: creates clubs and invitations, can act in any club. */
+    OWNER,
+    PARENT,
+    CHILD,
+}
+
+/** A profile's role inside one club. */
+enum class ClubRole {
+    /** Generates the club's invitations and removes members. */
+    CLUB_ADMIN,
+    MEMBER,
+}

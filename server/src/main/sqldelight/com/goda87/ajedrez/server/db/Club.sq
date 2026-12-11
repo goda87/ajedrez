@@ -1,0 +1,11 @@
+insertClub:
+INSERT INTO club(id, name, created_by, created_at) VALUES (?, ?, ?, ?);
+
+insertMember:
+INSERT INTO club_member(club_id, profile_id, role, joined_at) VALUES (?, ?, ?, ?);
+
+memberRole:
+SELECT role FROM club_member WHERE club_id = :clubId AND profile_id = :profileId;
+
+clubExists:
+SELECT id FROM club WHERE id = ?;

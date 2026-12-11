@@ -71,3 +71,6 @@ include(":libs:network")
 include(":libs:storage")
 include(":tools:bot-arena")
 include(":tools:puzzle-pack")
+
+// The backend (phase 5, ADR-0007): a JVM application, never part of apps/app.
+include(":server")

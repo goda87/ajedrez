@@ -1,0 +1,11 @@
+insertAccount:
+INSERT INTO account(id, email_hash, created_at) VALUES (?, ?, ?);
+
+insertProfile:
+INSERT INTO profile(id, account_id, nickname, avatar_id, role, created_at) VALUES (?, ?, ?, ?, ?, ?);
+
+activeProfile:
+SELECT id, account_id, nickname, avatar_id, role FROM profile WHERE id = ? AND deleted_at IS NULL;
+
+deleteProfile:
+UPDATE profile SET deleted_at = ? WHERE id = ?;
