@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -29,13 +28,17 @@ import com.goda87.ajedrez.credits.presentation.resources.credits_title
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.navigation.Navigator
+import com.goda87.ajedrez.parental.ParentalGate
+import com.goda87.ajedrez.parental.rememberExternalLinkOpener
 import org.jetbrains.compose.resources.stringResource
 
-internal fun EntryProviderScope<NavKey>.creditsScreens(navigator: Navigator) {
+internal fun EntryProviderScope<NavKey>.creditsScreens(navigator: Navigator, gate: ParentalGate) {
     entry<CreditsRoute> {
+        val openLink = rememberExternalLinkOpener(gate)
         CreditsScreen(
             onBack = navigator::goBack,
             onLicenseClick = { navigator.navigate(LicenseTextRoute(it)) },
+            onSourceClick = { openLink(AppSource.URL) },
         )
     }
     entry<LicenseTextRoute> { route ->
@@ -43,15 +46,13 @@ internal fun EntryProviderScope<NavKey>.creditsScreens(navigator: Navigator) {
     }
 }
 
-/**
- * Static content, so no ViewModel. The source-code address is selectable text, not a link: external links must go
- * through the parental gate (ADR-0008), which does not exist yet.
- */
+/** Static content, so no ViewModel. The source-code link asks for the adult's PIN first (ADR-0008). */
 @Composable
 internal fun CreditsScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onLicenseClick: (License) -> Unit = {},
+    onSourceClick: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -67,8 +68,9 @@ internal fun CreditsScreen(
             }
             item {
                 ListItem(
+                    modifier = Modifier.clickable(onClick = onSourceClick).testTag("source_code"),
                     headlineContent = { Text(stringResource(Res.string.credits_source_code)) },
-                    supportingContent = { SelectionContainer { Text(AppSource.URL) } },
+                    supportingContent = { Text(AppSource.URL) },
                 )
             }
             item {

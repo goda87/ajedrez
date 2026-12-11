@@ -9,6 +9,7 @@ import com.goda87.ajedrez.credits.presentation.resources.credits_settings_link
 import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.navigation.SettingsLink
 import com.goda87.ajedrez.navigation.SubgraphContributor
+import com.goda87.ajedrez.parental.ParentalGate
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesIntoSet
@@ -31,10 +32,10 @@ public data class LicenseTextRoute(val license: License) : NavKey
 
 @Inject
 @ContributesIntoSet(AppScope::class)
-internal class CreditsSubgraph : SubgraphContributor {
+internal class CreditsSubgraph(private val gate: ParentalGate) : SubgraphContributor {
     context(scope: EntryProviderScope<NavKey>)
     override fun contribute(navigator: Navigator) {
-        scope.creditsScreens(navigator)
+        scope.creditsScreens(navigator, gate)
     }
 
     override val routeSerializers: SerializersModule = SerializersModule {
