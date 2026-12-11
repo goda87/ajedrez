@@ -16,6 +16,8 @@ public data class PuzzleProgress(
     val solved: Int = 0,
     val bestStreak: Int = 0,
     val daily: DailyPuzzle? = null,
+    /** The highest rating reached: a level once reached is kept (the level medals), even if the rating drops. */
+    val peakRating: Double = rating.rating,
 ) {
     public companion object {
         public const val RECENT: Int = 300
@@ -26,7 +28,8 @@ public data class PuzzleProgress(
 public interface PuzzleProgressRepository {
     public val progress: StateFlow<PuzzleProgress>
 
-    public suspend fun save(progress: PuzzleProgress)
+    /** Replaces the progress with [transform] of the active profile's current one. */
+    public suspend fun update(transform: (PuzzleProgress) -> PuzzleProgress)
 }
 
 /** Today's date where the device is, for the daily puzzle. */
@@ -94,38 +97,49 @@ public class ObservePuzzleProgressUseCase(private val repository: PuzzleProgress
 @Inject
 public class DailyPuzzleUseCase(private val repository: PuzzleProgressRepository, private val today: Today) {
     public suspend operator fun invoke(book: PuzzleBook, random: Random = Random): DailyPuzzle? {
-        val progress = repository.progress.value
         val date = today.date()
-        progress.daily?.takeIf { it.date == date && book.byId(it.puzzleId) != null }?.let { return it }
-        val puzzle = PuzzlePicker.near(book, progress.rating.rating.toInt(), progress.recent, random = random)
-            ?: return null
-        val daily = DailyPuzzle(date, puzzle.id)
-        repository.save(progress.copy(daily = daily))
+
+        fun chosenToday(progress: PuzzleProgress) =
+            progress.daily?.takeIf { it.date == date && book.byId(it.puzzleId) != null }
+        chosenToday(repository.progress.value)?.let { return it }
+        var daily: DailyPuzzle? = null
+        repository.update { progress ->
+            val chosen = chosenToday(progress)
+                ?: PuzzlePicker.near(book, progress.rating.rating.toInt(), progress.recent, random = random)
+                    ?.let { DailyPuzzle(date, it.id) }
+            daily = chosen
+            if (chosen == null) progress else progress.copy(daily = chosen)
+        }
         return daily
     }
 }
 
 /**
- * Records a finished puzzle. [Rated], [Theme] and [Daily] change the rating ([PuzzleAttempt.isClean] counts as
- * solved); a [Streak] only remembers the best streak, passed as [streak].
+ * Records how a puzzle went: at its first mistake (or when the answer is shown), and when it is finished. [Rated],
+ * [Theme] and [Daily] change the rating ([PuzzleAttempt.isClean] counts as solved) once per puzzle, the first time
+ * it is recorded: a miss stays a miss even if the child leaves and tries again, and the daily puzzle cannot be
+ * replayed for points. A [Streak] only remembers the best streak, passed as [streak]. A solved puzzle counts once;
+ * the daily one, once a day.
  */
 @Inject
 public class RecordPuzzleUseCase(private val repository: PuzzleProgressRepository) {
     public suspend operator fun invoke(attempt: PuzzleAttempt, mode: PuzzleMode, streak: Int = 0) {
-        val progress = repository.progress.value
         val puzzle = attempt.puzzle
         val rated = mode !is PuzzleMode.Streak
         val clean = attempt.isClean
-        repository.save(
+        repository.update { progress ->
+            val firstTime = puzzle.id !in progress.recent
+            val daily = progress.daily?.takeIf { mode == PuzzleMode.Daily && it.puzzleId == puzzle.id }
+            val dailyAgain = daily?.solved == true
+            val rating = if (rated && firstTime) progress.rating.after(puzzle.rating, clean) else progress.rating
             progress.copy(
-                rating = if (rated) progress.rating.after(puzzle.rating, clean) else progress.rating,
+                rating = rating,
+                peakRating = maxOf(progress.peakRating, rating.rating),
                 recent = (progress.recent - puzzle.id + puzzle.id).takeLast(PuzzleProgress.RECENT),
-                solved = progress.solved + if (attempt.isSolved) 1 else 0,
+                solved = progress.solved + if (attempt.isSolved && !dailyAgain) 1 else 0,
                 bestStreak = maxOf(progress.bestStreak, streak),
-                daily = progress.daily?.let { daily ->
-                    if (mode == PuzzleMode.Daily && daily.puzzleId == puzzle.id) daily.copy(solved = true) else daily
-                },
-            ),
-        )
+                daily = if (daily != null && attempt.isSolved) daily.copy(solved = true) else progress.daily,
+            )
+        }
     }
 }

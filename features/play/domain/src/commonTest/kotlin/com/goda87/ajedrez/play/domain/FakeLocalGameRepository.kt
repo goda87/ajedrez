@@ -7,8 +7,8 @@ class FakeLocalGameRepository(initial: LocalGame = LocalGame()) : LocalGameRepos
     override val current = MutableStateFlow(initial)
     val archive = mutableListOf<ArchivedGame>()
 
-    override suspend fun save(game: LocalGame) {
-        current.value = game
+    override suspend fun update(transform: (LocalGame) -> LocalGame) {
+        current.value = transform(current.value)
     }
 
     override suspend fun archived(): List<ArchivedGame> = archive.toList()

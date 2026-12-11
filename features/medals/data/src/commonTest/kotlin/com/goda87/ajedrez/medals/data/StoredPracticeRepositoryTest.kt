@@ -1,6 +1,7 @@
 package com.goda87.ajedrez.medals.data
 
 import com.goda87.ajedrez.logging.NoOpLogger
+import com.goda87.ajedrez.medals.domain.PracticeStreak
 import com.goda87.ajedrez.profiles.domain.ProfileId
 import com.goda87.ajedrez.profiles.domain.scopedKey
 import com.goda87.ajedrez.storage.InMemoryKeyValueStore
@@ -10,7 +11,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 class StoredPracticeRepositoryTest {
     private val store = InMemoryKeyValueStore()
@@ -43,5 +46,15 @@ class StoredPracticeRepositoryTest {
         repository().record(LocalDate(2026, 12, 1))
         MedalsProfileData(store, StandardTestDispatcher(testScheduler)).deleteDataOf(ProfileId("ana"))
         assertEquals(emptyList(), repository().days.value)
+    }
+
+    @Test
+    fun oldDaysAreKeptSoTheBestStreakStays() = runTest {
+        val repository = repository()
+        val start = LocalDate(2020, 1, 1)
+        repeat(30) { repository.record(start.plus(it, DateTimeUnit.DAY)) }
+        // Years of practising every third day afterwards.
+        repeat(400) { repository.record(start.plus(40 + it * 3, DateTimeUnit.DAY)) }
+        assertEquals(30, PracticeStreak.best(repository().days.value))
     }
 }

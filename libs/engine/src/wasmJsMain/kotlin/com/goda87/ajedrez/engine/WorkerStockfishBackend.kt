@@ -25,12 +25,22 @@ import kotlinx.coroutines.channels.Channel
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 public class WorkerStockfishBackend : UciBackend {
-    private val lines = Channel<String>(Channel.UNLIMITED)
+    private var lines = Channel<String>(Channel.UNLIMITED)
     private var worker: JsAny? = null
 
     private suspend fun worker(): JsAny = worker ?: startWorker(WORKER_URL.toJsString()).also { started ->
+        val output = Channel<String>(Channel.UNLIMITED)
+        lines = output
         worker = started
-        onWorkerLine(started) { line -> lines.trySend(line.toString()) }
+        onWorkerLine(started) { line -> output.trySend(line.toString()) }
+        // A worker that cannot load (a missing file) or that crashes never answers again: fail the search that waits
+        // for it, so the caller falls back (the bots have a Kotlin move, the coach goes quiet), and start a new
+        // worker next time instead of waiting for ever.
+        onWorkerError(started) { message ->
+            if (worker === started) worker = null
+            terminate(started)
+            output.close(IllegalStateException("The Stockfish worker failed: $message"))
+        }
         post(started, "uci")
         readUntil { it == "uciok" }
     }
@@ -80,6 +90,17 @@ private external fun startWorker(url: JsString): JsAny
 }""",
 )
 private external fun onWorkerLine(worker: JsAny, onLine: (JsString) -> Unit)
+
+@JsFun(
+    """(worker, onError) => {
+  worker.onerror = (e) => { e.preventDefault(); onError(String((e && e.message) || 'error')); };
+  worker.onmessageerror = () => onError('unreadable message');
+}""",
+)
+private external fun onWorkerError(worker: JsAny, onError: (JsString) -> Unit)
+
+@JsFun("(worker) => worker.terminate()")
+private external fun terminate(worker: JsAny)
 
 @JsFun("(worker, line) => worker.postMessage(line)")
 private external fun postLine(worker: JsAny, line: JsString)

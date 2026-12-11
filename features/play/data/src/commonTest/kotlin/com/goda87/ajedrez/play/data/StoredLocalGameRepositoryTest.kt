@@ -47,7 +47,7 @@ class StoredLocalGameRepositoryTest {
     @Test
     fun currentGameSurvivesARestart() = runTest {
         val saved = LocalGame(game("e4", "e5", "Nf3"), rotateBoard = false)
-        repository().save(saved)
+        repository().update { saved }
         assertEquals(saved, repository().current.value)
     }
 
@@ -57,7 +57,7 @@ class StoredLocalGameRepositoryTest {
         val repository = repository()
         val saved = LocalGame(game("e4"))
         // Runs up to the switch to the IO dispatcher, then gets cancelled before the write is dispatched.
-        val saving = launch(start = CoroutineStart.UNDISPATCHED) { repository.save(saved) }
+        val saving = launch(start = CoroutineStart.UNDISPATCHED) { repository.update { saved } }
         saving.cancel()
         advanceUntilIdle()
         assertEquals(saved, repository().current.value)
@@ -70,7 +70,7 @@ class StoredLocalGameRepositoryTest {
             opponent = Opponent.Bot("owl", Side.BLACK),
             countedOutcome = BotOutcome.LOSS,
         )
-        repository().save(saved)
+        repository().update { saved }
         assertEquals(saved, repository().current.value)
     }
 
@@ -84,7 +84,7 @@ class StoredLocalGameRepositoryTest {
     fun manualResultsAndCustomStartsAreRestored() = runTest {
         val start = Position.fromFen("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1")
         val resigned = LocalGame(Game.new(start).playSan("e4").resign(Side.BLACK))
-        repository().save(resigned)
+        repository().update { resigned }
         val restored = repository().current.value
         assertEquals(GameResult.Resignation(Side.WHITE), restored.game.result)
         assertEquals(start, restored.game.initialPosition)
@@ -101,7 +101,7 @@ class StoredLocalGameRepositoryTest {
     @Test
     fun playersNamesAreKeptWithTheCurrentGameAndInTheArchive() = runTest {
         val players = Players(white = "Ana", black = "Leo")
-        repository().save(LocalGame(game("e4"), players = players))
+        repository().update { LocalGame(game("e4"), players = players) }
         assertEquals(players, repository().current.value.players)
         repository().archive(ArchivedGame(game("d4"), players))
         assertEquals(listOf(players), repository().archived().map { it.players })
@@ -143,11 +143,29 @@ class StoredLocalGameRepositoryTest {
     }
 
     @Test
+    fun aMoveRacingASwitchOfProfileIsPlayedOnTheNewProfilesGame() = runTest {
+        profiles.activeProfileId.value = ProfileId("ana")
+        repository().update { LocalGame(game("e4")) }
+        profiles.activeProfileId.value = ProfileId("leo")
+        repository().update { LocalGame(game("d4")) }
+        profiles.activeProfileId.value = ProfileId("ana")
+        val repository = repository()
+        runCurrent()
+        profiles.activeProfileId.value = ProfileId("leo")
+        // The switch is already reading Leo's game when the move arrives.
+        launch { repository.update { it.copy(game = it.game.playSan("Nf6")) } }
+        runCurrent()
+        assertEquals(listOf("d4", "Nf6"), repository.current.value.game.sanMoves)
+        profiles.activeProfileId.value = ProfileId("ana")
+        assertEquals(listOf("e4"), repository().current.value.game.sanMoves)
+    }
+
+    @Test
     fun eachProfileHasItsOwnGameAndArchive() = runTest {
         profiles.activeProfileId.value = ProfileId("ana")
         val repository = repository()
         val anas = LocalGame(game("e4"))
-        repository.save(anas)
+        repository.update { anas }
         repository.archive(ArchivedGame(game("d4")))
 
         profiles.activeProfileId.value = ProfileId("leo")
@@ -155,7 +173,7 @@ class StoredLocalGameRepositoryTest {
         assertEquals(LocalGame(), repository.current.value)
         assertEquals(emptyList(), repository.archived())
         val leos = LocalGame(game("c4"))
-        repository.save(leos)
+        repository.update { leos }
 
         profiles.activeProfileId.value = ProfileId("ana")
         runCurrent()
@@ -169,7 +187,7 @@ class StoredLocalGameRepositoryTest {
     @Test
     fun theFirstProfileAdoptsTheGamePlayedBeforeProfilesAndDeletingItDeletesItsGames() = runTest {
         val legacy = LocalGame(game("e4", "e5"))
-        repository().save(legacy)
+        repository().update { legacy }
         repository().archive(ArchivedGame(game("d4")))
         val data = PlayProfileData(store, StandardTestDispatcher(testScheduler))
         val ana = ProfileId("ana")

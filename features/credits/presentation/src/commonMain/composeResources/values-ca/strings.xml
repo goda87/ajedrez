@@ -17,6 +17,7 @@
     <string name="credits_use_compose">La interfície</string>
     <string name="credits_use_androidx">Navegació i cicle de vida de les pantalles</string>
     <string name="credits_use_metro">Injecció de dependències</string>
+    <string name="credits_use_js_joda">Dates a la versió web</string>
     <string name="credits_use_ktor">Xarxa</string>
     <string name="credits_or_later">%1$s o posterior</string>
 </resources>

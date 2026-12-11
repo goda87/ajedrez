@@ -3,6 +3,7 @@ package com.goda87.ajedrez.credits.presentation
 import com.goda87.ajedrez.credits.presentation.resources.Res
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_androidx
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_compose
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_js_joda
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_kchesslib
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_kotlin
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_ktor
@@ -19,6 +20,9 @@ public enum class License(internal val title: String, internal val textPath: Str
     GPL_3_0("GNU GPL 3.0", "files/licenses/GPL-3.0.txt"),
     APACHE_2_0("Apache 2.0", "files/licenses/Apache-2.0.txt"),
     CC0_1_0("CC0 1.0", "files/licenses/CC0-1.0.txt"),
+
+    /** BSD texts carry their copyright holders: one file per work. */
+    BSD_3_CLAUSE_JS_JODA("BSD 3-Clause", "files/licenses/BSD-3-Clause-js-joda.txt"),
 }
 
 internal data class Credit(
@@ -59,6 +63,13 @@ internal val credits: List<Credit> = listOf(
     Credit("AndroidX", "Google", Res.string.credits_use_androidx, License.APACHE_2_0),
     Credit("Metro", "Zac Sweers", Res.string.credits_use_metro, License.APACHE_2_0),
     Credit("Ktor", "JetBrains", Res.string.credits_use_ktor, License.APACHE_2_0),
+    // Comes with kotlinx-datetime on the web (wasmJs) only.
+    Credit(
+        "js-joda",
+        "Philipp Thürwächter & Pattrick Hüper",
+        Res.string.credits_use_js_joda,
+        License.BSD_3_CLAUSE_JS_JODA,
+    ),
 )
 
 /** Where anyone who received the app can get its complete source (GPL-3.0, section 6). */

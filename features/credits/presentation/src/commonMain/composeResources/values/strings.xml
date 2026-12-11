@@ -17,6 +17,7 @@
     <string name="credits_use_compose">La interfaz</string>
     <string name="credits_use_androidx">Navegación y ciclo de vida de las pantallas</string>
     <string name="credits_use_metro">Inyección de dependencias</string>
+    <string name="credits_use_js_joda">Fechas en la versión web</string>
     <string name="credits_use_ktor">Red</string>
     <string name="credits_or_later">%1$s o posterior</string>
 </resources>

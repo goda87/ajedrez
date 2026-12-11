@@ -38,8 +38,11 @@ public data class Players(
     val profiles: Set<String> get() = setOfNotNull(whiteProfile, blackProfile)
 }
 
-/** A finished or abandoned game kept in the archive. */
-public data class ArchivedGame(val game: Game, val players: Players = Players())
+/**
+ * A finished or abandoned game kept in the archive. [botSide]: the side a bot played, `null` in a game between people
+ * (and in games archived before it was recorded).
+ */
+public data class ArchivedGame(val game: Game, val players: Players = Players(), val botSide: Side? = null)
 
 /** The game as PGN, with the players' names; unknown names stay `?`, as the PGN standard asks. */
 public fun Game.toPgn(players: Players): String = toPgn(
@@ -64,7 +67,12 @@ public interface LocalGameRepository {
     /** The current game; a fresh one if nothing was saved. */
     public val current: StateFlow<LocalGame>
 
-    public suspend fun save(game: LocalGame)
+    /**
+     * Replaces the current game with [transform] of it. The transform sees the game of the profile it is saved for:
+     * a switch of profile in between cannot send one child's game to another. Returning the same instance saves
+     * nothing.
+     */
+    public suspend fun update(transform: (LocalGame) -> LocalGame)
 
     /** The active profile's finished or abandoned games, most recent first. */
     public suspend fun archived(): List<ArchivedGame>

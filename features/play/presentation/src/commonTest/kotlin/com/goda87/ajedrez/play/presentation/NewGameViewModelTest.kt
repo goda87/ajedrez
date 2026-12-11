@@ -19,6 +19,7 @@ import com.goda87.ajedrez.play.domain.ObserveLocalGameUseCase
 import com.goda87.ajedrez.play.domain.Players
 import com.goda87.ajedrez.play.domain.StartNewGameUseCase
 import com.goda87.ajedrez.play.domain.UpdateCoachSettingsUseCase
+import com.goda87.ajedrez.profiles.domain.NicknameProblem
 import com.goda87.ajedrez.profiles.domain.ObserveActiveProfileUseCase
 import com.goda87.ajedrez.profiles.domain.ObserveProfilesUseCase
 import com.goda87.ajedrez.profiles.domain.PlayerProfile
@@ -28,6 +29,7 @@ import com.goda87.ajedrez.profiles.domain.ProfileDraft
 import com.goda87.ajedrez.profiles.domain.ProfileId
 import com.goda87.ajedrez.profiles.domain.ProfileKind
 import com.goda87.ajedrez.profiles.domain.ProfileRepository
+import com.goda87.ajedrez.profiles.domain.SaveProfileResult
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -45,8 +47,8 @@ class NewGameViewModelTest {
     private val games = object : LocalGameRepository {
         override val current = MutableStateFlow(LocalGame())
 
-        override suspend fun save(game: LocalGame) {
-            current.value = game
+        override suspend fun update(transform: (LocalGame) -> LocalGame) {
+            current.value = transform(current.value)
         }
 
         override suspend fun archived(): List<ArchivedGame> = emptyList()
@@ -158,7 +160,11 @@ class NewGameViewModelTest {
         override val activeProfileId = MutableStateFlow(initial.firstOrNull()?.id)
         override val askingWhoPlays = MutableStateFlow(false)
 
-        override suspend fun add(draft: ProfileDraft): PlayerProfile = error("not used")
+        override suspend fun add(
+            draft: ProfileDraft,
+            problem: (List<PlayerProfile>) -> NicknameProblem?,
+            beforeFirst: suspend (ProfileId) -> Unit,
+        ): SaveProfileResult = error("not used")
 
         override suspend fun update(profile: PlayerProfile) = Unit
 

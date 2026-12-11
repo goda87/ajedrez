@@ -50,8 +50,9 @@ public class AnalyseGameUseCase(
         val analysis = analyzer.analyse(game, settings) { done, total ->
             trySend(AnalysisProgress.Running(done, total))
         }
-        repository.save(gameKey, analysis)
+        // The result first: whatever happens to the cache, the analysis just made is shown.
         send(AnalysisProgress.Done(analysis))
+        repository.save(gameKey, analysis)
     }
 }
 

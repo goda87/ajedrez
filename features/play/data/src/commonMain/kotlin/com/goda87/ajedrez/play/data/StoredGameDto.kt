@@ -25,6 +25,8 @@ internal data class StoredGameDto(
     /** The players' profile ids; absent for guests, bots and games saved before they were recorded. */
     val whiteProfile: String? = null,
     val blackProfile: String? = null,
+    /** In the archive, the `Side` name a bot played; absent between people and in games archived before. */
+    val botSide: String? = null,
 )
 
 @Serializable
@@ -70,9 +72,11 @@ internal fun ArchivedGame.toDto(): StoredGameDto = game.toDto().copy(
     black = players.black,
     whiteProfile = players.whiteProfile,
     blackProfile = players.blackProfile,
+    botSide = botSide?.name,
 )
 
-internal fun StoredGameDto.toArchivedGame(): ArchivedGame = ArchivedGame(toGame(), players)
+internal fun StoredGameDto.toArchivedGame(): ArchivedGame =
+    ArchivedGame(toGame(), players, Side.entries.firstOrNull { it.name == botSide })
 
 private val StoredGameDto.players: Players get() = Players(white, black, whiteProfile, blackProfile)
 

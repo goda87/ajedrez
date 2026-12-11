@@ -50,6 +50,8 @@ internal sealed interface LessonUiState {
         val stars: Int? = null,
         /** The lesson after this one, if any. */
         val nextLessonId: String? = null,
+        /** Moves were made in this step, so starting it again changes something (and costs a slip). */
+        val canRestart: Boolean = false,
     ) : LessonUiState
 }
 
@@ -121,9 +123,10 @@ internal class LessonViewModel(
         if (status == LessonStatus.STEP_DONE) startStep(stepIndex + 1)
     }
 
+    /** Only with moves on the board: a fresh board has nothing to restart, and must not cost a star. */
     fun onRestartStep() {
         val current = run ?: return
-        if (status == LessonStatus.FINISHED || status == LessonStatus.STEP_DONE) return
+        if (status == LessonStatus.FINISHED || status == LessonStatus.STEP_DONE || current.moves == 0) return
         slips++
         run = StepRun(current.step)
         lastMove = null
@@ -176,6 +179,7 @@ internal class LessonViewModel(
             status = status,
             stars = Stars.of(slips).takeIf { status == LessonStatus.FINISHED },
             nextLessonId = LessonCatalog.lessons.getOrNull(index + 1)?.id,
+            canRestart = playing && run.moves > 0,
         )
     }
 

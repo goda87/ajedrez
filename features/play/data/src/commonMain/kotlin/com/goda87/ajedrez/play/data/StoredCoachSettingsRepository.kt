@@ -64,10 +64,11 @@ internal class StoredCoachSettingsRepository(
 
     override suspend fun save(settings: CoachSettings) {
         val owner = profiles.activeProfileId.value
-        _settings.value = settings
         val dto = StoredCoachSettingsDto(settings.enabled, settings.warnings.name, settings.showThreats)
+        // Stored before it is published: whoever reacts to the new value with settingsOf() must read it too.
         withContext(ioDispatcher + NonCancellable) {
             store.putString(owner.scopedKey(PlayKeys.COACH), json.encodeToString(dto))
+            _settings.value = settings
         }
     }
 
@@ -91,9 +92,16 @@ internal class StoredCoachSettingsRepository(
         }
     }
 
+    /** A deleted profile plays on as a guest would: without the coach. */
     private fun defaultFor(owner: ProfileId?): CoachSettings {
-        val kind = profiles.profiles.value.firstOrNull { it.id == owner }?.kind
-        return if (kind == ProfileKind.ADULT) CoachSettings.forAdult else CoachSettings.forChild
+        val known = profiles.profiles.value
+        val profile = known.firstOrNull { it.id == owner }
+        return when {
+            owner == null && known.isEmpty() -> CoachSettings.forChild
+            profile == null -> CoachSettings.forAdult
+            profile.kind == ProfileKind.ADULT -> CoachSettings.forAdult
+            else -> CoachSettings.forChild
+        }
     }
 
     private companion object {

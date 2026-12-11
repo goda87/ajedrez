@@ -102,7 +102,8 @@ internal fun LessonScreen(
 private fun PlayingContent(state: LessonUiState.Playing, actions: LessonActions, modifier: Modifier) {
     BoxWithConstraints(modifier.padding(AppTheme.spacing.m)) {
         val spacing = Arrangement.spacedBy(AppTheme.spacing.m)
-        if (maxWidth > maxHeight) {
+        // Side by side only if the text keeps a readable width next to a full-height board.
+        if (maxWidth - maxHeight >= LessonStyle.PANEL_MIN_WIDTH) {
             val boardSide = maxHeight
             Row(horizontalArrangement = spacing) {
                 ChessBoard(state.board, onMove = actions.onMove, modifier = Modifier.width(boardSide))
@@ -185,8 +186,10 @@ private fun Buttons(state: LessonUiState.Playing, actions: LessonActions) {
         }
 
         else -> {
-            TextButton(onClick = actions.onRestart, modifier = Modifier.testTag("lesson_restart")) {
-                Text(stringResource(Res.string.lessons_restart))
+            if (state.canRestart) {
+                TextButton(onClick = actions.onRestart, modifier = Modifier.testTag("lesson_restart")) {
+                    Text(stringResource(Res.string.lessons_restart))
+                }
             }
         }
     }
@@ -194,6 +197,9 @@ private fun Buttons(state: LessonUiState.Playing, actions: LessonActions) {
 
 private object LessonStyle {
     val BIG_STAR = 40.dp
+
+    /** Below this, the text and its buttons go above the board instead of beside it. */
+    val PANEL_MIN_WIDTH = 240.dp
 }
 
 @Preview

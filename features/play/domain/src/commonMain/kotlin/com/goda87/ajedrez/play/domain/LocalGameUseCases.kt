@@ -1,6 +1,7 @@
 package com.goda87.ajedrez.play.domain
 
 import com.goda87.ajedrez.chess.Game
+import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Move
 import com.goda87.ajedrez.chess.Side
 import dev.zacsweers.metro.Inject
@@ -16,12 +17,12 @@ public class ObserveLocalGameUseCase(private val repository: LocalGameRepository
 @Inject
 public class PlayMoveUseCase(private val repository: LocalGameRepository) {
     public suspend operator fun invoke(move: Move): Boolean {
-        val current = repository.current.value
-        if (current.game.position.sideToMove !in current.humanSides || !current.game.position.isLegal(move)) {
-            return false
+        var played = false
+        repository.update { current ->
+            played = current.game.position.sideToMove in current.humanSides && current.game.position.isLegal(move)
+            if (played) current.copy(game = current.game.play(move)) else current
         }
-        repository.save(current.copy(game = current.game.play(move)))
-        return true
+        return played
     }
 }
 
@@ -39,10 +40,12 @@ public class PlayBotMoveUseCase(
         val opponent = before.opponent
         if (opponent !is Opponent.Bot || !before.isBotTurn) return false
         val move = bots.chooseMove(opponent.botId, before.game)
-        val now = repository.current.value
-        val stillValid = now.game === before.game && now.game.position.isLegal(move)
-        if (stillValid) repository.save(now.copy(game = now.game.play(move)))
-        return stillValid
+        var played = false
+        repository.update { now ->
+            played = now.game === before.game && now.game.position.isLegal(move)
+            if (played) now.copy(game = now.game.play(move)) else now
+        }
+        return played
     }
 }
 
@@ -53,16 +56,21 @@ public class PlayBotMoveUseCase(
 @Inject
 public class UndoMoveUseCase(private val repository: LocalGameRepository) {
     public suspend operator fun invoke() {
-        val current = repository.current.value
-        var game = current.game
-        val wasOver = game.isOver
-        game = game.undo()
-        val opponent = current.opponent
-        if (!wasOver && opponent is Opponent.Bot) {
-            // Back to a position where the person moves, unless that would go past the start.
-            while (game.moves.isNotEmpty() && game.position.sideToMove == opponent.botSide) game = game.undo()
+        repository.update { current ->
+            var game = current.game
+            // Undoing a resignation only reopens the game. A mate, stalemate or automatic draw is undone like any
+            // move: otherwise, after the bot's mating move, the bot would be to move and would simply play it again.
+            val declared = game.result.let {
+                it is GameResult.Resignation || it is GameResult.Timeout || it == GameResult.Agreement
+            }
+            game = game.undo()
+            val opponent = current.opponent
+            if (!declared && opponent is Opponent.Bot) {
+                // Back to a position where the person moves, unless that would go past the start.
+                while (game.moves.isNotEmpty() && game.position.sideToMove == opponent.botSide) game = game.undo()
+            }
+            current.copy(game = game)
         }
-        repository.save(current.copy(game = game))
     }
 }
 
@@ -78,21 +86,28 @@ public enum class GameEnding {
 @Inject
 public class EndGameUseCase(private val repository: LocalGameRepository) {
     public suspend operator fun invoke(ending: GameEnding) {
-        val current = repository.current.value
-        if (current.game.isOver) return
-        val opponent = current.opponent
-        val ended = when (ending) {
-            GameEnding.RESIGNATION -> {
-                val loser = if (opponent is Opponent.Bot) opponent.humanSide else current.game.position.sideToMove
-                current.game.resign(loser)
-            }
+        repository.update { current ->
+            val opponent = current.opponent
+            val ended = when {
+                current.game.isOver -> {
+                    null
+                }
 
-            GameEnding.DRAW_BY_AGREEMENT -> {
-                if (opponent is Opponent.Bot) return
-                current.game.agreeDraw()
+                ending == GameEnding.RESIGNATION -> {
+                    val loser = if (opponent is Opponent.Bot) opponent.humanSide else current.game.position.sideToMove
+                    current.game.resign(loser)
+                }
+
+                opponent is Opponent.Bot -> {
+                    null
+                }
+
+                else -> {
+                    current.game.agreeDraw()
+                }
             }
+            if (ended == null) current else current.copy(game = ended)
         }
-        repository.save(current.copy(game = ended))
     }
 }
 
@@ -117,7 +132,10 @@ public sealed interface NewGameChoice {
 public class StartNewGameUseCase(private val repository: LocalGameRepository) {
     public suspend operator fun invoke(choice: NewGameChoice = NewGameChoice.PassAndPlay(), random: Random = Random) {
         val current = repository.current.value
-        if (current.game.moves.isNotEmpty()) repository.archive(ArchivedGame(current.game, current.players))
+        if (current.game.moves.isNotEmpty()) {
+            val botSide = (current.opponent as? Opponent.Bot)?.botSide
+            repository.archive(ArchivedGame(current.game, current.players, botSide))
+        }
         val (opponent, players) = when (choice) {
             is NewGameChoice.PassAndPlay -> {
                 Opponent.Human to choice.players
@@ -133,16 +151,16 @@ public class StartNewGameUseCase(private val repository: LocalGameRepository) {
                 Opponent.Bot(choice.botId, human.opposite) to players
             }
         }
-        repository.save(
-            LocalGame(game = Game.new(), rotateBoard = current.rotateBoard, opponent = opponent, players = players),
-        )
+        repository.update { now ->
+            LocalGame(game = Game.new(), rotateBoard = now.rotateBoard, opponent = opponent, players = players)
+        }
     }
 }
 
 @Inject
 public class SetRotateBoardUseCase(private val repository: LocalGameRepository) {
     public suspend operator fun invoke(rotate: Boolean) {
-        repository.save(repository.current.value.copy(rotateBoard = rotate))
+        repository.update { it.copy(rotateBoard = rotate) }
     }
 }
 

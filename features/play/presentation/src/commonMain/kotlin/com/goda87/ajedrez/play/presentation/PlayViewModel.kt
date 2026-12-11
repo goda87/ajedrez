@@ -156,6 +156,7 @@ internal class PlayViewModel(
                 opponent.humanSide,
                 humanName = players.of(opponent.humanSide),
                 botName = players.of(opponent.botSide),
+                humanProfile = players.profileOf(opponent.humanSide),
             )
         }
     }

@@ -13,8 +13,10 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -27,8 +29,8 @@ import kotlinx.datetime.LocalDate
 class FakeLessonProgress : LessonProgressRepository {
     override val progress = MutableStateFlow(LessonProgress())
 
-    override suspend fun save(progress: LessonProgress) {
-        this.progress.value = progress
+    override suspend fun update(transform: (LessonProgress) -> LessonProgress) {
+        progress.value = transform(progress.value)
     }
 }
 
@@ -85,16 +87,33 @@ class LessonViewModelTest {
     }
 
     @Test
-    fun mistakesAndRestartsCostStars() = runTest(dispatcher) {
+    fun aMistakeCostsAStar() = runTest(dispatcher) {
         val vm = opened("values")
         vm.onMove(move("d5c6"))
         assertEquals(LessonStatus.WRONG, vm.playing.status)
-        vm.onRestartStep()
+        assertFalse(vm.playing.canRestart, "a one-move step has nothing to restart")
         vm.onRestartStep()
         vm.onMove(move("d5e6"))
         advanceUntilIdle()
-        assertEquals(1, vm.playing.stars)
-        assertEquals(1, progress.progress.value.stars["values"])
+        assertEquals(2, vm.playing.stars)
+        assertEquals(2, progress.progress.value.stars["values"])
+    }
+
+    @Test
+    fun onlyARestartWithMovesOnTheBoardCostsAStar() = runTest(dispatcher) {
+        val vm = opened("rook")
+        assertFalse(vm.playing.canRestart)
+        vm.onRestartStep()
+        vm.onRestartStep()
+        vm.onMove(move("d1d6"))
+        assertTrue(vm.playing.canRestart)
+        vm.onRestartStep()
+        assertFalse(vm.playing.canRestart)
+        listOf("d1d6", "d6g6", "g6g2").forEach { vm.onMove(move(it)) }
+        vm.onNextStep()
+        listOf("e1e4", "e4b4", "b4b7", "b7b2").forEach { vm.onMove(move(it)) }
+        advanceUntilIdle()
+        assertEquals(2, vm.playing.stars, "one restart, one star")
     }
 
     @Test

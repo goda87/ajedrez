@@ -8,6 +8,7 @@ import com.goda87.ajedrez.chess.Square
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +50,24 @@ class LessonTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun noStepStartsInCheck() {
+        // A check on the board would leave only the moves that answer it, and the lesson could not teach its point.
+        LessonCatalog.lessons.forEach { lesson ->
+            lesson.steps.forEachIndexed { index, step ->
+                assertFalse(step.position.isCheck, "${lesson.id} step ${index + 1}")
+            }
+        }
+    }
+
+    @Test
+    fun theValuesLessonOffersAChoiceAndOnlyTheQueenIsRight() {
+        val step = assertNotNull(LessonCatalog.byId("values")).steps.single()
+        assertTrue(step.position.isLegal(move("d5c6")), "the knight can be taken too")
+        assertEquals(StepOutcome.WRONG, StepRun(step).play(move("d5c6")).second)
+        assertEquals(StepOutcome.DONE, StepRun(step).play(move("d5e6")).second)
     }
 
     @Test
@@ -114,8 +133,8 @@ class LessonTest {
         val repository = object : LessonProgressRepository {
             override val progress = MutableStateFlow(LessonProgress())
 
-            override suspend fun save(progress: LessonProgress) {
-                this.progress.value = progress
+            override suspend fun update(transform: (LessonProgress) -> LessonProgress) {
+                progress.value = transform(progress.value)
             }
         }
         val finish = FinishLessonUseCase(repository)

@@ -18,7 +18,7 @@ import kotlinx.serialization.modules.subclass
 @Serializable
 public data object GamesRoute : NavKey
 
-/** The review of one game, named by its `contentKey`. */
+/** The review of one game, named by its `ReviewableGame.id` (or, from "Jugar", its `contentKey`). */
 @Serializable
 public data class ReviewRoute(val gameKey: String) : NavKey
 

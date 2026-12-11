@@ -83,6 +83,7 @@ internal sealed interface GamesUiState {
 
 /** [white]/[black]: the names, `null` for a guest. */
 internal data class GameItemUi(
+    /** The game's `ReviewableGame.id`, which opens its review. */
     val key: String,
     val white: String?,
     val black: String?,
@@ -111,7 +112,7 @@ internal class GamesViewModel(
             _state.value = try {
                 val items = games.all().map { game ->
                     GameItemUi(
-                        key = game.key,
+                        key = game.id,
                         white = game.players.white,
                         black = game.players.black,
                         result = game.game.result,

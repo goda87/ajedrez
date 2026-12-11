@@ -33,9 +33,7 @@ import androidx.navigation3.runtime.NavKey
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.component.LinkCard
 import com.goda87.ajedrez.designsystem.theme.AppTheme
-import com.goda87.ajedrez.medals.domain.ObservePracticeUseCase
-import com.goda87.ajedrez.medals.domain.PracticeClock
-import com.goda87.ajedrez.medals.domain.PracticeStreak
+import com.goda87.ajedrez.medals.domain.ObservePracticeStreakUseCase
 import com.goda87.ajedrez.navigation.MedalsLink
 import com.goda87.ajedrez.navigation.Navigator
 import com.goda87.ajedrez.puzzles.domain.ObservePuzzleProgressUseCase
@@ -67,7 +65,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 internal fun EntryProviderScope<NavKey>.puzzlesHomeScreen(navigator: Navigator, medalsLink: MedalsLink) {
@@ -97,26 +94,24 @@ internal data class PuzzlesHomeUiState(
 @ContributesIntoMap(AppScope::class)
 internal class PuzzlesHomeViewModel(
     observeProgress: ObservePuzzleProgressUseCase,
-    observePractice: ObservePracticeUseCase,
+    observeStreak: ObservePracticeStreakUseCase,
     private val today: Today,
-    private val practiceClock: PracticeClock,
 ) : ViewModel() {
     private val progress = observeProgress()
-    private val practice = observePractice()
 
-    val state: StateFlow<PuzzlesHomeUiState> = combine(progress, practice, ::toUiState)
+    val state: StateFlow<PuzzlesHomeUiState> = combine(progress, observeStreak(), ::toUiState)
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            toUiState(progress.value, practice.value),
+            toUiState(progress.value, observeStreak.now()),
         )
 
-    private fun toUiState(progress: PuzzleProgress, days: List<LocalDate>) = PuzzlesHomeUiState(
+    private fun toUiState(progress: PuzzleProgress, streak: Int) = PuzzlesHomeUiState(
         rating = progress.rating.rating.roundToInt(),
         solved = progress.solved,
         bestStreak = progress.bestStreak,
         dailyDone = progress.daily?.let { it.solved && it.date == today.date() } == true,
-        practiceStreak = PracticeStreak.current(days, practiceClock.today()),
+        practiceStreak = streak,
     )
 
     private companion object {

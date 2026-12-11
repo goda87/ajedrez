@@ -16,6 +16,9 @@
     <string name="review_title">Game review</string>
     <string name="review_not_found">I cannot find this game. It may no longer be saved.</string>
     <string name="review_analysing">Going through the game move by move…</string>
+    <string name="review_analysis_failed">I couldn't go through the game. You can still step through the moves.</string>
+    <string name="review_analysis_retry">Try again</string>
+    <string name="review_error">I couldn't open this game.</string>
     <string name="review_accuracy">%1$s accuracy: %2$d%</string>
     <string name="review_opening">Opening: %1$s</string>
     <string name="review_start">Starting position. Use the arrows or tap a move to go through the game.</string>

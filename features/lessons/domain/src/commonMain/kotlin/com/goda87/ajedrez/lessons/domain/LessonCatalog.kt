@@ -42,7 +42,7 @@ public object LessonCatalog {
         ),
         Lesson(
             "values",
-            listOf(LessonStep("4k3/8/2n1q3/3P4/8/8/8/4K3 w - - 0 1", LessonGoal.Capture(square("e6")))),
+            listOf(LessonStep("4k3/8/2n1q3/3P4/8/8/8/K7 w - - 0 1", LessonGoal.Capture(square("e6")))),
         ),
         Lesson(
             "check",

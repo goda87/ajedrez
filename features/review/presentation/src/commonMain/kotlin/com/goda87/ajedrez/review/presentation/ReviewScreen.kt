@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,6 +64,7 @@ import com.goda87.ajedrez.coachui.label
 import com.goda87.ajedrez.coachui.motifText
 import com.goda87.ajedrez.designsystem.component.AppTopBar
 import com.goda87.ajedrez.designsystem.component.EmptyContent
+import com.goda87.ajedrez.designsystem.component.ErrorContent
 import com.goda87.ajedrez.designsystem.component.LoadingContent
 import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.navigation.Navigator
@@ -71,8 +73,11 @@ import com.goda87.ajedrez.review.domain.Opening
 import com.goda87.ajedrez.review.presentation.resources.Res
 import com.goda87.ajedrez.review.presentation.resources.review_accuracy
 import com.goda87.ajedrez.review.presentation.resources.review_analysing
+import com.goda87.ajedrez.review.presentation.resources.review_analysis_failed
+import com.goda87.ajedrez.review.presentation.resources.review_analysis_retry
 import com.goda87.ajedrez.review.presentation.resources.review_best_was
 import com.goda87.ajedrez.review.presentation.resources.review_blacks
+import com.goda87.ajedrez.review.presentation.resources.review_error
 import com.goda87.ajedrez.review.presentation.resources.review_first
 import com.goda87.ajedrez.review.presentation.resources.review_key_moments
 import com.goda87.ajedrez.review.presentation.resources.review_last
@@ -114,6 +119,7 @@ internal fun EntryProviderScope<NavKey>.reviewScreen(navigator: Navigator) {
                 onRetryMove = viewModel::onRetryMove,
                 onShowSolution = viewModel::onShowSolution,
                 onExitRetry = viewModel::onExitRetry,
+                onTryAgain = { viewModel.open(route.gameKey) },
             ),
             onBack = navigator::goBack,
         )
@@ -130,6 +136,7 @@ internal data class ReviewActions(
     val onRetryMove: (Move) -> Unit = {},
     val onShowSolution: () -> Unit = {},
     val onExitRetry: () -> Unit = {},
+    val onTryAgain: () -> Unit = {},
 )
 
 @Composable
@@ -147,6 +154,7 @@ internal fun ReviewScreen(
         when (state) {
             ReviewUiState.Loading -> LoadingContent(inner)
             ReviewUiState.NotFound -> EmptyContent(inner, stringResource(Res.string.review_not_found))
+            ReviewUiState.Error -> ErrorContent(inner, stringResource(Res.string.review_error), actions.onTryAgain)
             is ReviewUiState.Ready -> ReadyContent(state, actions, inner)
         }
     }
@@ -201,7 +209,16 @@ private fun ColumnScope.ReviewPanel(
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().testTag("review_progress"))
     }
     EvalGraph(state.evals, state.ply, state.moments, actions.onSelectPly)
-    if (state.retry == null && state.progress == null) KeyMoments(state.moments, actions.onRetry)
+    if (state.analysisFailed) {
+        OutlinedButton(onClick = actions.onTryAgain, modifier = Modifier.testTag("review_retry_analysis")) {
+            Text(stringResource(Res.string.review_analysis_retry))
+        }
+    }
+    if (state.retry == null && state.progress == null &&
+        !state.analysisFailed
+    ) {
+        KeyMoments(state.moments, actions.onRetry)
+    }
     MoveList(state.moves, onSelect = { index -> actions.onSelectPly(index + 1) }, enabled = state.retry == null)
 }
 
@@ -293,6 +310,7 @@ private fun CoachCard(state: ReviewUiState.Ready, actions: ReviewActions, compac
                 val retry = state.retry
                 val lines = when {
                     retry != null -> retryLines(retry)
+                    state.analysisFailed -> listOf(stringResource(Res.string.review_analysis_failed))
                     state.progress != null -> listOf(stringResource(Res.string.review_analysing))
                     else -> moveLines(state.selected)
                 }

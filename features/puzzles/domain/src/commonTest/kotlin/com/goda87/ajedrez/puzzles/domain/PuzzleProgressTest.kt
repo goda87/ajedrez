@@ -11,8 +11,8 @@ import kotlinx.datetime.LocalDate
 class FakePuzzleProgress(initial: PuzzleProgress = PuzzleProgress()) : PuzzleProgressRepository {
     override val progress = MutableStateFlow(initial)
 
-    override suspend fun save(progress: PuzzleProgress) {
-        this.progress.value = progress
+    override suspend fun update(transform: (PuzzleProgress) -> PuzzleProgress) {
+        progress.value = transform(progress.value)
     }
 }
 
@@ -58,5 +58,45 @@ class PuzzleProgressTest {
         record(PuzzleAttempt(mateInOne, mistakes = 1), PuzzleMode.Streak, streak = 3)
         assertEquals(PuzzleRating(), repository.progress.value.rating)
         assertEquals(7, repository.progress.value.bestStreak)
+    }
+
+    @Test
+    fun theSolvedDailyPuzzleCannotBeReplayedForPoints() = runTest {
+        repository.progress.value = PuzzleProgress(daily = DailyPuzzle(date, mateInOne.id))
+        val solved = PuzzleAttempt(mateInOne).play(mateInOne.moves[1]).first
+        record(solved, PuzzleMode.Daily)
+        val once = repository.progress.value
+        record(solved, PuzzleMode.Daily)
+        record(solved, PuzzleMode.Daily)
+        assertEquals(once.rating, repository.progress.value.rating)
+        assertEquals(1, repository.progress.value.solved)
+    }
+
+    @Test
+    fun aMissIsKeptEvenIfTheChildLeavesAndSolvesItCleanlyLater() = runTest {
+        repository.progress.value = PuzzleProgress(daily = DailyPuzzle(date, mateInOne.id))
+        // The first mistake is recorded at once.
+        record(PuzzleAttempt(mateInOne, mistakes = 1), PuzzleMode.Daily)
+        val missed = repository.progress.value
+        assertTrue(missed.rating.rating < PuzzleRating.START)
+        assertEquals(false, missed.daily?.solved)
+        assertEquals(0, missed.solved)
+
+        val clean = PuzzleAttempt(mateInOne).play(mateInOne.moves[1]).first
+        record(clean, PuzzleMode.Daily)
+        assertEquals(missed.rating, repository.progress.value.rating)
+        assertEquals(true, repository.progress.value.daily?.solved)
+        assertEquals(1, repository.progress.value.solved)
+    }
+
+    @Test
+    fun theHighestRatingIsKeptWhenTheRatingDrops() = runTest {
+        val solved = PuzzleAttempt(mateInOne).play(mateInOne.moves[1]).first
+        record(solved, PuzzleMode.Rated)
+        val peak = repository.progress.value.rating.rating
+        val other = checkNotNull(Samples.BOOK.byId("7rWwx"))
+        record(PuzzleAttempt(other, mistakes = 1), PuzzleMode.Rated)
+        assertTrue(repository.progress.value.rating.rating < peak)
+        assertEquals(peak, repository.progress.value.peakRating)
     }
 }

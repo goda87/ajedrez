@@ -37,7 +37,7 @@ class StoredPuzzleProgressRepositoryTest {
 
     @Test
     fun eachProfileKeepsItsProgressAcrossRestarts() = runTest {
-        repository().save(progress)
+        repository().update { progress }
         assertEquals(progress, repository().progress.value)
 
         val repository = repository()
@@ -57,7 +57,7 @@ class StoredPuzzleProgressRepositoryTest {
 
     @Test
     fun aDeletedProfileTakesItsPuzzlesWithIt() = runTest {
-        repository().save(progress)
+        repository().update { progress }
         PuzzlesProfileData(store, StandardTestDispatcher(testScheduler)).deleteDataOf(ProfileId("ana"))
         assertEquals(PuzzleProgress(), repository().progress.value)
     }

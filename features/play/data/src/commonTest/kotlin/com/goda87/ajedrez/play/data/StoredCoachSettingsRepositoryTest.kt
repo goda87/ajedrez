@@ -12,6 +12,8 @@ import com.goda87.ajedrez.profiles.domain.scopedKey
 import com.goda87.ajedrez.storage.InMemoryKeyValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -74,5 +76,24 @@ class StoredCoachSettingsRepositoryTest {
         val repository = repository()
         assertEquals(custom, repository.settingsOf("ana"))
         assertEquals(CoachSettings.forAdult, repository.settingsOf("dad"))
+    }
+
+    @Test
+    fun aDeletedProfilesSideIsNotCoached() = runTest {
+        assertEquals(CoachSettings.forAdult, repository().settingsOf("gone"))
+    }
+
+    @Test
+    fun whoeverHearsOfNewSettingsReadsThemToo() = runTest {
+        val repository = repository()
+        val off = CoachSettings.forChild.copy(enabled = false)
+        var read: CoachSettings? = null
+        backgroundScope.launch {
+            repository.settings.drop(1).collect { read = repository.settingsOf("ana") }
+        }
+        runCurrent()
+        repository.save(off)
+        runCurrent()
+        assertEquals(off, read)
     }
 }

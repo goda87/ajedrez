@@ -1,6 +1,7 @@
 package com.goda87.ajedrez.play.presentation
 
 import com.goda87.ajedrez.chess.Game
+import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chess.Square
 import com.goda87.ajedrez.chessboard.ArrowKind
@@ -13,6 +14,7 @@ import com.goda87.ajedrez.coach.Threats
 import com.goda87.ajedrez.play.domain.CoachSettings
 import com.goda87.ajedrez.play.domain.CoachWarnings
 import com.goda87.ajedrez.play.domain.LocalGame
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,9 +29,18 @@ internal data class CoachState(
     val message: CoachMessage = CoachMessage.Ready,
     val messageGame: Game? = null,
     val reviewing: Boolean = false,
-    /** The last game whose last move was reviewed, so a move is reviewed once even if the screen is recreated. */
+    /**
+     * The last game whose last move was reviewed. A game that is that one or goes back from it (an undo, a resignation,
+     * a draw: the same moves or fewer) has nothing new to review: its moves were reviewed when they were played.
+     */
     val reviewed: Game? = null,
 )
+
+/** [game]'s moves are all in [reviewed]: it is [reviewed], or [reviewed] taken back, or ended by a declaration. */
+private fun Game.isWithin(reviewed: Game?): Boolean = reviewed != null &&
+    initialPosition == reviewed.initialPosition &&
+    moves.size <= reviewed.moves.size &&
+    reviewed.moves.subList(0, moves.size) == moves
 
 /**
  * The in-game coach's turns: review a coached player's move (before the bot answers, or before the other player
@@ -54,7 +65,7 @@ internal class CoachTurns(private val coach: Coach) {
         val move = game.lastMove
         val before = game.positions.getOrNull(game.positions.size - 2)
         val settings = before?.let { sides[it.sideToMove] }
-        val pending = settings != null && move != null && _state.value.reviewed !== game
+        val pending = settings != null && move != null && !game.isWithin(_state.value.reviewed)
         if (!pending) return true
         _state.update { it.copy(reviewing = true) }
         val review = try {
@@ -62,9 +73,18 @@ internal class CoachTurns(private val coach: Coach) {
                 checkNotNull(before),
                 checkNotNull(move),
                 game.moves.getOrNull(game.moves.size - PLIES_PER_MOVE - 1),
-            )
+            ).also { _state.update { it.copy(reviewed = game) } }
+        } catch (cancellation: CancellationException) {
+            // Cancelled (the board was turned, the settings changed): the move is reviewed on the next pass.
+            throw cancellation
+        } catch (
+            @Suppress("TooGenericExceptionCaught") error: Exception,
+        ) {
+            // A broken review is not tried again for ever: the game goes on without it.
+            _state.update { it.copy(reviewed = game) }
+            throw error
         } finally {
-            _state.update { it.copy(reviewing = false, reviewed = game) }
+            _state.update { it.copy(reviewing = false) }
         }
         val warn = !game.isOver && review.verdict.classification in checkNotNull(settings).warnings.classes
         val message = if (warn) review.warning() else review.praise()
@@ -130,9 +150,12 @@ internal fun PlayUiState.withCoach(
         board = board.copy(
             arrows = board.arrows + threats + hint.arrows(),
             highlights = board.highlights + hint.squares(),
-            // "¿Seguro?" waits for the mover: nobody moves until they take the move back or keep it.
-            movableSides = if (warning) emptySet() else board.movableSides,
+            // "¿Seguro?" waits for the mover: nobody moves until they take the move back or keep it. Nor while the
+            // coach looks at a move: in pass and play the other player could move and skip the warning.
+            movableSides = if (warning || coach.reviewing) emptySet() else board.movableSides,
         ),
+        // Resigning would end the game for the side to move: the other player, not the one who was warned.
+        canEnd = canEnd && !warning,
         // The bot waits for the person: they may take the move back, and the bot is not "thinking".
         canUndo = canUndo || warning,
         bot = if (warning) this.bot?.copy(mood = BotMood.WAITING) else this.bot,
@@ -147,13 +170,19 @@ internal fun PlayUiState.withCoach(
 private fun threatArrows(local: LocalGame, side: Side): List<BoardArrow> =
     Threats.against(local.game.position, side).map { BoardArrow(it.attacker, it.square, ArrowKind.THREAT) }
 
-/** Once the game is over, hints are pointless: the coach invites to the review instead. */
-private fun CoachState.messageFor(local: LocalGame): CoachMessage =
-    if (local.game.isOver && (message is CoachMessage.Ready || message is CoachMessage.Hint)) {
-        CoachMessage.GameOver
-    } else {
-        message
+/**
+ * Once the game is over, hints are pointless: the coach invites to the review instead. Praise for the move that ended
+ * it (a mate) stays; praise for an earlier move gives way when a player resigns or a draw is agreed.
+ */
+private fun CoachState.messageFor(local: LocalGame): CoachMessage {
+    val game = local.game
+    val declared = game.result.let {
+        it is GameResult.Resignation || it is GameResult.Timeout || it == GameResult.Agreement
     }
+    val replaced = message is CoachMessage.Ready || message is CoachMessage.Hint ||
+        (message is CoachMessage.Praise && declared)
+    return if (game.isOver && replaced) CoachMessage.GameOver else message
+}
 
 private fun CoachMessage.Hint?.arrows(): List<BoardArrow> =
     if (this != null &&

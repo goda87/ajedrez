@@ -1,10 +1,14 @@
 package com.goda87.ajedrez.review.presentation
 
 import com.goda87.ajedrez.chess.Game
+import com.goda87.ajedrez.chess.Position
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.coach.GameAnalyzer
 import com.goda87.ajedrez.coach.MoveClass
 import com.goda87.ajedrez.coach.PositionEvaluator
+import com.goda87.ajedrez.engine.ChessEngine
+import com.goda87.ajedrez.engine.EngineLine
+import com.goda87.ajedrez.engine.SearchLimits
 import com.goda87.ajedrez.logging.NoOpLogger
 import com.goda87.ajedrez.play.domain.ArchivedGame
 import com.goda87.ajedrez.play.domain.ListArchivedGamesUseCase
@@ -19,6 +23,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -58,7 +63,7 @@ class ReviewViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(): ReviewViewModel {
+    private fun viewModel(engine: ChessEngine = this.engine): ReviewViewModel {
         val analyzer = GameAnalyzer(PositionEvaluator(engine))
         return ReviewViewModel(
             games = ReviewableGames(
@@ -73,10 +78,11 @@ class ReviewViewModelTest {
         )
     }
 
-    private fun TestScope.opened(key: String = game.contentKey): ReviewViewModel = viewModel().also {
-        it.open(key)
-        advanceUntilIdle()
-    }
+    private fun TestScope.opened(key: String = game.contentKey, engine: ChessEngine = this@ReviewViewModelTest.engine) =
+        viewModel(engine).also {
+            it.open(key)
+            advanceUntilIdle()
+        }
 
     private val ReviewViewModel.ready get() = assertIs<ReviewUiState.Ready>(state.value)
 
@@ -187,5 +193,60 @@ class ReviewViewModelTest {
         val state = opened().ready
         assertEquals(searches, engine.searches)
         assertEquals(MoveClass.BLUNDER, state.moments.single().classification)
+    }
+
+    @Test
+    fun aRematchWithoutTheChildsProfileStillFindsTheirSlips() = runTest(dispatcher) {
+        // Archived after a rematch: names but no profile ids; the bot's side tells who the child was.
+        localGames.archive = listOf(ArchivedGame(game, Players(white = "Ana", black = "Hormi"), botSide = Side.BLACK))
+        val state = opened().ready
+        assertEquals(4, state.moments.single().index)
+        assertEquals(Side.WHITE, state.board.orientation)
+    }
+
+    @Test
+    fun anOldGameWithNoOneToTellApartIsReviewedForBothSides() = runTest(dispatcher) {
+        localGames.archive = listOf(ArchivedGame(game, Players(white = "Ana", black = "Hormi")))
+        assertTrue(opened().ready.moments.any { it.index == 4 })
+    }
+
+    @Test
+    fun gamesWithTheSameMovesAgainstDifferentOpponentsAreTwoGames() = runTest(dispatcher) {
+        val owl = Players(white = "Ana", black = "Lechu", whiteProfile = "ana")
+        localGames.archive = listOf(ArchivedGame(game, owl, Side.BLACK), ArchivedGame(game, players, Side.BLACK))
+        val games = ReviewableGames(
+            ObserveLocalGameUseCase(localGames),
+            ListArchivedGamesUseCase(localGames),
+            ObserveActiveProfileUseCase(OneProfile()),
+        ).all()
+        assertEquals(listOf("Lechu", "Hormi"), games.map { it.players.black })
+        assertEquals("Hormi", opened(games[1].id).ready.black)
+    }
+
+    @Test
+    fun theOpponentsMovesGetNoSentenceMeantForTheChild() = runTest(dispatcher) {
+        val viewModel = opened()
+        viewModel.onSelectPly(6)
+        assertNull(assertNotNull(viewModel.ready.selected).motif)
+    }
+
+    @Test
+    fun aFailedAnalysisSaysSoAndCanBeTriedAgain() = runTest(dispatcher) {
+        var failing = true
+        val flaky = object : ChessEngine by engine {
+            override suspend fun analyse(position: Position, limits: SearchLimits, lines: Int): List<EngineLine> {
+                check(!failing) { "the engine did not start" }
+                return engine.analyse(position, limits, lines)
+            }
+        }
+        val viewModel = opened(engine = flaky)
+        assertTrue(viewModel.ready.analysisFailed)
+        assertNull(viewModel.ready.progress)
+
+        failing = false
+        viewModel.open(game.contentKey)
+        advanceUntilIdle()
+        assertFalse(viewModel.ready.analysisFailed)
+        assertEquals(MoveClass.BLUNDER, viewModel.ready.moments.single().classification)
     }
 }

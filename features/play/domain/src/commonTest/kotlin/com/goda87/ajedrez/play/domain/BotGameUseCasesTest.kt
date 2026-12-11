@@ -75,6 +75,16 @@ class BotGameUseCasesTest {
     }
 
     @Test
+    fun undoAfterTheBotMatesGivesThePersonTheirMoveBack() = runTest {
+        val repo = botGame(Side.WHITE)
+        repo.update { it.copy(game = it.game.playSan("f3").playSan("e5").playSan("g4").playSan("Qh4#")) }
+        UndoMoveUseCase(repo)()
+        // Not just the mate off: then it would be the bot's turn, and it would play the mate again.
+        assertEquals(listOf("f3", "e5"), repo.current.value.game.sanMoves)
+        assertFalse(repo.current.value.isBotTurn)
+    }
+
+    @Test
     fun undoWhenTheBotOpenedKeepsItsFirstMoveOff() = runTest {
         val repo = botGame(Side.BLACK)
         val bots = FakeBotPlayer()
