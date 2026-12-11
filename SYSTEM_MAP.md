@@ -59,7 +59,6 @@ answers *what's next*.
 |---|---|---|
 | `libs/api-contract` | 5 | Shared DTOs/routes |
 | `features/account`, `features/online` | 5 | Invitations, profiles, devices; clubs, challenges, online games |
-| `server` | 5 | Ktor + SQLite backend, Docker (ADR-0007) |
 
 ## Libraries (`libs/`)
 
@@ -79,6 +78,14 @@ answers *what's next*.
 | `parental` | Parental control (ADR-0008), device-wide: `ParentalPin` (PBKDF2-HMAC-SHA256 + salt in `Pbkdf2.kt`, lock-out after 5 wrong tries), `OnlineAccessGate` / `OnlineAccess` ("Solo offline", closed on a new install), `ParentalGate` (`requestUnlock(reason)`, `changePin()`) drawn app-wide by `ParentalGateHost` (an `AppGate`), `ParentalResetListener` (online features sign out on "He olvidado el PIN"), `rememberExternalLinkOpener` (the only way to open an external link) |
 | `api-client` | The only way to the backend: `ApiClient.http` refuses every request with `OnlineDisabledException` while the gate is closed; `whileOnline { }` runs long-lived connections (WebSocket) and cancels them when it closes |
 | `designsystem` | `AppTheme` (colors, spacing), `AppTopBar`, `LinkCard`, `LoadingContent` / `ErrorContent` / `EmptyContent`, `common_*` strings. Re-exports Material 3 + icons |
+
+## Server (`server/`)
+
+The backend (phase 5, ADR-0007): a JVM application, never part of `apps/app`. Ktor (CIO) + SQLite through
+SQLDelight (schema = `src/main/sqldelight/migrations/N.sqm`, queries in `*.sq`). `Application.module(ServerDependencies)`
+installs everything; `DeviceTokens` (hashed bearer tokens, 180 days unused → expired); `Auth.kt` route helpers
+`signedIn` / `withRole` / `inClub` (outsiders get 404); `codeEntry` (strict rate limit); `redactPath` masks typed
+codes in logs. `server/Dockerfile` (built by CI), `server/docker-compose.yml` with Caddy. See `server/README.md`.
 
 ## Tools (`tools/`)
 

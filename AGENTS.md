@@ -67,6 +67,10 @@ entry (the one exception: append `> **Superseded by** <file>` to the entry you o
 ./gradlew :apps:ios-app:compileKotlinIosSimulatorArm64        # Kotlin + iOS Metro graph; works on Linux too
 ./gradlew :apps:ios-app:linkDebugFrameworkIosSimulatorArm64   # the framework itself, macOS only
 
+# Backend (JVM) — see server/README.md
+./gradlew :server:test
+./gradlew :server:run                                   # http://localhost:8080/health
+
 # Code quality — run before every commit
 ./scripts/run_pr_checks.sh
 ./gradlew spotlessApply
@@ -125,7 +129,7 @@ features/lessons ✅   Lessons with stars: how pieces move, check, mate, castlin
 features/medals ✅    Practice streak (rest days allowed) and milestone medals
 features/account    Invitation redeem, family profiles, linked devices
 features/online     Club members, challenges, online games
-server/             Ktor (JVM) + SQLite backend, Docker image
+server/ ✅           Ktor (JVM) + SQLite backend, Docker image
 tools/              JVM utilities: bot-arena calibration ✅, puzzle-pack builder ✅
 ```
 
