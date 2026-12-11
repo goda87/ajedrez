@@ -46,6 +46,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -170,15 +173,13 @@ private fun errorText(error: PinError): String = when (error) {
 /** "30 s", "2 min", "1 h": the wait left, rounded up. */
 private fun waitText(error: PinError.Locked): String {
     val left = error.until - Clock.System.now()
-    val minutes = left.inWholeMinutes
+    val roundedUp = left + 1.minutes - 1.milliseconds
     return when {
-        minutes >= MINUTES_PER_HOUR -> "${(minutes + MINUTES_PER_HOUR - 1) / MINUTES_PER_HOUR} h"
-        minutes >= 1 -> "${minutes + 1} min"
+        left >= 1.hours -> "${(left + 1.hours - 1.milliseconds).inWholeHours} h"
+        left >= 1.minutes -> "${roundedUp.inWholeMinutes} min"
         else -> "${left.inWholeSeconds.coerceAtLeast(1)} s"
     }
 }
-
-private const val MINUTES_PER_HOUR = 60
 
 private val UnlockReason.title
     get() = when (this) {

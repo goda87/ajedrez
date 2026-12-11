@@ -53,7 +53,11 @@ internal class HmacSha256(key: ByteArray) {
     }
 }
 
-/** SHA-256 (FIPS 180-4). */
+/**
+ * SHA-256 (FIPS 180-4). Its offsets and rotations are the standard's own numbers: named, they would only be harder
+ * to check against it.
+ */
+@Suppress("MagicNumber")
 internal object Sha256 {
     const val BLOCK_BYTES = 64
 

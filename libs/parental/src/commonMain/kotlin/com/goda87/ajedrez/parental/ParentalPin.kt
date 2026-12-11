@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -61,13 +63,14 @@ public class ParentalPin(
     @DefaultDispatcher private val dispatcher: CoroutineDispatcher,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val oneAtATime = Mutex()
     private val _isSet = MutableStateFlow(stored() != null)
 
     /** Whether an adult has created a PIN on this device. */
     public val isSet: StateFlow<Boolean> = _isSet.asStateFlow()
 
     /** [pin] must be at least [MIN_LENGTH] characters: digits or a password. */
-    public suspend fun set(pin: String) {
+    public suspend fun set(pin: String): Unit = oneAtATime.withLock {
         require(isValid(pin)) { "A PIN needs at least $MIN_LENGTH characters" }
         val salt = Random.nextBytes(SALT_BYTES)
         val hash = withContext(dispatcher) { derive(pin, salt, ITERATIONS) }
@@ -76,13 +79,12 @@ public class ParentalPin(
         _isSet.value = true
     }
 
-    public suspend fun check(pin: String): PinCheck {
+    /** One check at a time: two quick taps must not both read the same count of wrong tries. */
+    public suspend fun check(pin: String): PinCheck = oneAtATime.withLock {
         val saved = stored() ?: return PinCheck.Wrong(FREE_TRIES)
         val lock = lock()
         val now = clock.now()
-        if (lock.lockedUntil >
-            now.toEpochMilliseconds()
-        ) {
+        if (lock.lockedUntil > now.toEpochMilliseconds()) {
             return PinCheck.Locked(Instant.fromEpochMilliseconds(lock.lockedUntil))
         }
         val hash = withContext(dispatcher) { derive(pin, saved.salt.fromHex(), saved.iterations) }
@@ -94,7 +96,7 @@ public class ParentalPin(
         val wait = lockOut(failures)
         val until = if (wait == null) 0L else (now + wait).toEpochMilliseconds()
         store.putString(Keys.LOCK, json.encodeToString(StoredLock(failures, until)))
-        return if (wait ==
+        if (wait ==
             null
         ) {
             PinCheck.Wrong(FREE_TRIES - failures)
@@ -149,7 +151,7 @@ internal object Keys {
     const val ONLINE = "parental.online"
 }
 
-private fun ByteArray.toHex(): String = joinToString("") { (it.toInt() and 0xff).toString(HEX).padStart(2, '0') }
+private fun ByteArray.toHex(): String = joinToString("") { it.toUByte().toString(HEX).padStart(2, '0') }
 
 private fun String.fromHex(): ByteArray = chunked(2).map { it.toInt(HEX).toByte() }.toByteArray()
 

@@ -51,6 +51,15 @@ class ParentalGateTest {
     }
 
     @Test
+    fun quickWrongTriesAreAllCounted() = runTest {
+        val pin = pin()
+        pin.set("2468")
+        val tries = List(ParentalPin.FREE_TRIES) { async { pin.check("0000") } }.map { it.await() }
+        assertEquals(PinCheck.Locked(now + 30.seconds), tries.last())
+        assertIs<PinCheck.Locked>(pin.check("2468"))
+    }
+
+    @Test
     fun theFirstUnlockCreatesThePin() = runTest {
         val gate = gate()
         val unlocked = async { gate.requestUnlock(UnlockReason.ONLINE_SETTING) }
