@@ -21,5 +21,5 @@ ENV PORT=8080 \
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-    CMD curl -fsS http://localhost:8080/health || exit 1
+    CMD curl -fsS "http://localhost:${PORT:-8080}/health" || exit 1
 ENTRYPOINT ["/app/bin/server"]

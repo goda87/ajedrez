@@ -54,12 +54,15 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build the server's Docker image
         run: docker build -f server/Dockerfile -t ajedrez-server .
-      - name: Start it and wait for its healthcheck
+      - name: Start it and wait for its own HEALTHCHECK
+        # Docker's status, not a curl from the runner: this also proves the check works inside the image.
         run: |
-          docker run -d --name ajedrez -p 8080:8080 ajedrez-server
-          for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8080/health; then exit 0; fi
-            sleep 2
+          docker run -d --name ajedrez --health-interval=5s ajedrez-server
+          for i in $(seq 1 40); do
+            status=$(docker inspect --format='{{.State.Health.Status}}' ajedrez)
+            echo "health: $status"
+            if [ "$status" = healthy ]; then exit 0; fi
+            sleep 3
           done
           docker logs ajedrez
           exit 1
