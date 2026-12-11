@@ -37,7 +37,8 @@ CREATE INDEX device_session_profile ON device_session(profile_id);
 CREATE TABLE club (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
-    created_by TEXT NOT NULL REFERENCES profile(id),
+    -- Kept when its creator is erased (right to erasure, plan 5.4): the club belongs to its members.
+    created_by TEXT REFERENCES profile(id) ON DELETE SET NULL,
     created_at INTEGER NOT NULL
 );
 

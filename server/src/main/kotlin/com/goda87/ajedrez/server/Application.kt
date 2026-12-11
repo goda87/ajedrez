@@ -47,16 +47,14 @@ internal val ApiJson = Json {
 
 fun Application.module(dependencies: ServerDependencies) {
     val config = dependencies.config
-    // Before anything reads the client's address: the rate limits key on it.
-    if (config.behindProxy) install(XForwardedHeaders)
+    // Before anything reads the client's address: the rate limits key on it. The last entry is the one our own
+    // proxy appended; anything before it is whatever the client chose to send.
+    if (config.behindProxy) install(XForwardedHeaders) { useLastProxy() }
     installCallLogging()
     installErrors()
     install(ContentNegotiation) { json(ApiJson) }
     install(CORS) {
-        config.allowedOrigins.forEach { origin ->
-            val (scheme, host) = origin.split("://", limit = 2).let { it.first() to it.last() }
-            allowHost(host, schemes = listOf(scheme))
-        }
+        config.allowedOrigins.forEach { origin -> allowHost(origin.host, schemes = listOf(origin.scheme)) }
         allowHeader(HttpHeaders.Authorization)
         allowHeader(HttpHeaders.ContentType)
         allowMethod(HttpMethod.Delete)
