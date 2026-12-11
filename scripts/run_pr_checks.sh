@@ -12,6 +12,8 @@ TASKS=(
   "jvmTest"
   # JVM-only tools (no KMP targets, so `jvmTest` skips them).
   ":tools:bot-arena:test"
+  # The backend (JVM only).
+  ":server:test"
   # Every shell compiles its own Metro graph, so each one is a separate check.
   ":apps:android-app:assembleDebug"
   ":apps:desktop-app:compileKotlin"

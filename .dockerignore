@@ -1,0 +1,12 @@
+# Only sources go into the server image's build stage.
+.git/
+.gradle/
+.kotlin/
+.idea/
+**/build/
+local.properties
+secrets/
+*.jks
+*.keystore
+apps/ios-app/iosApp/
+server/data/

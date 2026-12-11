@@ -1,0 +1,4 @@
+# Local TLS in front of the server; WebSockets pass through reverse_proxy as they are.
+localhost {
+    reverse_proxy server:8080
+}
