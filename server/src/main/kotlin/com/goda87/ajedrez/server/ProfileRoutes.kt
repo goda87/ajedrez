@@ -47,8 +47,9 @@ internal fun Route.profileRoutes(dependencies: ServerDependencies) {
                 val clubId = call.parameters["clubId"].orEmpty()
                 val profileId = call.parameters["profileId"].orEmpty()
                 io {
-                    val admin = dependencies.clubRoleOf(principal, clubId) == ClubRole.CLUB_ADMIN
-                    profiles.leave(principal, clubId, profileId, isClubAdmin = admin)
+                    profiles.leave(principal, clubId, profileId) {
+                        dependencies.clubRoleOf(principal, clubId) == ClubRole.CLUB_ADMIN
+                    }
                 }
                 call.respond(HttpStatusCode.NoContent)
             }

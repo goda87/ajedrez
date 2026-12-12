@@ -91,6 +91,8 @@ class Invites(private val database: ServerDatabase, private val clock: Clock, pr
             sessions += created
             (existing + created.map { it.profileId }).forEach {
                 database.clubQueries.insertMemberIfAbsent(invite.club_id, it, ClubRole.MEMBER.name, now)
+                // A new invitation from the club lets back in a child its admin had taken out.
+                database.clubQueries.forgetRemoval(invite.club_id, it)
             }
             RedeemInviteResponse(ClubRef(invite.club_id, invite.club_name), sessions)
         }
