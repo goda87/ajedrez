@@ -34,3 +34,6 @@ kotlin-js-store/
 
 # Agents
 .claude/settings.local.json
+
+# Production secrets of the server (server/deploy/.env.example shows what goes in it).
+server/deploy/.env

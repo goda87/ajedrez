@@ -1,6 +1,7 @@
 package com.goda87.ajedrez.server
 
 import com.goda87.ajedrez.server.db.ServerDatabase
+import java.text.Normalizer
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -28,6 +29,9 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
             listOf("invite", "revoke") -> revokeInvite(args.getOrNull(2))
             listOf("report", "list") -> listReports()
             listOf("report", "resolve") -> resolveReport(args.getOrNull(2))
+            listOf("profile", "find") -> findProfiles(args.drop(2).joinToString(" ").trim())
+            listOf("family", "erase") -> eraseFamily(args.getOrNull(2))
+            listOf("family", "list-childless") -> listChildless()
             else -> usage()
         }
     } catch (problem: ApiProblem) {
@@ -131,6 +135,48 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
         return 0
     }
 
+    /** Finds who a request by email is about: children by nickname (case and accents ignored), family and clubs. */
+    private fun findProfiles(text: String): Int {
+        if (text.isEmpty()) return usage()
+        val wanted = searchable(text)
+        val found = database.profileQueries.childrenWithClubs().executeAsList()
+            .filter { searchable(it.nickname).contains(wanted) }
+            .take(MAX_FOUND)
+        if (found.isEmpty()) out("No child with \"$text\" (a family without children: family list-childless)")
+        found.forEach { out("${it.id}  ${it.nickname}  family ${it.account_id}  clubs: ${it.clubs ?: "-"}") }
+        return 0
+    }
+
+    private fun listChildless(): Int {
+        val accounts = database.profileQueries.childlessAccounts().executeAsList()
+        if (accounts.isEmpty()) out("No family without children")
+        accounts.forEach { out("${it.id}  since ${Instant.fromEpochMilliseconds(it.created_at)}") }
+        return 0
+    }
+
+    /**
+     * The right to erasure on request (docs/SAFETY_PRIVACY.md): erases the whole family of [id] — a profile's or
+     * the family's own id — with every profile, session, game, challenge and report, as `DELETE /v1/family` does.
+     */
+    private fun eraseFamily(id: String?): Int {
+        id ?: return usage()
+        val erased = database.writeTransaction {
+            val account = database.profileQueries.activeProfile(id).executeAsOneOrNull()?.account_id
+                ?: id.takeIf { database.profileQueries.accountExists(it).executeAsOne() > 0 }
+            account?.let {
+                val nicknames = database.profileQueries.childNicknamesOfAccount(it).executeAsList()
+                database.profileQueries.eraseAccount(it)
+                it to nicknames
+            }
+        } ?: return notFound("profile or family", id)
+        val (account, nicknames) = erased
+        out("Erased the family $account (children: ${nicknames.ifEmpty { listOf("none") }.joinToString()})")
+        return 0
+    }
+
+    private fun searchable(text: String): String =
+        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+
     private fun notFound(what: String, id: String): Int {
         out("No $what $id")
         return 1
@@ -147,6 +193,9 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
             |  invite revoke <inviteId>
             |  report list
             |  report resolve <reportId>
+            |  profile find <nickname>
+            |  family erase <profileId|accountId>
+            |  family list-childless
             """.trimMargin(),
         )
         return 2
@@ -154,5 +203,6 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
 
     private companion object {
         val INVITE_OPTIONS = setOf("--uses", "--days")
+        const val MAX_FOUND = 50
     }
 }

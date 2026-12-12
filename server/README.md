@@ -25,6 +25,8 @@ The same binary, with arguments, works on the database instead of serving it (no
 ./gradlew :server:run --args="club list"
 ./gradlew :server:run --args="report list"                         # open reports, oldest first
 ./gradlew :server:run --args="report resolve <reportId>"
+./gradlew :server:run --args="profile find <nickname>"              # who an email request is about
+./gradlew :server:run --args="family erase <profileId>"            # erase their whole family
 
 docker exec ajedrez /app/bin/server invite create <clubId>           # in the container
 ```
@@ -65,6 +67,9 @@ in the game). A player away from the event stream for 2 minutes turns the game t
 (`game_mode_changed`).
 
 Errors are `{"error": "<code>"}` (`ErrorCodes` in `Errors.kt`); validation problems are 422.
+
+Production (Oracle VM, Cloudflare Tunnel, Litestream → R2) lives in `server/deploy/`; the steps are in
+`docs/runbooks/backend.md`.
 
 ## Configuration (environment)
 

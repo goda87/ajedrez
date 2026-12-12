@@ -96,3 +96,24 @@ WHERE b.id = :other AND b.deleted_at IS NULL AND b.role = 'CHILD'
       WHERE mb.profile_id = b.id AND pa.account_id = :accountId AND pa.deleted_at IS NULL
     )
   );
+
+-- For the administrator (CLI), to act on a request by email: every live child with their family and clubs. The
+-- CLI matches nicknames itself, ignoring case and accents (SQLite's LIKE folds ASCII only).
+childrenWithClubs:
+SELECT p.id, p.nickname, p.account_id, group_concat(c.name, ', ') AS clubs
+FROM profile p LEFT JOIN club_member m ON m.profile_id = p.id LEFT JOIN club c ON c.id = m.club_id
+WHERE p.deleted_at IS NULL AND p.role = 'CHILD'
+GROUP BY p.id
+ORDER BY p.nickname;
+
+-- Families whose children are all gone: profile find cannot reach them.
+childlessAccounts:
+SELECT a.id, a.created_at FROM account a
+WHERE NOT EXISTS (SELECT 1 FROM profile p WHERE p.account_id = a.id AND p.role = 'CHILD' AND p.deleted_at IS NULL)
+ORDER BY a.created_at;
+
+accountExists:
+SELECT count(*) FROM account WHERE id = ?;
+
+childNicknamesOfAccount:
+SELECT nickname FROM profile WHERE account_id = ? AND role = 'CHILD' AND deleted_at IS NULL ORDER BY nickname;
