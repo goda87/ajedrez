@@ -2,6 +2,7 @@ package com.goda87.ajedrez.server
 
 import com.goda87.ajedrez.server.db.ServerDatabase
 import java.security.SecureRandom
+import java.text.Normalizer
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -50,7 +51,7 @@ class Invites(private val database: ServerDatabase, private val clock: Clock, pr
     fun redeem(code: String, request: RedeemInviteRequest, caller: DevicePrincipal?): RedeemInviteResponse {
         val newChildren = validate(request, caller)
         val existing = request.existingChildIds.distinct()
-        return database.transactionWithResult {
+        return database.writeTransaction {
             val now = clock.now().toEpochMilliseconds()
             val invite = database.inviteQueries.usableInvite(InviteCodes.hash(code), now).executeAsOneOrNull()
             ensure(invite != null) { ApiProblem.notFound(ErrorCodes.INVITE_INVALID) }
@@ -121,7 +122,7 @@ class Invites(private val database: ServerDatabase, private val clock: Clock, pr
         val taken = if (caller == null) {
             emptyList()
         } else {
-            database.profileQueries.profilesOfAccount(accountId).executeAsList().map { it.nickname.lowercase() }
+            database.profileQueries.childrenOfAccount(accountId).executeAsList().map { it.nickname.lowercase() }
         }
         val names = taken + newChildren.map { it.nickname.lowercase() }
         ensure(names.size == names.toSet().size) { ApiProblem.invalid(ErrorCodes.NICKNAME_TAKEN) }
@@ -149,8 +150,14 @@ object InviteCodes {
         return "${WORDS[random.nextInt(WORDS.size)]}-$tail"
     }
 
-    /** As typed: any case, with or without the hyphen or spaces. */
-    fun normalize(code: String): String = code.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
+    /**
+     * As typed: any case, with or without the hyphen or spaces, and with the accents a Spanish keyboard adds
+     * (`peón-7kq2x`).
+     */
+    fun normalize(code: String): String = Normalizer.normalize(code, Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}"), "")
+        .uppercase()
+        .filter { it in 'A'..'Z' || it in '0'..'9' }
 
     fun hash(code: String): String = DeviceTokens.hash(normalize(code))
 }

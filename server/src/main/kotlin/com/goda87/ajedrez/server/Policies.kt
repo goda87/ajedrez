@@ -36,8 +36,8 @@ object Nicknames {
     /** The same limit as local profiles, so any of them can go online. */
     const val MAX_LENGTH = 16
 
-    /** Four digits in a row are a year of birth or the start of a phone number. */
-    private val DIGIT_RUN = Regex("\\d{4,}")
+    /** Four digits are a year of birth or part of a phone number, however they are spaced (`600 123 456`). */
+    private const val MAX_DIGITS = 3
     private val ALLOWED = Regex("[\\p{L}\\d _.-]+")
     private val LEET = mapOf('0' to 'o', '1' to 'i', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't', '8' to 'b')
 
@@ -50,7 +50,7 @@ object Nicknames {
     fun problem(nickname: String): String? = when {
         nickname.isEmpty() || nickname.length > MAX_LENGTH -> ErrorCodes.NICKNAME_LENGTH
         !ALLOWED.matches(nickname) -> ErrorCodes.NICKNAME_CHARACTERS
-        DIGIT_RUN.containsMatchIn(nickname) -> ErrorCodes.NICKNAME_DIGITS
+        nickname.count(Char::isDigit) > MAX_DIGITS -> ErrorCodes.NICKNAME_DIGITS
         blocked.matches(fold(nickname)) -> ErrorCodes.NICKNAME_BLOCKED
         else -> null
     }

@@ -93,6 +93,25 @@ class InvitesTest {
     }
 
     @Test
+    fun theAccentsASpanishKeyboardAddsDoNotBreakTheCode() {
+        assertEquals("PEON7KQ2X", InviteCodes.normalize("peón-7kq2x"))
+        assertEquals(InviteCodes.hash("PEON-7KQ2X"), InviteCodes.hash("Peón 7KQ2X"))
+    }
+
+    @Test
+    fun aSecondAdultInTheFamilyDoesNotTakeTheChildrensNicknames() {
+        val server = TestServer()
+        val club = server.club(server.profile(Role.OWNER))
+        server.run { client ->
+            val adult = client.postAs("/v1/invites/${server.invite(club)}/redeem", request(alba))
+                .body<RedeemInviteResponse>().sessions.first { it.role == Role.PARENT }
+            server.profile(Role.PARENT, nickname = "", familyOf = adult.profileId)
+            val response = client.postAs("/v1/invites/${server.invite(club)}/redeem", request(bruno), adult.token)
+            assertEquals(HttpStatusCode.Created, response.status, "two adults, both without a nickname")
+        }
+    }
+
+    @Test
     fun theFamilysAdultBringsAChildTheyHaveAndANewOneToASecondClub() {
         val server = TestServer()
         val owner = server.profile(Role.OWNER)

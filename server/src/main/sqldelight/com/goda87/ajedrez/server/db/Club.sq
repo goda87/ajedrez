@@ -26,8 +26,16 @@ WHERE p.account_id = ? AND p.deleted_at IS NULL
 GROUP BY c.id
 ORDER BY c.name;
 
+-- A child's own clubs.
+clubsOfProfile:
+SELECT c.id, c.name FROM club c JOIN club_member m ON m.club_id = c.id WHERE m.profile_id = ? ORDER BY c.name;
+
+-- For the owner: every club, with its live children (as membersVisibleTo counts them).
 allClubs:
-SELECT c.id, c.name, (SELECT count(*) FROM club_member m WHERE m.club_id = c.id) AS members
+SELECT c.id, c.name, (
+    SELECT count(*) FROM club_member m JOIN profile p ON p.id = m.profile_id
+    WHERE m.club_id = c.id AND p.deleted_at IS NULL AND p.role = 'CHILD'
+) AS members
 FROM club c ORDER BY c.created_at;
 
 clubName:

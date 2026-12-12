@@ -26,6 +26,9 @@ class NicknamesTest {
         assertEquals(ErrorCodes.NICKNAME_CHARACTERS, Nicknames.problem("ana@mail"))
         assertEquals(ErrorCodes.NICKNAME_CHARACTERS, Nicknames.problem("www/x"))
         assertNull(Nicknames.problem("Ana 201"))
+        listOf("600 123 456", "612-34-56-78", "Ana 20 15", "1a2b3c4d").forEach {
+            assertEquals(ErrorCodes.NICKNAME_DIGITS, Nicknames.problem(it), "spaced digits still add up: $it")
+        }
     }
 
     @Test

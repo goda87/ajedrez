@@ -31,6 +31,27 @@ class DevicesTest {
     }
 
     @Test
+    fun aNewLinkCodeEndsTheLastOne() {
+        val server = TestServer()
+        val alba = server.profile()
+        val adult = server.token(server.profile(Role.PARENT, familyOf = alba))
+        server.run { client ->
+            val first = client.postAs("/v1/devices/link-code", LinkCodeRequest(listOf(alba)), adult)
+                .body<LinkCodeResponse>().code
+            val second = client.postAs("/v1/devices/link-code", LinkCodeRequest(listOf(alba)), adult)
+                .body<LinkCodeResponse>().code
+            if (first != second) {
+                val old = client.postAs("/v1/devices/link", LinkDeviceRequest(first, "web"))
+                assertEquals(ApiError(ErrorCodes.LINK_CODE_INVALID), old.body(), "one live code per family")
+            }
+            assertEquals(
+                HttpStatusCode.Created,
+                client.postAs("/v1/devices/link", LinkDeviceRequest(second, "web")).status,
+            )
+        }
+    }
+
+    @Test
     fun aLinkCodeLastsTenMinutes() {
         val server = TestServer()
         val alba = server.profile()

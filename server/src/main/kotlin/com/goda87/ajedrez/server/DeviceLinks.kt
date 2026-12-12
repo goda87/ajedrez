@@ -9,7 +9,8 @@ import kotlin.time.Duration.Companion.minutes
 /**
  * Adding a device to a family (docs/SAFETY_PRIVACY.md, "Sesiones"): the adult's device asks for a 6-digit code for
  * some of the family's profiles; the new device types it within [LIFETIME] and gets a session for each. A code
- * works once. Guessing is held back by the rate limit on typed codes and the short life of each code.
+ * works once, and a family has one live code at a time (a new one ends the last). Guessing is held back by the
+ * rate limit on typed codes, the short life of each code and how few of them are live.
  */
 class DeviceLinks(private val database: ServerDatabase, private val clock: Clock, private val tokens: DeviceTokens) {
     private val random = SecureRandom()
@@ -17,11 +18,12 @@ class DeviceLinks(private val database: ServerDatabase, private val clock: Clock
     fun createCode(caller: DevicePrincipal, profileIds: List<String>): LinkCodeResponse {
         val wanted = profileIds.distinct()
         ensure(wanted.isNotEmpty() && wanted.size <= MAX_PROFILES) { ApiProblem.badRequest() }
-        return database.transactionWithResult {
+        return database.writeTransaction {
             val family = database.profileQueries.profilesOfAccount(caller.accountId).executeAsList().map { it.id }
             ensure(family.containsAll(wanted)) { ApiProblem.invalid(ErrorCodes.UNKNOWN_PROFILE) }
             val now = clock.now()
             database.linkCodeQueries.deleteStaleLinkCodes(now.toEpochMilliseconds())
+            database.linkCodeQueries.deleteLinkCodesOfAccount(caller.accountId)
             val code = generateSequence { newCode() }
                 .take(ATTEMPTS)
                 .firstOrNull {
@@ -47,7 +49,7 @@ class DeviceLinks(private val database: ServerDatabase, private val clock: Clock
         ensure(request.platform in Platforms.ALL) { ApiProblem.badRequest() }
         val code = request.code.filter(Char::isDigit)
         ensure(code.length == CODE_DIGITS) { ApiProblem.notFound(ErrorCodes.LINK_CODE_INVALID) }
-        return database.transactionWithResult {
+        return database.writeTransaction {
             val now = clock.now().toEpochMilliseconds()
             val linkCode = database.linkCodeQueries.linkCodeByHash(DeviceTokens.hash(code), now).executeAsOneOrNull()
             ensure(linkCode != null) { ApiProblem.notFound(ErrorCodes.LINK_CODE_INVALID) }

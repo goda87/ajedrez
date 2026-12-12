@@ -39,6 +39,14 @@ class AdminCliTest {
         output.clear()
         assertEquals(0, run("club", "list"))
         assertTrue(output.single().contains("(1 members)"))
+
+        // Only live children count: not an adult who runs the club, nor an erased child.
+        val teacher = server.profile(Role.PARENT)
+        server.join(clubId, teacher, ClubRole.CLUB_ADMIN)
+        server.delete(redeemed.sessions.last().profileId)
+        output.clear()
+        run("club", "list")
+        assertTrue(output.single().contains("(0 members)"), output.single())
     }
 
     @Test
@@ -46,9 +54,12 @@ class AdminCliTest {
         assertEquals(1, run("invite", "create", "no-such-club"))
         assertEquals(2, run("invite", "create"))
         assertEquals(2, run("invite", "create", "x", "--forever"))
+        val club = server.club(server.profile(Role.OWNER))
+        listOf(listOf("--uses", "1l"), listOf("--uses"), listOf("--days", "1d"), listOf("--uses", "2", "--uses", "3"))
+            .forEach { assertEquals(2, run("invite", "create", club, *it.toTypedArray()), "a typo mints nothing: $it") }
+        assertEquals(emptyList(), server.dependencies.invites.list(club))
         assertEquals(2, run("club", "create"))
         assertEquals(2, run("bananas"))
-        val club = server.club(server.profile(Role.OWNER))
         assertEquals(1, run("invite", "create", club, "--days", "400"), "past the limits")
     }
 }
