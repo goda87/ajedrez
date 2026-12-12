@@ -4,6 +4,7 @@ import com.goda87.ajedrez.api.ClubRole
 import com.goda87.ajedrez.api.NewChild
 import com.goda87.ajedrez.api.RedeemInviteRequest
 import com.goda87.ajedrez.api.Role
+import com.goda87.ajedrez.api.Terms
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

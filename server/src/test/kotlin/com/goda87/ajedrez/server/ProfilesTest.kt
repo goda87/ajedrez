@@ -1,18 +1,18 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.AddChildRequest
 import com.goda87.ajedrez.api.ApiError
 import com.goda87.ajedrez.api.ChallengeRequest
 import com.goda87.ajedrez.api.ClubMemberRequest
 import com.goda87.ajedrez.api.ClubRole
 import com.goda87.ajedrez.api.ErrorCodes
-import com.goda87.ajedrez.api.FamilyMember
 import com.goda87.ajedrez.api.GameView
-import com.goda87.ajedrez.api.NewChild
 import com.goda87.ajedrez.api.ProfileCard
 import com.goda87.ajedrez.api.ProfileUpdate
 import com.goda87.ajedrez.api.ReportReasons
 import com.goda87.ajedrez.api.ReportRequest
 import com.goda87.ajedrez.api.Role
+import com.goda87.ajedrez.api.SessionGrant
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.patch
@@ -54,20 +54,25 @@ class ProfilesTest {
             setBody(body)
         }
 
+    private fun child(nickname: String) = AddChildRequest(nickname, "pawn-blue", "web")
+
     @Test
     fun anAdultAddsAChildWithAFreshNickname() {
         val w = World()
         w.server.run { client ->
             val marta = w.token(w.marta)
-            val added = client.postAs("/v1/family/children", NewChild("Dani", "pawn-blue"), marta)
+            val added = client.postAs("/v1/family/children", child("Dani"), marta)
             assertEquals(HttpStatusCode.Created, added.status)
-            assertEquals("Dani" to Role.CHILD, added.body<FamilyMember>().let { it.nickname to it.role })
-            val again = client.postAs("/v1/family/children", NewChild("alba", "pawn-blue"), marta)
+            val dani = added.body<SessionGrant>()
+            assertEquals("Dani" to Role.CHILD, dani.nickname to dani.role)
+            val me = client.getAs("/v1/me", dani.token)
+            assertEquals(HttpStatusCode.OK, me.status, "a session for this device")
+            val again = client.postAs("/v1/family/children", child("alba"), marta)
             assertEquals(ApiError(ErrorCodes.NICKNAME_TAKEN), again.body(), "a sibling has it")
-            val phone = client.postAs("/v1/family/children", NewChild("600 123 456", "pawn-blue"), marta)
+            val phone = client.postAs("/v1/family/children", child("600 123 456"), marta)
             assertEquals(ApiError(ErrorCodes.NICKNAME_DIGITS), phone.body())
-            val child = client.postAs("/v1/family/children", NewChild("Eva", "pawn-blue"), w.token(w.alba))
-            assertEquals(HttpStatusCode.Forbidden, child.status, "children do not add children")
+            val byChild = client.postAs("/v1/family/children", child("Eva"), w.token(w.alba))
+            assertEquals(HttpStatusCode.Forbidden, byChild.status, "children do not add children")
         }
     }
 
