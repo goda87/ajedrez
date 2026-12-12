@@ -1,19 +1,12 @@
 package com.goda87.ajedrez.profiles.presentation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.goda87.ajedrez.chess.Piece
-import com.goda87.ajedrez.chess.PieceType
-import com.goda87.ajedrez.chess.Side
-import com.goda87.ajedrez.chessboard.PieceImage
+import com.goda87.ajedrez.chessboard.AvatarCatalog
+import com.goda87.ajedrez.chessboard.PieceAvatar
 import com.goda87.ajedrez.profiles.domain.ProfileAvatar
 import com.goda87.ajedrez.profiles.domain.ProfileColor
 import com.goda87.ajedrez.profiles.presentation.resources.Res
@@ -31,7 +24,7 @@ import com.goda87.ajedrez.profiles.presentation.resources.profiles_piece_queen
 import com.goda87.ajedrez.profiles.presentation.resources.profiles_piece_rook
 import org.jetbrains.compose.resources.StringResource
 
-/** A profile's picture: a white piece from the board's art set on a coloured circle. */
+/** A profile's picture: a white piece from the board's art set on a coloured circle ([PieceAvatar]). */
 @Composable
 internal fun ProfileAvatarImage(
     avatar: ProfileAvatar,
@@ -39,40 +32,13 @@ internal fun ProfileAvatarImage(
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
 ) {
-    Box(modifier.size(size).background(color.ui, CircleShape), contentAlignment = Alignment.Center) {
-        PieceImage(
-            piece = Piece(Side.WHITE, avatar.pieceType),
-            modifier = Modifier.size(size * AvatarStyle.PIECE_RATIO),
-            decorative = true,
-        )
-    }
+    PieceAvatar(avatarId = avatarIdOf(avatar, color), modifier = modifier, size = size)
 }
 
-private object AvatarStyle {
-    const val PIECE_RATIO = 0.72f
-}
+private fun avatarIdOf(avatar: ProfileAvatar, color: ProfileColor): String =
+    AvatarCatalog.id(avatar.name.lowercase(), color.name.lowercase())
 
-internal val ProfileColor.ui: Color
-    get() = Color(
-        when (this) {
-            ProfileColor.RED -> 0xFFE53935
-            ProfileColor.ORANGE -> 0xFFFB8C00
-            ProfileColor.YELLOW -> 0xFFFDD835
-            ProfileColor.GREEN -> 0xFF43A047
-            ProfileColor.BLUE -> 0xFF1E88E5
-            ProfileColor.PURPLE -> 0xFF8E24AA
-        },
-    )
-
-private val ProfileAvatar.pieceType: PieceType
-    get() = when (this) {
-        ProfileAvatar.KNIGHT -> PieceType.KNIGHT
-        ProfileAvatar.ROOK -> PieceType.ROOK
-        ProfileAvatar.BISHOP -> PieceType.BISHOP
-        ProfileAvatar.QUEEN -> PieceType.QUEEN
-        ProfileAvatar.KING -> PieceType.KING
-        ProfileAvatar.PAWN -> PieceType.PAWN
-    }
+internal val ProfileColor.ui: Color get() = AvatarCatalog.color(name.lowercase())
 
 internal val ProfileAvatar.label: StringResource
     get() = when (this) {

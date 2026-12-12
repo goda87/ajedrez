@@ -34,6 +34,7 @@ import com.goda87.ajedrez.parental.resources.parental_keep
 import com.goda87.ajedrez.parental.resources.parental_ok
 import com.goda87.ajedrez.parental.resources.parental_pin
 import com.goda87.ajedrez.parental.resources.parental_pin_again
+import com.goda87.ajedrez.parental.resources.parental_reason_account
 import com.goda87.ajedrez.parental.resources.parental_reason_change
 import com.goda87.ajedrez.parental.resources.parental_reason_link
 import com.goda87.ajedrez.parental.resources.parental_reason_online
@@ -186,6 +187,7 @@ private val UnlockReason.title
         UnlockReason.ONLINE_SETTING -> Res.string.parental_title_online
         UnlockReason.CHANGE_PIN -> Res.string.parental_title_change
         UnlockReason.EXTERNAL_LINK -> Res.string.parental_title_link
+        UnlockReason.ONLINE_ACCOUNT -> Res.string.parental_title_online
     }
 
 private val UnlockReason.explanation
@@ -193,4 +195,5 @@ private val UnlockReason.explanation
         UnlockReason.ONLINE_SETTING -> Res.string.parental_reason_online
         UnlockReason.CHANGE_PIN -> Res.string.parental_reason_change
         UnlockReason.EXTERNAL_LINK -> Res.string.parental_reason_link
+        UnlockReason.ONLINE_ACCOUNT -> Res.string.parental_reason_account
     }

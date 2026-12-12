@@ -45,6 +45,9 @@ public enum class UnlockReason {
     ONLINE_SETTING,
     CHANGE_PIN,
     EXTERNAL_LINK,
+
+    /** Opening the family's online account: joining, devices, children's profiles. */
+    ONLINE_ACCOUNT,
 }
 
 /**
