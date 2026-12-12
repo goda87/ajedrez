@@ -30,7 +30,7 @@ docker exec ajedrez /app/bin/server invite create <clubId>           # in the co
 An invitation code (`TORRE-7KQ2X`) is printed only when it is made: the database keeps its hash. Never commit or
 paste a real one into this public repo.
 
-## API (plan 5.2)
+## API (plans 5.2–5.3)
 
 | Method | Path | Who |
 |---|---|---|
@@ -45,6 +45,13 @@ paste a real one into this public repo.
 | POST | `/v1/devices/link` | anonymous, with the code; rate-limited |
 | GET · DELETE | `/v1/devices` · `/v1/devices/{id}` | adult |
 | DELETE | `/v1/me/session` | signed in (sign out) |
+| POST · GET | `/v1/challenges` | child (only to a sibling or clubmate, not blocked) |
+| POST · POST · DELETE | `/v1/challenges/{id}/accept` · `/decline` · `/v1/challenges/{id}` | the challenged child · the challenger |
+| GET | `/v1/games?status=active\|finished` · `/v1/games/{id}` | the game's players |
+| POST | `/v1/games/{id}/moves` (`{ply, uci}`, idempotent per ply) · `/resign` · `/draw-offer` · `/draw-decline` · `/reactions` | the game's players |
+| POST · GET · DELETE | `/v1/blocks` · `/v1/blocks/{profileId}` | child |
+| POST | `/v1/events/ticket` | signed in |
+| WS | `/v1/events?ticket=…` | with a ticket (30 s, one use) |
 
 Errors are `{"error": "<code>"}` (`ErrorCodes` in `Errors.kt`); validation problems are 422.
 
@@ -68,6 +75,8 @@ Errors are `{"error": "<code>"}` (`ErrorCodes` in `Errors.kt`); validation probl
 | `Policies.kt` | Nickname filter (`resources/blocked-nicknames.txt`), avatar catalogue, terms version, platforms |
 | `AccountRoutes.kt` | Routes for invitations, clubs, family and devices |
 | `AdminCli.kt` | `server club …` / `server invite …` |
+| `Challenges.kt` / `Games.kt` | Challenges and blocks; games refereed with libs/chess, draws, resignation, time per move, reactions |
+| `Events.kt` / `GameRoutes.kt` | In-memory event hub and WebSocket tickets; challenge, game, block and event routes |
 | `Errors.kt` / `Logging.kt` | JSON error codes, no internals; one log line per request, no IPs, typed codes masked |
 | `src/main/sqldelight/migrations/N.sqm` | The schema, one migration per change (never edit a released one) |
 | `src/main/sqldelight/…/*.sq` | The queries |

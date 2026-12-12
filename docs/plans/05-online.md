@@ -109,10 +109,15 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
 - [x] CLI/admin mínimo: crear club y generar invitaciones (`server club create …`, `server invite create …`) y
       endpoint para los admins del club (`POST /v1/clubs/{id}/invites`). Sin panel web en el MVP.
 
-### 5.3 Retos y partidas
-- [ ] Retos, aceptación, creación de partida, jugadas validadas, fin de partida, abandono, tablas.
-- [ ] WebSocket de eventos con reconexión y backoff en cliente.
-- [ ] Reacciones predefinidas.
+### 5.3 Retos y partidas ✅ (servidor; la app es 5.4)
+- [x] Retos, aceptación, creación de partida, jugadas validadas, fin de partida, abandono, tablas. Por turnos con
+      "N días por jugada" opcional (se pierde por tiempo); en vivo **sin reloj** de momento.
+- [x] WebSocket de eventos (`/v1/events`, con ticket de un solo uso porque el navegador no envía `Authorization`).
+      La reconexión con backoff es del cliente: pasa a 5.4 con `libs/api-client`.
+- [x] Reacciones predefinidas (lista cerrada, limitadas por tiempo y por partida).
+- [x] Bloquear (servidor): silencioso, cancela retos pendientes, `mayPlay` lo tiene en cuenta. Reportar queda en
+      5.4 con su pantalla.
+- [ ] Reloj en vivo (10+5) y paso a "por turnos" si alguien se desconecta > 2 min: pendiente, antes del despliegue.
 
 ### 5.4 Cliente
 - [ ] `libs/api-contract`, `libs/api-client`; `APP_API_BASE_URL` en `gradle.properties` por entorno.

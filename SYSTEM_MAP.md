@@ -89,7 +89,9 @@ codes in logs. Plan 5.2: `Invites` (codes like `TORRE-7KQ2X`, redeem with parent
 + children, sessions), `DeviceLinks` (6-digit link codes), `Policies.kt` (`Nicknames` filter with
 `resources/blocked-nicknames.txt`, `Avatars`, `Terms`, `Platforms`), `AccountRoutes.kt` (invites, clubs, family,
 devices), `AdminCli` (`server club create …`, `server invite create …`). The "who may play whom" rule is the
-`mayPlay` query in `Profile.sq`. `server/Dockerfile` (built by CI), `server/docker-compose.yml` with Caddy. See
+`mayPlay` query in `Profile.sq`. Plan 5.3: `Challenges` + `Blocks`, `Games` (every move checked with libs/chess,
+idempotent per ply, draws, resignation, days per move, reactions), `EventHub` + `EventTickets` (`WS /v1/events`),
+routes in `GameRoutes.kt`; read-then-write work goes through `writeTransaction`. `server/Dockerfile` (built by CI), `server/docker-compose.yml` with Caddy. See
 `server/README.md`.
 
 ## Tools (`tools/`)
