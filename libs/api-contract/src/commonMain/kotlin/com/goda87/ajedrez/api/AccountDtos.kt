@@ -99,3 +99,24 @@ public data class LinkedDevice(
 /** The signed-in profile, as the app shows it (`GET /v1/me`). */
 @Serializable
 public data class MeResponse(val profileId: String, val nickname: String, val avatarId: String, val role: Role)
+
+/** Renaming a child or changing their avatar; a field left out stays as it is. */
+@Serializable
+public data class ProfileUpdate(val nickname: String? = null, val avatarId: String? = null)
+
+/** Putting one of the family's children in a club the family is already in. */
+@Serializable
+public data class ClubMemberRequest(val profileId: String)
+
+/** Flagging a profile one can see, optionally about one game, for one of [ReportReasons]. */
+@Serializable
+public data class ReportRequest(val profileId: String, val reason: String, val gameId: String? = null)
+
+/** A closed list (docs/SAFETY_PRIVACY.md: no free text). The app shows its own words for each. */
+public object ReportReasons {
+    public const val NICKNAME: String = "nickname"
+    public const val BEHAVIOUR: String = "behaviour"
+    public const val CHEATING: String = "cheating"
+    public const val OTHER: String = "other"
+    public val ALL: Set<String> = setOf(NICKNAME, BEHAVIOUR, CHEATING, OTHER)
+}

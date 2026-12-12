@@ -124,13 +124,14 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
       backoff); `APP_API_BASE_URL` en `gradle.properties` (servidor local por defecto; el resto, con `-P`).
 - [ ] `features/account`: canjear invitación (escaneo QR en móvil = fase posterior; tecleo de código en MVP),
       dispositivos, cerrar sesión.
-- [ ] **Gestión de perfiles online** (detrás de `ParentalGate`): añadir hijo, renombrar, cambiar avatar, ver y
+- [ ] **Gestión de perfiles online** (detrás de `ParentalGate`; servidor y `ProfilesApi` hechos, falta la pantalla): añadir hijo, renombrar, cambiar avatar, ver y
       cambiar sus clubs, borrar perfil con sus partidas del servidor (derecho de supresión). Vincular cada perfil
       local (fase 2.6) con su perfil online; un dispositivo puede tener varios perfiles vinculados y la app usa el
       del perfil activo ("¿Quién juega?").
 - [ ] `features/online`: lista de compañeros del club, retar, "Te toca", partida online (reutiliza
       `libs/chessboard` y el ViewModel de partida con una fuente de jugadas remota).
-- [ ] Bloquear/reportar.
+- [ ] Bloquear/reportar (servidor hecho: `POST /v1/reports` con motivos cerrados y `server report list`; falta la
+      pantalla).
 - [x] Almacenamiento seguro del token por plataforma (interfaz `SecureStore` contribuida por cada shell).
 
 ### 5.5 Despliegue

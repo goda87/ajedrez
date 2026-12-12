@@ -1,0 +1,14 @@
+-- Reports (plan 5.4): a child or an adult flags a profile they can see, from a closed list of reasons. The
+-- administrator reviews them with the CLI. Erasing either profile erases the report.
+CREATE TABLE report (
+    id TEXT NOT NULL PRIMARY KEY,
+    reporter_profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    reported_profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    game_id TEXT REFERENCES game(id) ON DELETE SET NULL,
+    reason TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    resolved_at INTEGER
+);
+
+CREATE INDEX report_open ON report(resolved_at, created_at);
+CREATE INDEX report_reporter ON report(reporter_profile_id, created_at);
