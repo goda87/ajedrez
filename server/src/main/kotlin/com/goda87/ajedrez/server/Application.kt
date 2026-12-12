@@ -26,14 +26,24 @@ import kotlinx.serialization.json.Json
 /** What the routes need, built once in `main` and by each test. */
 class ServerDependencies(val database: ServerDatabase, val clock: Clock, val config: ServerConfig) {
     val tokens = DeviceTokens(database, clock)
+    val invites = Invites(database, clock, tokens)
+    val deviceLinks = DeviceLinks(database, clock, tokens)
 
-    /** The profile's role in [clubId], or `null` when they are not in it (or it does not exist). */
+    /**
+     * The profile's role in [clubId], or `null` when they are not in it (or it does not exist). An adult who runs
+     * the club is in it themselves, usually as its admin; any other adult reaches their children's clubs as a
+     * member.
+     */
     fun clubRoleOf(principal: DevicePrincipal, clubId: String): ClubRole? {
         if (principal.role == Role.OWNER) {
             return database.clubQueries.clubExists(clubId).executeAsOneOrNull()?.let { ClubRole.CLUB_ADMIN }
         }
         val stored = database.clubQueries.memberRole(clubId, principal.profileId).executeAsOneOrNull()
-        return ClubRole.entries.firstOrNull { it.name == stored }
+        val own = ClubRole.entries.firstOrNull { it.name == stored }
+        return own ?: ClubRole.MEMBER.takeIf {
+            principal.role == Role.PARENT &&
+                database.clubQueries.accountInClub(clubId, principal.accountId).executeAsOne() > 0
+        }
     }
 }
 
@@ -78,6 +88,9 @@ fun Application.module(dependencies: ServerDependencies) {
     routing {
         healthRoutes(dependencies)
         meRoutes(dependencies)
+        inviteRoutes(dependencies)
+        clubRoutes(dependencies)
+        deviceRoutes(dependencies)
     }
 }
 

@@ -1,0 +1,29 @@
+insertInvite:
+INSERT INTO invite(id, code_hash, club_id, created_by, created_at, expires_at, max_uses)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- Usable: not revoked, not expired, uses left.
+usableInvite:
+SELECT i.id, i.club_id, c.name AS club_name
+FROM invite i JOIN club c ON c.id = i.club_id
+WHERE i.code_hash = :codeHash AND i.revoked_at IS NULL AND i.expires_at > :now AND i.uses < i.max_uses;
+
+-- Conditional, so two families redeeming the last use at once cannot both get it: check the row count.
+useInvite:
+UPDATE invite SET uses = uses + 1
+WHERE id = :id AND revoked_at IS NULL AND expires_at > :now AND uses < max_uses;
+
+invitesOfClub:
+SELECT id, created_at, expires_at, max_uses, uses, revoked_at FROM invite WHERE club_id = ? ORDER BY created_at DESC;
+
+clubOfInvite:
+SELECT club_id FROM invite WHERE id = ?;
+
+revokeInvite:
+UPDATE invite SET revoked_at = :now WHERE id = :id AND revoked_at IS NULL;
+
+insertConsent:
+INSERT INTO consent(account_id, terms_version, invite_id, accepted_at) VALUES (?, ?, ?, ?);
+
+consentsOfAccount:
+SELECT terms_version, invite_id, accepted_at FROM consent WHERE account_id = ? ORDER BY accepted_at;

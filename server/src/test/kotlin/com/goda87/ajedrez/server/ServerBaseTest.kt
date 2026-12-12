@@ -41,7 +41,7 @@ class ServerBaseTest {
         val token = server.token(alba)
         server.run { client ->
             val me = client.getAs("/v1/me", token).body<MeResponse>()
-            assertEquals(MeResponse(alba, "Alba", "knight", Role.CHILD), me)
+            assertEquals(MeResponse(alba, "Alba", "knight-red", Role.CHILD), me)
         }
     }
 

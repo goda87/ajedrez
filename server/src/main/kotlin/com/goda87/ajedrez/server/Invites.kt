@@ -1,0 +1,156 @@
+package com.goda87.ajedrez.server
+
+import com.goda87.ajedrez.server.db.ServerDatabase
+import java.security.SecureRandom
+import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+
+/**
+ * Club invitations (docs/SAFETY_PRIVACY.md, "Vías de entrada"): a code like `TORRE-7KQ2X`, handed out by the club's
+ * admin, that expires, has a number of uses and can be revoked. An adult redeems it, accepting the terms, and
+ * chooses which of their children join the club.
+ */
+class Invites(private val database: ServerDatabase, private val clock: Clock, private val tokens: DeviceTokens) {
+    private val random = SecureRandom()
+
+    fun create(clubId: String, createdBy: String?, maxUses: Int, validForDays: Int): CreatedInvite {
+        ensure(maxUses in 1..MAX_USES && validForDays in 1..MAX_DAYS) { ApiProblem.badRequest() }
+        val now = clock.now()
+        val expiresAt = (now + validForDays.days).toEpochMilliseconds()
+        val id = UUID.randomUUID().toString()
+        val code = InviteCodes.generate(random)
+        database.inviteQueries.insertInvite(
+            id,
+            InviteCodes.hash(code),
+            clubId,
+            createdBy,
+            now.toEpochMilliseconds(),
+            expiresAt,
+            maxUses.toLong(),
+        )
+        return CreatedInvite(id, code, expiresAt, maxUses)
+    }
+
+    fun list(clubId: String): List<InviteSummary> = database.inviteQueries.invitesOfClub(clubId).executeAsList().map {
+        InviteSummary(it.id, it.created_at, it.expires_at, it.max_uses.toInt(), it.uses.toInt(), it.revoked_at != null)
+    }
+
+    fun clubOf(inviteId: String): String? = database.inviteQueries.clubOfInvite(inviteId).executeAsOneOrNull()
+
+    fun revoke(inviteId: String) {
+        database.inviteQueries.revokeInvite(now = clock.now().toEpochMilliseconds(), id = inviteId)
+    }
+
+    /**
+     * A new family when [caller] is `null`: an account, its adult and the new children, with a session for each
+     * on this device. When [caller] is the family's adult, its children join too and only the new ones get a
+     * session. All or nothing.
+     */
+    fun redeem(code: String, request: RedeemInviteRequest, caller: DevicePrincipal?): RedeemInviteResponse {
+        val newChildren = validate(request, caller)
+        val existing = request.existingChildIds.distinct()
+        return database.transactionWithResult {
+            val now = clock.now().toEpochMilliseconds()
+            val invite = database.inviteQueries.usableInvite(InviteCodes.hash(code), now).executeAsOneOrNull()
+            ensure(invite != null) { ApiProblem.notFound(ErrorCodes.INVITE_INVALID) }
+            val accountId = caller?.accountId ?: UUID.randomUUID().toString()
+            checkFamily(caller, accountId, existing, newChildren)
+            // The last check: two families racing for the last use cannot both pass it.
+            ensure(database.inviteQueries.useInvite(invite.id, now).value == 1L) {
+                ApiProblem.notFound(ErrorCodes.INVITE_INVALID)
+            }
+
+            fun newProfile(nickname: String, avatarId: String, role: Role): SessionGrant {
+                val id = UUID.randomUUID().toString()
+                database.profileQueries.insertProfile(id, accountId, nickname, avatarId, role.name, now)
+                return SessionGrant(id, nickname, avatarId, role, tokens.issue(id, request.platform))
+            }
+
+            val sessions = mutableListOf<SessionGrant>()
+            if (caller == null) {
+                database.profileQueries.insertAccount(accountId, null, now)
+                // The adult's profile holds the session that manages the family; nobody else ever sees it.
+                sessions += newProfile(nickname = "", avatarId = "", Role.PARENT)
+            }
+            database.inviteQueries.insertConsent(accountId, Terms.CURRENT_VERSION.toLong(), invite.id, now)
+            val created = newChildren.map { newProfile(it.nickname, it.avatarId, Role.CHILD) }
+            sessions += created
+            (existing + created.map { it.profileId }).forEach {
+                database.clubQueries.insertMemberIfAbsent(invite.club_id, it, ClubRole.MEMBER.name, now)
+            }
+            RedeemInviteResponse(ClubRef(invite.club_id, invite.club_name), sessions)
+        }
+    }
+
+    /** What can be refused before touching the database. Returns the new children with normalized nicknames. */
+    private fun validate(request: RedeemInviteRequest, caller: DevicePrincipal?): List<NewChild> {
+        ensure(request.parentalConsent && request.termsVersion == Terms.CURRENT_VERSION) {
+            ApiProblem.invalid(ErrorCodes.TERMS_NOT_ACCEPTED)
+        }
+        ensure(request.platform in Platforms.ALL) { ApiProblem.badRequest() }
+        ensure(caller?.role != Role.CHILD) { ApiProblem.forbidden() }
+        ensure(caller != null || request.existingChildIds.isEmpty()) {
+            ApiProblem.invalid(ErrorCodes.UNKNOWN_PROFILE)
+        }
+        val newChildren = request.newChildren.map { it.copy(nickname = Nicknames.normalize(it.nickname)) }
+        newChildren.forEach { child ->
+            val problem = Nicknames.problem(child.nickname)
+            ensure(problem == null) { ApiProblem.invalid(problem.orEmpty()) }
+            ensure(Avatars.isValid(child.avatarId)) { ApiProblem.invalid(ErrorCodes.AVATAR_INVALID) }
+        }
+        ensure(newChildren.isNotEmpty() || request.existingChildIds.isNotEmpty()) {
+            ApiProblem.invalid(ErrorCodes.NO_CHILDREN)
+        }
+        return newChildren
+    }
+
+    private fun checkFamily(
+        caller: DevicePrincipal?,
+        accountId: String,
+        existing: List<String>,
+        newChildren: List<NewChild>,
+    ) {
+        existing.forEach {
+            val child = database.profileQueries.childOfAccount(it, accountId).executeAsOneOrNull()
+            ensure(child != null) { ApiProblem.invalid(ErrorCodes.UNKNOWN_PROFILE) }
+        }
+        val children = if (caller == null) 0 else database.profileQueries.countChildren(accountId).executeAsOne()
+        ensure(children + newChildren.size <= MAX_CHILDREN) { ApiProblem.invalid(ErrorCodes.TOO_MANY_CHILDREN) }
+        // Siblings tell each other apart by nickname, as on the device ("¿Quién juega?").
+        val taken = if (caller == null) {
+            emptyList()
+        } else {
+            database.profileQueries.profilesOfAccount(accountId).executeAsList().map { it.nickname.lowercase() }
+        }
+        val names = taken + newChildren.map { it.nickname.lowercase() }
+        ensure(names.size == names.toSet().size) { ApiProblem.invalid(ErrorCodes.NICKNAME_TAKEN) }
+    }
+
+    companion object {
+        const val DEFAULT_USES = 30
+        const val DEFAULT_DAYS = 14
+        const val MAX_USES = 200
+        const val MAX_DAYS = 30
+
+        /** Plenty for siblings in different classes; a cap on what one redeem can create. */
+        const val MAX_CHILDREN = 8
+    }
+}
+
+/** `TORRE-7KQ2X`: a chess word to read it out loud, then 5 characters that cannot be confused (no 0/O, 1/I). */
+object InviteCodes {
+    private val WORDS = listOf("TORRE", "ALFIL", "REINA", "PEON", "JAQUE", "TABLAS", "ENROQUE", "CASILLA")
+    private const val ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+    private const val RANDOM_PART = 5
+
+    fun generate(random: SecureRandom): String {
+        val tail = (1..RANDOM_PART).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
+        return "${WORDS[random.nextInt(WORDS.size)]}-$tail"
+    }
+
+    /** As typed: any case, with or without the hyphen or spaces. */
+    fun normalize(code: String): String = code.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
+
+    fun hash(code: String): String = DeviceTokens.hash(normalize(code))
+}

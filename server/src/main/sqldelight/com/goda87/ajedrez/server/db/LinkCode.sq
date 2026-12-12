@@ -1,0 +1,25 @@
+deleteStaleLinkCodes:
+DELETE FROM link_code WHERE expires_at <= :now;
+
+insertLinkCode:
+INSERT INTO link_code(id, code_hash, account_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?);
+
+insertLinkCodeProfile:
+INSERT INTO link_code_profile(link_code_id, profile_id) VALUES (?, ?);
+
+linkCodeByHash:
+SELECT id FROM link_code WHERE code_hash = :codeHash AND expires_at > :now;
+
+-- The profiles a code signs in, skipping any deleted since the code was made.
+profilesOfLinkCode:
+SELECT p.id, p.nickname, p.avatar_id, p.role
+FROM link_code_profile l JOIN profile p ON p.id = l.profile_id
+WHERE l.link_code_id = ? AND p.deleted_at IS NULL
+ORDER BY p.created_at, p.rowid;
+
+-- Conditional, so a code cannot be used twice at once: check the row count.
+deleteLinkCode:
+DELETE FROM link_code WHERE id = ?;
+
+linkCodeHashTaken:
+SELECT id FROM link_code WHERE code_hash = ?;
