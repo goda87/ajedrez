@@ -67,4 +67,27 @@ class AdminCliTest {
         assertEquals(2, run("bananas"))
         assertEquals(1, run("invite", "create", club, "--days", "400"), "past the limits")
     }
+
+    @Test
+    fun anErasureRequestByEmailIsFoundAndCarriedOut() {
+        val server = TestServer()
+        val adult = server.profile(Role.PARENT, nickname = "")
+        val alba = server.profile(nickname = "Alba", familyOf = adult)
+        val other = server.profile(nickname = "Albert")
+        val club = server.club(adult)
+        server.join(club, alba)
+        val out = mutableListOf<String>()
+        val cli = AdminCli(server.dependencies.database, server.clock, out::add)
+
+        assertEquals(0, cli.run(listOf("profile", "find", "Alb")))
+        assertEquals(listOf("Alba", "Albert"), out.map { it.split("  ")[1] })
+        assertTrue(out.first().contains("clubs: 4ºB"), out.first())
+
+        out.clear()
+        assertEquals(0, cli.run(listOf("family", "erase", alba)))
+        out.clear()
+        cli.run(listOf("profile", "find", "Alb"))
+        assertEquals(listOf(other), out.map { it.substringBefore(' ') }, "Alba's family is gone, Albert stays")
+        assertEquals(1, cli.run(listOf("family", "erase", alba)))
+    }
 }

@@ -96,3 +96,13 @@ WHERE b.id = :other AND b.deleted_at IS NULL AND b.role = 'CHILD'
       WHERE mb.profile_id = b.id AND pa.account_id = :accountId AND pa.deleted_at IS NULL
     )
   );
+
+-- For the administrator (CLI), to act on a request by email: live profiles whose nickname contains the text, with
+-- their family and clubs.
+findProfiles:
+SELECT p.id, p.nickname, p.role, p.account_id, group_concat(c.name, ', ') AS clubs
+FROM profile p LEFT JOIN club_member m ON m.profile_id = p.id LEFT JOIN club c ON c.id = m.club_id
+WHERE p.deleted_at IS NULL AND p.nickname LIKE '%' || :text || '%'
+GROUP BY p.id
+ORDER BY p.nickname
+LIMIT 50;

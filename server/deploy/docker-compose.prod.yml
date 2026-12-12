@@ -1,0 +1,78 @@
+# Production (ADR-0007): the server on the Oracle Cloud VM, reachable only through a Cloudflare Tunnel, its SQLite
+# file replicated to Cloudflare R2 by Litestream. From a checkout of the repository on the VM:
+#   docker compose -f server/deploy/docker-compose.prod.yml --env-file server/deploy/.env up -d --build
+# Every step, and how to restore, rotate secrets or create a club: docs/runbooks/backend.md.
+# No port is published: cloudflared dials out to Cloudflare, which forwards HTTPS and WebSockets to it.
+services:
+  # A new volume belongs to root; the server and Litestream run as the image's user (uid 10001).
+  prepare:
+    image: busybox:1.36
+    command: ["chown", "-R", "10001:10001", "/data"]
+    volumes:
+      - server-data:/data
+
+  # On a fresh VM (empty volume) the database comes back from R2 before the server starts; otherwise nothing.
+  restore:
+    image: litestream/litestream:0.3.13
+    user: "10001:10001"
+    command: ["restore", "-if-db-not-exists", "-if-replica-exists", "-config", "/etc/litestream.yml", "/data/ajedrez.db"]
+    env_file: .env
+    volumes:
+      - server-data:/data
+      - ./litestream.yml:/etc/litestream.yml:ro
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+
+  server:
+    build:
+      context: ../..
+      dockerfile: server/Dockerfile
+    environment:
+      # One proxy in front (cloudflared): the last X-Forwarded-For entry is the client, for the rate limits.
+      AJEDREZ_BEHIND_PROXY: "true"
+      AJEDREZ_ALLOWED_ORIGINS: ${AJEDREZ_ALLOWED_ORIGINS}
+    volumes:
+      - server-data:/data
+    depends_on:
+      restore:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    # journald keeps logs 14 days (docs/SAFETY_PRIVACY.md); the runbook sets MaxRetentionSec on the VM.
+    logging:
+      driver: journald
+      options:
+        tag: ajedrez-server
+
+  litestream:
+    image: litestream/litestream:0.3.13
+    user: "10001:10001"
+    command: ["replicate", "-config", "/etc/litestream.yml"]
+    env_file: .env
+    volumes:
+      - server-data:/data
+      - ./litestream.yml:/etc/litestream.yml:ro
+    depends_on:
+      - server
+    restart: unless-stopped
+    logging:
+      driver: journald
+      options:
+        tag: ajedrez-litestream
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    # warn: info-level logs would include visitors' addresses.
+    command: ["tunnel", "--no-autoupdate", "--loglevel", "warn", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      - server
+    restart: unless-stopped
+    logging:
+      driver: journald
+      options:
+        tag: ajedrez-cloudflared
+
+volumes:
+  server-data:
