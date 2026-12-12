@@ -128,10 +128,9 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
       renombrar, cambiar avatar, ver y cambiar sus clubs, borrar perfil con sus partidas del servidor (derecho de supresión). Vincular cada perfil
       local (fase 2.6) con su perfil online; un dispositivo puede tener varios perfiles vinculados y la app usa el
       del perfil activo ("¿Quién juega?").
-- [ ] `features/online`: lista de compañeros del club, retar, "Te toca", partida online (reutiliza
-      `libs/chessboard` y el ViewModel de partida con una fuente de jugadas remota).
-- [ ] Bloquear/reportar (servidor hecho: `POST /v1/reports` con motivos cerrados y `server report list`; falta la
-      pantalla).
+- [x] `features/online`: lista de compañeros del club, retar, "Te toca", partida online (reutiliza
+      `libs/chessboard`; la partida online tiene su propio ViewModel, porque el servidor es quien arbitra).
+- [x] Bloquear/reportar (desde la lista y desde la partida; motivos cerrados; `server report list`).
 - [x] Almacenamiento seguro del token por plataforma (interfaz `SecureStore` contribuida por cada shell).
 
 ### 5.5 Despliegue
