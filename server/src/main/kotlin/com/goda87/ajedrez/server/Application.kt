@@ -1,5 +1,7 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ClubRole
+import com.goda87.ajedrez.api.Role
 import com.goda87.ajedrez.server.db.ServerDatabase
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod

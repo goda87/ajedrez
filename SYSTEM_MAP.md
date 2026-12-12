@@ -57,7 +57,7 @@ answers *what's next*.
 
 | Module | Phase | Responsibility |
 |---|---|---|
-| `libs/api-contract` | 5 | Shared DTOs/routes |
+| `libs/api-contract` | 5 ✅ | DTOs, `ServerEvent`, roles and `ErrorCodes` shared by app and server (kotlinx-serialization only) |
 | `features/account`, `features/online` | 5 | Invitations, profiles, devices; clubs, challenges, online games |
 
 ## Libraries (`libs/`)
@@ -71,12 +71,12 @@ answers *what's next*.
 | `coach` | The coach (phase 3), pure Kotlin on top of `engine`. `MoveClassifier` (pure): `PositionEval` before/after → `MoveVerdict` (`MoveClass` best … blunder, missed win, brilliant; win-chance loss; Lichess accuracy), thresholds in `CoachThresholds`. `PositionEvaluator` (one per app, FEN cache) and `GameAnalyzer` (one move, or a whole game in N + 1 searches). `jvmTest` checks the thresholds against the real Stockfish. `Motifs.detect(MoveContext)`: engine-free `MotifDetector`s (mate in one missed/allowed, hanging piece, missed capture, bad trade, fork, pin/skewer, discovered attack, opening principles); texts live in the UI |
 | `coachui` | The coach's face and voice in Compose, shared by play and review: `CoachAvatar`, `coachName()`, `motifText(Motif)`, `yourPiece`/`theirPiece`, `MoveClass.label()`/`.color`, `MoveClassBadge`. Public `Res` (tests check sentences against it) |
 | `coroutines` | `@IoDispatcher` / `@DefaultDispatcher` / `@MainDispatcher` bindings |
-| `storage` | `KeyValueStore` (+ `InMemoryKeyValueStore`); `SharedPreferencesStore` / `UserDefaultsStore` / `PropertiesFileStore` (`~/.ajedrez/`) / `LocalStorageStore`, chosen by each shell's graph factory |
+| `storage` | `KeyValueStore` (+ `InMemoryKeyValueStore`); `SharedPreferencesStore` / `UserDefaultsStore` / `PropertiesFileStore` (`~/.ajedrez/`) / `LocalStorageStore`, chosen by each shell's graph factory. `SecureStore` for tokens: `KeystoreSecureStore` / `KeychainStore` / `PrivateFileSecureStore` / `BrowserSecureStore` |
 | `logging` | `Logger` seam, `ConsoleLogger` default binding, `NoOpLogger` for tests/previews |
 | `network` | `createHttpClient()`, `NetworkModule` (the app's `HttpClient`), `HttpError`, `AppJson`. Engine injected by the shell |
 | `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer`, `AppGate` (UI shown before the app, nested by `App()`), `SettingsLink` (a settings entry opening another feature's route), `TopBarAction` (a button another feature puts in a tab's top bar), `GameReviewLinks` (the review's routes, for play), `MedalsLink` |
 | `parental` | Parental control (ADR-0008), device-wide: `ParentalPin` (PBKDF2-HMAC-SHA256 + salt in `Pbkdf2.kt`, lock-out after 5 wrong tries), `OnlineAccessGate` / `OnlineAccess` ("Solo offline", closed on a new install), `ParentalGate` (`requestUnlock(reason)`, `changePin()`) drawn app-wide by `ParentalGateHost` (an `AppGate`), `ParentalResetListener` (online features sign out on "He olvidado el PIN"), `rememberExternalLinkOpener` (the only way to open an external link) |
-| `api-client` | The only way to the backend: `ApiClient.http` refuses every request with `OnlineDisabledException` while the gate is closed; `whileOnline { }` runs long-lived connections (WebSocket) and cancels them when it closes |
+| `api-client` | The only way to the backend: `ApiClient.http` refuses every request with `OnlineDisabledException` while the gate is closed; `whileOnline { }` runs long-lived connections (WebSocket) and cancels them when it closes. `AccountApi`, `FamilyAdminApi`, `ChallengesApi`, `GamesApi` (every endpoint, `ApiException` with the server's code), `OnlineSessions` (tokens in `SecureStore`, linked to local profiles), `OnlineEvents` (event stream with reconnection and backoff) |
 | `designsystem` | `AppTheme` (colors, spacing), `AppTopBar`, `LinkCard`, `LoadingContent` / `ErrorContent` / `EmptyContent`, `common_*` strings. Re-exports Material 3 + icons |
 
 ## Server (`server/`)

@@ -1,5 +1,7 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ClubRole
+import com.goda87.ajedrez.api.Role
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.bearerAuth

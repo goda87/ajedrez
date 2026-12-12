@@ -1,5 +1,16 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ClubRef
+import com.goda87.ajedrez.api.ClubRole
+import com.goda87.ajedrez.api.CreatedInvite
+import com.goda87.ajedrez.api.ErrorCodes
+import com.goda87.ajedrez.api.InviteDefaults
+import com.goda87.ajedrez.api.InviteSummary
+import com.goda87.ajedrez.api.NewChild
+import com.goda87.ajedrez.api.RedeemInviteRequest
+import com.goda87.ajedrez.api.RedeemInviteResponse
+import com.goda87.ajedrez.api.Role
+import com.goda87.ajedrez.api.SessionGrant
 import com.goda87.ajedrez.server.db.ServerDatabase
 import java.security.SecureRandom
 import java.text.Normalizer
@@ -129,8 +140,8 @@ class Invites(private val database: ServerDatabase, private val clock: Clock, pr
     }
 
     companion object {
-        const val DEFAULT_USES = 30
-        const val DEFAULT_DAYS = 14
+        const val DEFAULT_USES = InviteDefaults.USES
+        const val DEFAULT_DAYS = InviteDefaults.DAYS
         const val MAX_USES = 200
         const val MAX_DAYS = 30
 

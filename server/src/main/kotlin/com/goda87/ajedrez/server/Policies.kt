@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ErrorCodes
 import java.text.Normalizer
 
 /** The version of the terms and privacy policy an adult must accept to redeem an invitation. */

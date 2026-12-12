@@ -1,5 +1,12 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ChallengeRequest
+import com.goda87.ajedrez.api.ColorChoice
+import com.goda87.ajedrez.api.ErrorCodes
+import com.goda87.ajedrez.api.LinkDeviceRequest
+import com.goda87.ajedrez.api.NewChild
+import com.goda87.ajedrez.api.RedeemInviteRequest
+import com.goda87.ajedrez.api.Role
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors

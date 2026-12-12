@@ -3,6 +3,7 @@ package com.goda87.ajedrez.ios
 import com.goda87.ajedrez.app.di.AppEntryPoint
 import com.goda87.ajedrez.di.DebugBuild
 import com.goda87.ajedrez.storage.KeyValueStore
+import com.goda87.ajedrez.storage.SecureStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -18,6 +19,7 @@ internal interface IosAppGraph : AppEntryPoint {
             @Provides engineFactory: HttpClientEngineFactory<HttpClientEngineConfig>,
             @Provides @DebugBuild isDebug: Boolean,
             @Provides store: KeyValueStore,
+            @Provides secureStore: SecureStore,
         ): IosAppGraph
     }
 }
