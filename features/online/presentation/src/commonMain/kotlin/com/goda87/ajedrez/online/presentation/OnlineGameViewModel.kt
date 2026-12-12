@@ -29,6 +29,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** What the clocks show now: [running] is the side whose time is going down. */
@@ -47,8 +49,10 @@ internal sealed interface OnlineGameUiState {
         val problem: OnlineProblem? = null,
         /** The opponent's last reaction, shown for a few seconds. */
         val reaction: String? = null,
-        /** Reported or blocked from here: say so. */
+        /** Reported from here: an adult will look at it. */
         val reported: Boolean = false,
+        /** Blocked from here: silent, nobody is told. */
+        val blocked: Boolean = false,
     ) : OnlineGameUiState
 }
 
@@ -90,11 +94,19 @@ internal class OnlineGameViewModel(
     private var receivedAt: TimeMark = timeSource.markNow()
     private var reactionJob: Job? = null
     private var ticker: Job? = null
+    private var closed = false
 
     /** Opens [id] once; the route calls it on every composition. */
     fun open(id: String) {
         if (gameId == id) return
         gameId = id
+        viewModelScope.launch {
+            // The game belongs to whoever was playing when it opened: another player ("¿Quién juega?") or a
+            // session that ended closes it, rather than showing it to someone else.
+            val player = circle.identity.first()
+            val next = circle.identity.drop(1).first { it != player }
+            close(if (next == null) OnlineProblem.NOT_ONLINE else OnlineProblem.GONE)
+        }
         viewModelScope.launch { reload() }
         viewModelScope.launch {
             games.updates().collect { update ->
@@ -102,9 +114,17 @@ internal class OnlineGameViewModel(
                     update is OnlineUpdate.GameChanged && update.gameId == id -> reload()
                     update is OnlineUpdate.Reload -> reload()
                     update is OnlineUpdate.Reaction && update.gameId == id -> showReaction(update.reactionId)
+                    update is OnlineUpdate.SessionEnded -> close(OnlineProblem.SESSION_ENDED)
                 }
             }
         }
+    }
+
+    private fun close(problem: OnlineProblem) {
+        ticker?.cancel()
+        ticker = null
+        closed = true
+        _state.value = OnlineGameUiState.Failed(problem)
     }
 
     fun onAction(action: OnlineGameAction) {
@@ -129,7 +149,7 @@ internal class OnlineGameViewModel(
 
             OnlineGameAction.Block -> quietly {
                 circle.block(current()?.game?.opponent?.id ?: return@quietly)
-                content { it.copy(reported = true) }
+                content { it.copy(blocked = true) }
             }
         }
     }
@@ -177,16 +197,25 @@ internal class OnlineGameViewModel(
     private suspend fun reload() {
         val id = gameId ?: return
         try {
-            show(games.game(id))
+            show(games.game(id), fresh = true)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: OnlineException) {
             logger.warn(TAG, "Game load failed: ${failure.problem}")
-            if (current() == null) _state.value = OnlineGameUiState.Failed(failure.problem)
+            if (current() == null) {
+                _state.value = OnlineGameUiState.Failed(failure.problem)
+            } else {
+                content { it.copy(problem = failure.problem) }
+            }
         }
     }
 
-    private fun show(game: OnlineGame) {
+    /** [fresh]: a reload that worked, which clears an earlier problem. */
+    private fun show(game: OnlineGame, fresh: Boolean = false) {
+        if (closed) return
+        val previous = current()
+        // Answers can arrive out of order (a reload started before a move came back): never step back.
+        if (previous != null && !game.finished && game.moves.size < previous.game.moves.size) return
         receivedAt = timeSource.markNow()
         val position = Position.fromFen(game.fen)
         val mine = if (game.myColor == OnlineColor.WHITE) Side.WHITE else Side.BLACK
@@ -196,16 +225,16 @@ internal class OnlineGameViewModel(
             movableSides = if (game.yourTurn && !game.finished) setOf(mine) else emptySet(),
             lastMove = game.moves.lastOrNull()?.let { Move.parseUci(it.uci) },
         )
-        val previous = current()
         tickWhileRunning(game)
         _state.value = OnlineGameUiState.Content(
             game = game,
             board = board,
             clock = clockOf(game),
             sending = previous?.sending ?: false,
-            problem = previous?.problem,
+            problem = previous?.problem?.takeUnless { fresh },
             reaction = previous?.reaction,
             reported = previous?.reported ?: false,
+            blocked = previous?.blocked ?: false,
         )
     }
 

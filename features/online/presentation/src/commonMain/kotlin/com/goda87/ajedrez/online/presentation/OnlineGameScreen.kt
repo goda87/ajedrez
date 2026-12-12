@@ -39,6 +39,7 @@ import com.goda87.ajedrez.online.presentation.resources.Res
 import com.goda87.ajedrez.online.presentation.resources.online_accept_draw
 import com.goda87.ajedrez.online.presentation.resources.online_block
 import com.goda87.ajedrez.online.presentation.resources.online_block_confirm
+import com.goda87.ajedrez.online.presentation.resources.online_blocked
 import com.goda87.ajedrez.online.presentation.resources.online_cancel
 import com.goda87.ajedrez.online.presentation.resources.online_decline_draw
 import com.goda87.ajedrez.online.presentation.resources.online_draw_offered
@@ -132,14 +133,7 @@ private fun Game(state: OnlineGameUiState.Content, onAction: (OnlineGameAction) 
                 Text(stringResource(Res.string.online_resign))
             }
         }
-        if (state.reported) {
-            Text(stringResource(Res.string.online_reported), style = MaterialTheme.typography.bodyMedium)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
-                TextButton(onClick = { reporting = true }) { Text(stringResource(Res.string.online_report)) }
-                TextButton(onClick = { confirm = Confirm.BLOCK }) { Text(stringResource(Res.string.online_block)) }
-            }
-        }
+        Moderation(state, onReport = { reporting = true }, onBlock = { confirm = Confirm.BLOCK })
     }
     confirm?.let { which ->
         AlertDialog(
@@ -164,6 +158,22 @@ private fun Game(state: OnlineGameUiState.Content, onAction: (OnlineGameAction) 
         )
     }
     if (reporting) ReportDialog(onDismiss = { reporting = false }) { onAction(OnlineGameAction.Report(it)) }
+}
+
+/** Report and block, each with its own feedback; doing one never hides the other. */
+@Composable
+private fun Moderation(state: OnlineGameUiState.Content, onReport: () -> Unit, onBlock: () -> Unit) {
+    if (state.reported) Text(stringResource(Res.string.online_reported), style = MaterialTheme.typography.bodyMedium)
+    if (state.blocked) {
+        Text(
+            stringResource(Res.string.online_blocked, state.game.opponent.nickname),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+        if (!state.reported) TextButton(onClick = onReport) { Text(stringResource(Res.string.online_report)) }
+        if (!state.blocked) TextButton(onClick = onBlock) { Text(stringResource(Res.string.online_block)) }
+    }
 }
 
 @Composable

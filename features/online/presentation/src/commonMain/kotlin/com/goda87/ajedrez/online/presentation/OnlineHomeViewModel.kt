@@ -111,8 +111,9 @@ internal class OnlineHomeViewModel(
 
             OnlineHomeAction.Refresh -> viewModelScope.launch { reload() }
 
-            is OnlineHomeAction.Accept -> act {
-                events.send(OpenGame(circle.accept(action.challengeId)))
+            is OnlineHomeAction.Accept -> act { me ->
+                val gameId = circle.accept(action.challengeId)
+                if ((_state.value as? OnlineHomeUiState.Content)?.me == me) events.send(OpenGame(gameId))
             }
 
             else -> act { perform(action) }
@@ -131,12 +132,13 @@ internal class OnlineHomeViewModel(
     }
 
     private suspend fun reload() {
-        val current = _state.value as? OnlineHomeUiState.Content ?: return
+        val me = (_state.value as? OnlineHomeUiState.Content)?.me ?: return
         try {
             val mates = circle.mates()
             val challenges = circle.challenges()
             val active = games.games()
-            content {
+            // Fetched for whoever was playing when it started: another player since gets none of it.
+            content(me) {
                 it.copy(
                     yourTurn = active.filter(OnlineGame::yourTurn),
                     waiting = active.filterNot(OnlineGame::yourTurn),
@@ -144,42 +146,45 @@ internal class OnlineHomeViewModel(
                     outgoing = challenges.filterNot(OnlineChallenge::incoming),
                     mates = mates,
                     loaded = true,
+                    problem = null,
                 )
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: OnlineException) {
             logger.warn(TAG, "Online lists failed: ${failure.problem}")
-            if (current.me ==
-                (state.value as? OnlineHomeUiState.Content)?.me
-            ) {
-                content { it.copy(problem = failure.problem) }
-            }
+            content(me) { it.copy(problem = failure.problem) }
         }
     }
 
     /** One action at a time; then the lists reload. A failure becomes [OnlineHomeUiState.Content.problem]. */
-    private fun act(block: suspend () -> Unit) {
+    private fun act(block: suspend (OnlineIdentity) -> Unit) {
         val current = _state.value as? OnlineHomeUiState.Content ?: return
         if (current.busy) return
+        val me = current.me
+        content(me) { it.copy(busy = true, problem = null) }
         viewModelScope.launch {
-            content { it.copy(busy = true, problem = null) }
             try {
-                block()
+                block(me)
                 reload()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: OnlineException) {
                 logger.warn(TAG, "Online action failed: ${failure.problem}")
-                content { it.copy(problem = failure.problem) }
+                content(me) { it.copy(problem = failure.problem) }
             } finally {
-                content { it.copy(busy = false) }
+                content(me) { it.copy(busy = false) }
             }
         }
     }
 
     private fun content(change: (OnlineHomeUiState.Content) -> OnlineHomeUiState.Content) {
         (_state.value as? OnlineHomeUiState.Content)?.let { _state.value = change(it) }
+    }
+
+    /** Changes the content only while [me] is still the one shown. */
+    private fun content(me: OnlineIdentity, change: (OnlineHomeUiState.Content) -> OnlineHomeUiState.Content) {
+        (_state.value as? OnlineHomeUiState.Content)?.takeIf { it.me == me }?.let { _state.value = change(it) }
     }
 
     private companion object {

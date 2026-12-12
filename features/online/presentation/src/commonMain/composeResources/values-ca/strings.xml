@@ -24,6 +24,7 @@
     <string name="online_send">Enviar el repte</string>
     <string name="online_more">Més opcions</string>
     <string name="online_block">Bloquejar</string>
+    <string name="online_blocked">Has bloquejat %1$s: no us veureu més els reptes. No s’avisa ningú.</string>
     <string name="online_block_confirm">No us veureu més els reptes, i %1$s no rebrà cap avís. Vols bloquejar?</string>
     <string name="online_report">Avisar una persona adulta</string>
     <string name="online_report_title">Què ha passat?</string>
