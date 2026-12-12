@@ -29,10 +29,12 @@ La VM no abre ningún puerto: `cloudflared` sale hacia Cloudflare y Cloudflare l
 4. **Logs 14 días** (docs/SAFETY_PRIVACY.md): los contenedores escriben en journald.
    ```bash
    sudo mkdir -p /etc/systemd/journald.conf.d
-   printf '[Journal]\nMaxRetentionSec=14day\n' | sudo tee /etc/systemd/journald.conf.d/ajedrez.conf
+   printf '[Journal]\nMaxRetentionSec=14day\nMaxFileSec=1day\n' | sudo tee /etc/systemd/journald.conf.d/ajedrez.conf
    sudo systemctl restart systemd-journald
    ```
-   El servidor no escribe IPs en sus logs y `cloudflared` corre con `--loglevel warn`.
+   `MaxFileSec=1day` rota el fichero cada día: sin él, journald solo borra ficheros ya rotados y los logs
+   durarían hasta un mes y medio. El servidor no escribe IPs en sus logs y `cloudflared` corre con
+   `--loglevel warn`.
 
 ### Cloudflare
 1. Un **dominio** en Cloudflare (ADR-0007). Si no hay dominio, el plan B es Caddy + Let's Encrypt sobre un
@@ -88,9 +90,12 @@ C="docker compose -f server/deploy/docker-compose.prod.yml --env-file server/dep
 $C stop server litestream
 $C run --rm restore restore -config /etc/litestream.yml -o /data/restored.db \
     -timestamp 2026-12-20T10:00:00Z /data/ajedrez.db
-$C run --rm --entrypoint sh restore -c 'mv /data/ajedrez.db /data/ajedrez.db.bad && rm -f /data/ajedrez.db-wal /data/ajedrez.db-shm && mv /data/restored.db /data/ajedrez.db'
+$C run --rm --entrypoint sh restore -c 'mv /data/ajedrez.db /data/ajedrez.db.bad && rm -rf /data/ajedrez.db-wal /data/ajedrez.db-shm /data/.ajedrez.db-litestream && mv /data/restored.db /data/ajedrez.db'
 $C up -d
+$C ps                                                   # server "healthy"
+$C run --rm --entrypoint rm restore -f /data/ajedrez.db.bad   # once it is: the old copy may hold erased data
 ```
+Borrar `.ajedrez.db-litestream` hace que Litestream empiece una generación nueva en vez de seguir la descartada.
 Probar una restauración en una VM aparte al menos una vez antes de invitar a otras familias.
 
 ## 4. Rotar secretos
@@ -125,9 +130,13 @@ familia o, si lo pide, de la sección 6.
 
 ```bash
 $S profile find <apodo>              # id, familia y clubs de cada perfil con ese apodo
-$S family erase <profileId>          # borra toda su familia: perfiles, sesiones, partidas, retos, reportes
+$S family erase <profileId|accountId> # borra toda su familia: perfiles, sesiones, partidas, retos, reportes
 ```
-Lo borrado sale de las copias de R2 en 7 días (la retención de Litestream). Contestar a la familia cuando esté hecho.
+Si la familia ya no tiene niños (los borró en la app), `profile find` no la encuentra: `family list-childless`
+muestra esas familias y `family erase <accountId>` también acepta su id.
+
+Lo borrado sale de las copias de R2 en 7 días como mucho (retención de 6 días más la instantánea diaria).
+Contestar a la familia cuando esté hecho.
 
 ## 7. Logs
 

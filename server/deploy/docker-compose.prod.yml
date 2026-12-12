@@ -16,7 +16,12 @@ services:
     image: litestream/litestream:0.3.13
     user: "10001:10001"
     command: ["restore", "-if-db-not-exists", "-if-replica-exists", "-config", "/etc/litestream.yml", "/data/ajedrez.db"]
-    env_file: .env
+    environment: &litestream-env
+      # Only what Litestream needs: the tunnel token never reaches the backup containers.
+      LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID}
+      LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY}
+      R2_ENDPOINT: ${R2_ENDPOINT}
+      R2_BUCKET: ${R2_BUCKET}
     volumes:
       - server-data:/data
       - ./litestream.yml:/etc/litestream.yml:ro
@@ -48,7 +53,7 @@ services:
     image: litestream/litestream:0.3.13
     user: "10001:10001"
     command: ["replicate", "-config", "/etc/litestream.yml"]
-    env_file: .env
+    environment: *litestream-env
     volumes:
       - server-data:/data
       - ./litestream.yml:/etc/litestream.yml:ro
@@ -61,7 +66,7 @@ services:
         tag: ajedrez-litestream
 
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.12.0
     # warn: info-level logs would include visitors' addresses.
     command: ["tunnel", "--no-autoupdate", "--loglevel", "warn", "run"]
     environment:

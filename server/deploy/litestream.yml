@@ -8,7 +8,7 @@ dbs:
         path: ajedrez
         endpoint: ${R2_ENDPOINT}
         region: auto
-        # A week of history to restore from. Erased profiles leave the backups within this week
+        # Six days of history: with a daily snapshot, what is erased leaves the backups within 7 days at worst
         # (docs/SAFETY_PRIVACY.md).
-        retention: 168h
+        retention: 144h
         snapshot-interval: 24h
