@@ -20,6 +20,7 @@
     <string name="account_add_child">Afegir al compte en línia</string>
     <string name="account_add_child_hint">Tria’n els clubs després, a «Clubs».</string>
     <string name="account_clubs">Clubs</string>
+    <string name="account_join_another">Unir-se a un altre club amb una invitació</string>
     <string name="account_devices">Dispositius</string>
     <string name="account_device">%1$s · %2$s</string>
     <string name="account_device_current">Aquest dispositiu</string>

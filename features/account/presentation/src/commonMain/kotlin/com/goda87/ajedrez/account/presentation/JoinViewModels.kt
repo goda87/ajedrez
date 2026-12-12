@@ -27,8 +27,17 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Joining finished: back to the account. */
+/** Joining finished, or the adult did not give the PIN: back to the account. */
 internal data object JoinDone
+
+/**
+ * The screen is on: the account must be unlocked (a redeem or link screen restored after the app was killed asks
+ * for the PIN too); without it, the screen closes.
+ */
+private fun ViewModel.guard(lock: AccountLock, events: Channel<JoinDone>) {
+    lock.shown()
+    viewModelScope.launch { if (!lock.unlock()) events.send(JoinDone) }
+}
 
 internal data class RedeemUiState(
     val code: String = "",
@@ -53,6 +62,7 @@ internal data class RedeemUiState(
 internal class RedeemViewModel(
     private val account: OnlineAccountRepository,
     profiles: ProfileRepository,
+    private val lock: AccountLock,
     private val logger: Logger,
 ) : ViewModel() {
     private val form = MutableStateFlow(RedeemUiState())
@@ -62,10 +72,15 @@ internal class RedeemViewModel(
     val state: StateFlow<RedeemUiState> = combine(form, account.status, profiles.profiles) { form, status, players ->
         val joined = status as? AccountStatus.Joined
         val linked = joined?.children.orEmpty().mapNotNull { it.localProfileId }.toSet()
+        val available = players.filter { it.kind == ProfileKind.CHILD && it.id.value !in linked }
+            .map { LocalPlayer(it.id.value, it.nickname, it.avatarId) }
+        val existing = if (joined?.adultHere == true) joined.children else emptyList()
+        // Picks that are no longer offered (a player deleted, the adult gone) do not count.
         form.copy(
-            players = players.filter { it.kind == ProfileKind.CHILD && it.id.value !in linked }
-                .map { LocalPlayer(it.id.value, it.nickname, it.avatarId) },
-            existing = if (joined?.adultHere == true) joined.children else emptyList(),
+            players = available,
+            selected = form.selected intersect available.map { it.id }.toSet(),
+            existing = existing,
+            selectedExisting = form.selectedExisting intersect existing.map { it.id }.toSet(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RedeemUiState())
 
@@ -77,13 +92,20 @@ internal class RedeemViewModel(
 
     fun onTermsChange(accepted: Boolean) = form.update { it.copy(termsAccepted = accepted) }
 
+    fun onDismissProblem() = form.update { it.copy(problem = null) }
+
+    fun onShown() = guard(lock, events)
+
+    fun onHidden() = lock.hidden()
+
     fun onSubmit() {
         val current = state.value
-        if (!current.canSubmit) return
+        // Checked and marked busy before anything runs: a double tap sends one request.
+        if (!current.canSubmit || form.value.busy || !lock.unlocked.value) return
+        form.update { it.copy(busy = true, problem = null) }
         val children = current.players.filter { it.id in current.selected }
             .map { LocalChild(it.id, it.nickname, it.avatarId) }
         viewModelScope.launch {
-            form.update { it.copy(busy = true, problem = null) }
             try {
                 account.redeem(current.code, children, current.selectedExisting.toList())
                 events.send(JoinDone)
@@ -127,6 +149,7 @@ internal data class LinkDeviceUiState(
 internal class LinkDeviceViewModel(
     private val account: OnlineAccountRepository,
     private val profiles: ProfileRepository,
+    private val lock: AccountLock,
     private val logger: Logger,
 ) : ViewModel() {
     private val form = MutableStateFlow(LinkDeviceUiState())
@@ -138,12 +161,19 @@ internal class LinkDeviceViewModel(
         it.copy(code = code.filter(Char::isDigit).take(LinkDeviceUiState.CODE_LENGTH), problem = null)
     }
 
+    fun onDismissProblem() = form.update { it.copy(problem = null) }
+
+    fun onShown() = guard(lock, events)
+
+    fun onHidden() = lock.hidden()
+
     fun onSubmit() {
-        if (!form.value.canSubmit) return
+        if (!form.value.canSubmit || !lock.unlocked.value) return
+        val code = form.value.code
+        form.update { it.copy(busy = true, problem = null) }
         viewModelScope.launch {
-            form.update { it.copy(busy = true, problem = null) }
             try {
-                val children = account.linkDevice(form.value.code)
+                val children = account.linkDevice(code)
                 linkByNickname(children)
                 events.send(JoinDone)
             } catch (cancelled: CancellationException) {

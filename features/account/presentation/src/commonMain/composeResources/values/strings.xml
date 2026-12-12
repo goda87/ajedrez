@@ -20,6 +20,7 @@
     <string name="account_add_child">Añadir a la cuenta online</string>
     <string name="account_add_child_hint">Entra en los clubs que elijas después, en «Clubs».</string>
     <string name="account_clubs">Clubs</string>
+    <string name="account_join_another">Unirse a otro club con una invitación</string>
     <string name="account_devices">Dispositivos</string>
     <string name="account_device">%1$s · %2$s</string>
     <string name="account_device_current">Este dispositivo</string>
