@@ -40,7 +40,7 @@ class AccountViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel(gate: FakeParentalGate = FakeParentalGate()) =
-        AccountViewModel(account, account, profiles, gate, NoOpLogger)
+        AccountViewModel(account, account, profiles, AccountLock(gate), NoOpLogger).also { it.onShown() }
 
     @Test
     fun withoutThePinTheScreenCloses() = runTest {
@@ -59,7 +59,8 @@ class AccountViewModelTest {
         account.clubs = listOf(OnlineClub("c", "4ºB", listOf("a")))
         val vm = viewModel()
         vm.state.test {
-            val joined = expectMostRecentItem().let { if (it is AccountUiState.Joined) it else assertIs(awaitItem()) }
+            advanceUntilIdle()
+            val joined = assertIs<AccountUiState.Joined>(expectMostRecentItem())
             assertEquals("Alba", joined.children.single().localPlayer?.nickname)
             assertEquals(setOf("c"), joined.children.single().clubIds)
             assertEquals(listOf("Bruno"), joined.unlinkedPlayers.map { it.nickname }, "children only, not linked")
@@ -118,5 +119,36 @@ class AccountViewModelTest {
         )
         advanceUntilIdle()
         assertEquals(listOf("redeem TORRE [1] []", "family"), account.calls)
+    }
+
+    @Test
+    fun leavingTheAccountScreensLocksTheAccountAgain() = runTest {
+        account.join(adult = true)
+        val gate = FakeParentalGate()
+        val lock = AccountLock(gate)
+        val vm = AccountViewModel(account, account, profiles, lock, NoOpLogger)
+        vm.onShown()
+        advanceUntilIdle()
+        assertEquals(true, lock.unlocked.value)
+        vm.onHidden()
+        assertEquals(false, lock.unlocked.value, "another tab: locked")
+        vm.onShown()
+        advanceUntilIdle()
+        assertEquals(2, gate.reasons.size, "the PIN is asked again")
+    }
+
+    @Test
+    fun aLinkShowsAtOnceWithoutReloading() = runTest {
+        account.join(adult = true, OnlineChild("a", "Alba", "knight-red"))
+        val vm = viewModel()
+        vm.state.test {
+            advanceUntilIdle()
+            account.calls.clear()
+            vm.onAction(AccountAction.Link("1", "a"))
+            advanceUntilIdle()
+            val joined = expectMostRecentItem() as AccountUiState.Joined
+            assertEquals("Alba", joined.children.single().localPlayer?.nickname)
+            assertEquals(listOf("link-local 1 a"), account.calls, "no network needed")
+        }
     }
 }

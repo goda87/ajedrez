@@ -48,6 +48,7 @@ internal data class RedeemActions(
     val onExistingToggle: (String) -> Unit = {},
     val onTermsChange: (Boolean) -> Unit = {},
     val onSubmit: () -> Unit = {},
+    val onDismissProblem: () -> Unit = {},
 )
 
 @Composable
@@ -65,7 +66,7 @@ internal fun RedeemScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(AppTheme.spacing.m),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
         ) {
-            state.problem?.let { ProblemBanner(stringResource(it.message), onDismiss = {}) }
+            state.problem?.let { ProblemBanner(stringResource(it.message), onDismiss = actions.onDismissProblem) }
             OutlinedTextField(
                 value = state.code,
                 onValueChange = actions.onCodeChange,
@@ -119,6 +120,7 @@ internal fun LinkDeviceScreen(
     onCodeChange: (String) -> Unit = {},
     onSubmit: () -> Unit = {},
     onBack: (() -> Unit)? = null,
+    onDismissProblem: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -128,7 +130,7 @@ internal fun LinkDeviceScreen(
             Modifier.fillMaxSize().padding(padding).padding(AppTheme.spacing.m),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.m),
         ) {
-            state.problem?.let { ProblemBanner(stringResource(it.message), onDismiss = {}) }
+            state.problem?.let { ProblemBanner(stringResource(it.message), onDismiss = onDismissProblem) }
             Text(stringResource(Res.string.account_link_hint), style = MaterialTheme.typography.bodyMedium)
             OutlinedTextField(
                 value = state.code,

@@ -53,21 +53,29 @@ import com.goda87.ajedrez.designsystem.theme.AppTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The dialog open on the account screen, if any. */
+/**
+ * The dialog open on the account screen, if any. Dialogs about a child hold its id and read the child from the
+ * current state, so what they show follows each change (a club ticked, a link made).
+ */
 internal sealed interface AccountDialog {
-    data class Link(val child: ChildRow) : AccountDialog
+    data class Link(override val childId: String) : ChildDialog
 
-    data class Rename(val child: ChildRow) : AccountDialog
+    data class Rename(override val childId: String) : ChildDialog
 
-    data class Avatar(val child: ChildRow) : AccountDialog
+    data class Avatar(override val childId: String) : ChildDialog
 
-    data class Clubs(val child: ChildRow) : AccountDialog
+    data class Clubs(override val childId: String) : ChildDialog
 
-    data class EraseChild(val child: ChildRow) : AccountDialog
+    data class EraseChild(override val childId: String) : ChildDialog
 
     data object SignOut : AccountDialog
 
     data object EraseFamily : AccountDialog
+}
+
+/** A dialog about one child. */
+internal sealed interface ChildDialog : AccountDialog {
+    val childId: String
 }
 
 @Composable
@@ -77,19 +85,25 @@ internal fun AccountDialogHost(
     actions: AccountActions,
     onDismiss: () -> Unit,
 ) {
+    val child = (dialog as? ChildDialog)?.let { d -> state.children.firstOrNull { it.id == d.childId } }
+    if (dialog is ChildDialog && child == null) {
+        // The child is gone (erased meanwhile): nothing to show.
+        onDismiss()
+        return
+    }
     when (dialog) {
-        is AccountDialog.Link -> LinkDialog(dialog.child, state, actions, onDismiss)
+        is AccountDialog.Link -> LinkDialog(requireNotNull(child), state, actions, onDismiss)
 
-        is AccountDialog.Rename -> RenameDialog(dialog.child, actions, onDismiss)
+        is AccountDialog.Rename -> RenameDialog(requireNotNull(child), actions, onDismiss)
 
-        is AccountDialog.Avatar -> AvatarDialog(dialog.child, actions, onDismiss)
+        is AccountDialog.Avatar -> AvatarDialog(requireNotNull(child), actions, onDismiss)
 
-        is AccountDialog.Clubs -> ClubsDialog(dialog.child, state, actions, onDismiss)
+        is AccountDialog.Clubs -> ClubsDialog(requireNotNull(child), state, actions, onDismiss)
 
         is AccountDialog.EraseChild -> ConfirmDialog(
             title = stringResource(Res.string.account_erase_child),
-            text = stringResource(Res.string.account_erase_child_confirm, dialog.child.nickname),
-            onConfirm = { actions.onEraseChild(dialog.child.id) },
+            text = stringResource(Res.string.account_erase_child_confirm, requireNotNull(child).nickname),
+            onConfirm = { actions.onEraseChild(dialog.childId) },
             onDismiss = onDismiss,
         )
 
