@@ -47,3 +47,16 @@ cancelBetween:
 UPDATE challenge SET status = 'CANCELLED'
 WHERE status = 'PENDING'
   AND ((from_profile_id = :a AND to_profile_id = :b) OR (from_profile_id = :b AND to_profile_id = :a));
+
+-- After a child leaves a club: pending challenges with anyone they no longer share a club or a family with.
+cancelOrphanedOf:
+UPDATE challenge SET status = 'CANCELLED'
+WHERE status = 'PENDING' AND (from_profile_id = :profileId OR to_profile_id = :profileId)
+  AND NOT EXISTS (
+    SELECT 1 FROM profile f JOIN profile t ON t.id = challenge.to_profile_id
+    WHERE f.id = challenge.from_profile_id AND f.account_id = t.account_id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM club_member mf JOIN club_member mt ON mt.club_id = mf.club_id
+    WHERE mf.profile_id = challenge.from_profile_id AND mt.profile_id = challenge.to_profile_id
+  );

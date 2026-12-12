@@ -9,10 +9,12 @@ import com.goda87.ajedrez.api.ErrorCodes
 import com.goda87.ajedrez.api.GameView
 import com.goda87.ajedrez.api.ProfileCard
 import com.goda87.ajedrez.api.ProfileUpdate
+import com.goda87.ajedrez.api.RedeemInviteRequest
 import com.goda87.ajedrez.api.ReportReasons
 import com.goda87.ajedrez.api.ReportRequest
 import com.goda87.ajedrez.api.Role
 import com.goda87.ajedrez.api.SessionGrant
+import com.goda87.ajedrez.api.Terms
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.patch
@@ -162,6 +164,10 @@ class ProfilesTest {
             val carla = "/v1/clubs/${w.club}/members/${w.carla}"
             assertEquals(HttpStatusCode.NoContent, client.deleteAs(carla, w.token(w.pedro)).status, "his own child")
             assertEquals(HttpStatusCode.NotFound, client.deleteAs(carla, w.token(w.pedro)).status, "already out")
+            val coAdmin = w.server.profile(Role.PARENT, nickname = "")
+            w.server.join(w.club, coAdmin, ClubRole.CLUB_ADMIN)
+            val adult = "/v1/clubs/${w.club}/members/$coAdmin"
+            assertEquals(HttpStatusCode.NotFound, client.deleteAs(adult, w.token(w.pedro)).status, "children only")
         }
     }
 
@@ -201,5 +207,52 @@ class ProfilesTest {
         out.clear()
         AdminCli(w.server.dependencies.database, w.server.clock, out::add).run(listOf("report", "resolve", reportId))
         assertEquals(listOf("Resolved $reportId"), out)
+    }
+
+    @Test
+    fun aChildTheAdminTookOutComesBackOnlyWithANewInvitation() {
+        val w = World()
+        w.server.join(w.club, w.bruno)
+        val challenges = w.server.dependencies.challenges
+        val pending = challenges.create(w.alba, ChallengeRequest(w.carla))
+        w.server.run { client ->
+            val marta = w.token(w.marta)
+            assertEquals(
+                HttpStatusCode.NoContent,
+                client.deleteAs("/v1/clubs/${w.club}/members/${w.alba}", w.token(w.pedro)).status,
+            )
+            val back = client.postAs("/v1/clubs/${w.club}/members", ClubMemberRequest(w.alba), marta)
+            assertEquals(HttpStatusCode.NotFound, back.status, "Bruno is still there, but the admin said no")
+
+            val invite = w.server.invite(w.club)
+            val request = RedeemInviteRequest(Terms.CURRENT_VERSION, true, "web", existingChildIds = listOf(w.alba))
+            assertEquals(HttpStatusCode.Created, client.postAs("/v1/invites/$invite/redeem", request, marta).status)
+            assertTrue(w.alba in w.server.members(w.club))
+            val again = client.postAs("/v1/challenges", ChallengeRequest(w.carla), w.token(w.alba))
+            assertEquals(
+                HttpStatusCode.Created,
+                again.status,
+                "the old challenge ${pending.id} was cancelled on leaving",
+            )
+        }
+    }
+
+    @Test
+    fun anOpponentCanBeReportedAfterLeavingTheClubWithTheirGame() {
+        val w = World()
+        val challenges = w.server.dependencies.challenges
+        val gameId = challenges.accept(challenges.create(w.alba, ChallengeRequest(w.carla)).id, w.carla)
+        val out = mutableListOf<String>()
+        w.server.run { client ->
+            client.deleteAs("/v1/clubs/${w.club}/members/${w.carla}", w.token(w.pedro))
+            val report = client.postAs(
+                "/v1/reports",
+                ReportRequest(w.carla, ReportReasons.BEHAVIOUR, gameId),
+                w.token(w.alba),
+            )
+            assertEquals(HttpStatusCode.NoContent, report.status)
+        }
+        AdminCli(w.server.dependencies.database, w.server.clock, out::add).run(listOf("report", "list"))
+        assertTrue(out.single().endsWith("game $gameId"), out.single())
     }
 }

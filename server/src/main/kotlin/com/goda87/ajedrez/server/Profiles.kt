@@ -81,7 +81,9 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
     fun join(caller: DevicePrincipal, clubId: String, profileId: String) = database.writeTransaction {
         val child = database.profileQueries.childOfAccount(profileId, caller.accountId).executeAsOneOrNull()
         val familyInClub = database.clubQueries.accountInClub(clubId, caller.accountId).executeAsOne() > 0
-        ensure(child != null && familyInClub) { ApiProblem.notFound() }
+        // A child the club's admin took out comes back only with a new invitation from the club.
+        val removed = database.clubQueries.wasRemoved(clubId, profileId).executeAsOne() > 0
+        ensure(child != null && familyInClub && !removed) { ApiProblem.notFound() }
         database.clubQueries.insertMemberIfAbsent(clubId, profileId, "MEMBER", clock.now().toEpochMilliseconds())
     }
 
@@ -89,22 +91,35 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
      * Takes a child out of [clubId]: their family's adult, or the club's admin ([isClubAdmin]). Pending challenges
      * with former clubmates disappear on their own (they are listed only while the two share a club).
      */
-    fun leave(caller: DevicePrincipal, clubId: String, profileId: String, isClubAdmin: Boolean) =
+    fun leave(caller: DevicePrincipal, clubId: String, profileId: String, isClubAdmin: () -> Boolean) =
         database.writeTransaction {
             val ownChild = database.profileQueries.childOfAccount(profileId, caller.accountId).executeAsOneOrNull()
             val member = database.clubQueries.memberRole(clubId, profileId).executeAsOneOrNull()
-            ensure(member != null && (ownChild != null || isClubAdmin)) { ApiProblem.notFound() }
+            // A club admin takes children out, never another adult of the club (a co-admin, a parent).
+            val child = database.profileQueries.activeProfile(profileId).executeAsOneOrNull()?.role == Role.CHILD.name
+            // Asked inside the transaction, so a role taken away meanwhile counts.
+            val byAdmin = ownChild == null && isClubAdmin()
+            ensure(member != null && child && (ownChild != null || byAdmin)) { ApiProblem.notFound() }
             database.clubQueries.removeMember(clubId = clubId, profileId = profileId)
+            if (byAdmin) database.clubQueries.recordRemoval(clubId, profileId, clock.now().toEpochMilliseconds())
+            // Challenges with former clubmates would only come back to life if the child rejoined.
+            database.challengeQueries.cancelOrphanedOf(profileId)
         }
 
     /** Flags a profile the caller can see. At most [MAX_REPORTS_A_DAY] a day per profile. */
     fun report(caller: DevicePrincipal, request: ReportRequest) {
         ensure(request.reason in ReportReasons.ALL) { ApiProblem.invalid(ErrorCodes.UNKNOWN_REASON) }
         database.writeTransaction {
-            val visible = when (caller.role) {
-                Role.CHILD -> database.profileQueries.inCircle(caller.profileId, request.profileId).executeAsOne()
-                Role.PARENT -> database.profileQueries.adultSees(request.profileId, caller.accountId).executeAsOne()
-                Role.OWNER -> database.profileQueries.activeProfile(request.profileId).executeAsList().size.toLong()
+            // Someone the caller has played can be reported even after either left the club: the game is still there.
+            val played = database.gameQueries.haveGame(caller.profileId, request.profileId).executeAsOne() > 0
+            val visible = if (played) {
+                1L
+            } else {
+                when (caller.role) {
+                    Role.CHILD -> database.profileQueries.inCircle(caller.profileId, request.profileId).executeAsOne()
+                    Role.PARENT -> database.profileQueries.adultSees(request.profileId, caller.accountId).executeAsOne()
+                    Role.OWNER -> database.profileQueries.activeProfile(request.profileId).executeAsList().size.toLong()
+                }
             }
             ensure(visible > 0 && request.profileId != caller.profileId) { ApiProblem.notFound() }
             val now = clock.now()
@@ -114,9 +129,9 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
             ensure(recent < MAX_REPORTS_A_DAY) {
                 ApiProblem(HttpStatusCode.TooManyRequests, ErrorCodes.TOO_MANY_REQUESTS)
             }
-            // A game id the caller does not play in is dropped rather than refused: it only gives context.
+            // Only a game between the two is kept; any other id is dropped rather than refused: it only gives context.
             val gameId = request.gameId?.takeIf {
-                database.gameQueries.gameOfPlayer(it, caller.profileId).executeAsOneOrNull() != null
+                database.gameQueries.gameBetween(it, caller.profileId, request.profileId).executeAsOne() > 0
             }
             database.reportQueries.insertReport(
                 UUID.randomUUID().toString(),
