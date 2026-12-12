@@ -85,7 +85,12 @@ The backend (phase 5, ADR-0007): a JVM application, never part of `apps/app`. Kt
 SQLDelight (schema = `src/main/sqldelight/migrations/N.sqm`, queries in `*.sq`). `Application.module(ServerDependencies)`
 installs everything; `DeviceTokens` (hashed bearer tokens, 180 days unused → expired); `Auth.kt` route helpers
 `signedIn` / `withRole` / `inClub` (outsiders get 404); `codeEntry` (strict rate limit); `redactPath` masks typed
-codes in logs. `server/Dockerfile` (built by CI), `server/docker-compose.yml` with Caddy. See `server/README.md`.
+codes in logs. Plan 5.2: `Invites` (codes like `TORRE-7KQ2X`, redeem with parental consent → family account, adult
++ children, sessions), `DeviceLinks` (6-digit link codes), `Policies.kt` (`Nicknames` filter with
+`resources/blocked-nicknames.txt`, `Avatars`, `Terms`, `Platforms`), `AccountRoutes.kt` (invites, clubs, family,
+devices), `AdminCli` (`server club create …`, `server invite create …`). The "who may play whom" rule is the
+`mayPlay` query in `Profile.sq`. `server/Dockerfile` (built by CI), `server/docker-compose.yml` with Caddy. See
+`server/README.md`.
 
 ## Tools (`tools/`)
 

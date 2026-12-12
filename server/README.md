@@ -13,6 +13,41 @@ Safety rules: [`docs/SAFETY_PRIVACY.md`](../docs/SAFETY_PRIVACY.md). Plan: [`doc
 docker compose -f server/docker-compose.yml up --build    # https://localhost/health
 ```
 
+## Administration
+
+The same binary, with arguments, works on the database instead of serving it (no web panel in the MVP):
+
+```bash
+./gradlew :server:run --args="club create 4ºB"                       # prints the club's id
+./gradlew :server:run --args="invite create <clubId> --uses 30 --days 14"
+./gradlew :server:run --args="invite list <clubId>"
+./gradlew :server:run --args="invite revoke <inviteId>"
+./gradlew :server:run --args="club list"
+
+docker exec ajedrez /app/bin/server invite create <clubId>           # in the container
+```
+
+An invitation code (`TORRE-7KQ2X`) is printed only when it is made: the database keeps its hash. Never commit or
+paste a real one into this public repo.
+
+## API (plan 5.2)
+
+| Method | Path | Who |
+|---|---|---|
+| GET | `/health` | anyone |
+| GET | `/v1/me` | signed in |
+| POST | `/v1/invites/{code}/redeem` | anonymous (new family) or the family's adult; rate-limited |
+| DELETE | `/v1/invites/{id}` | admin of its club |
+| GET | `/v1/clubs` · `/v1/family` | signed in |
+| GET | `/v1/clubs/{id}/members` | in the club (an adult: through a child) |
+| POST · GET | `/v1/clubs/{id}/invites` | admin of the club |
+| POST | `/v1/devices/link-code` | adult |
+| POST | `/v1/devices/link` | anonymous, with the code; rate-limited |
+| GET · DELETE | `/v1/devices` · `/v1/devices/{id}` | adult |
+| DELETE | `/v1/me/session` | signed in (sign out) |
+
+Errors are `{"error": "<code>"}` (`ErrorCodes` in `Errors.kt`); validation problems are 422.
+
 ## Configuration (environment)
 
 | Variable | Default | |
@@ -29,6 +64,10 @@ docker compose -f server/docker-compose.yml up --build    # https://localhost/he
 | `Application.kt` | `module(dependencies)`: plugins and routes; `ServerDependencies` |
 | `Auth.kt` | Bearer device tokens; `signedIn { }`, `withRole(…) { }`, `inClub(role, …) { }` |
 | `DeviceTokens.kt` | Issue, check (180 days unused → expired) and revoke device sessions; only SHA-256 hashes are stored |
+| `Invites.kt` / `DeviceLinks.kt` | Invitations (create, redeem with consent) and 6-digit device link codes |
+| `Policies.kt` | Nickname filter (`resources/blocked-nicknames.txt`), avatar catalogue, terms version, platforms |
+| `AccountRoutes.kt` | Routes for invitations, clubs, family and devices |
+| `AdminCli.kt` | `server club …` / `server invite …` |
 | `Errors.kt` / `Logging.kt` | JSON error codes, no internals; one log line per request, no IPs, typed codes masked |
 | `src/main/sqldelight/migrations/N.sqm` | The schema, one migration per change (never edit a released one) |
 | `src/main/sqldelight/…/*.sq` | The queries |
