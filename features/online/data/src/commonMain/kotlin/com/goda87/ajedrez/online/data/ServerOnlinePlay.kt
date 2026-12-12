@@ -48,8 +48,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transform
 
 /**
  * Online play on the backend, as the active player ("¿Quién juega?"): their linked session in [OnlineSessions]
@@ -149,9 +148,11 @@ public class ServerOnlinePlay(
         if (me == null) {
             emptyFlow()
         } else {
-            events.events(me.token)
-                .onEach { if (it == OnlineSignal.SessionEnded) sessions.forget(me.profileId) }
-                .mapNotNull { it.toUpdate() }
+            // SessionEnded reaches the screens first; forgetting the session ends this very stream.
+            events.events(me.token).transform { signal ->
+                signal.toUpdate()?.let { emit(it) }
+                if (signal == OnlineSignal.SessionEnded) sessions.forget(me.profileId)
+            }
         }
     }
 

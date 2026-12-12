@@ -24,6 +24,7 @@
     <string name="online_send">Enviar reto</string>
     <string name="online_more">Más opciones</string>
     <string name="online_block">Bloquear</string>
+    <string name="online_blocked">Has bloqueado a %1$s: no volveréis a veros los retos. No se avisa a nadie.</string>
     <string name="online_block_confirm">No volveréis a ver retos el uno del otro, y %1$s no recibirá ningún aviso. ¿Bloquear?</string>
     <string name="online_report">Avisar a una persona adulta</string>
     <string name="online_report_title">¿Qué ha pasado?</string>

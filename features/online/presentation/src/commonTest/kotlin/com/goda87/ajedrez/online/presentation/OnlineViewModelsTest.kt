@@ -5,6 +5,7 @@ import com.goda87.ajedrez.logging.NoOpLogger
 import com.goda87.ajedrez.online.domain.LiveClock
 import com.goda87.ajedrez.online.domain.OnlineChallenge
 import com.goda87.ajedrez.online.domain.OnlineColor
+import com.goda87.ajedrez.online.domain.OnlineIdentity
 import com.goda87.ajedrez.online.domain.OnlineMode
 import com.goda87.ajedrez.online.domain.OnlineProblem
 import com.goda87.ajedrez.online.domain.OnlineUpdate
@@ -179,5 +180,70 @@ class OnlineViewModelsTest {
         assertEquals("0:01", formatClock(1))
         assertEquals("0:00", formatClock(0))
         assertEquals("1:05", formatClock(64_001))
+    }
+
+    @Test
+    fun anotherPlayerTakingTheDeviceClosesTheGame() = runTest(dispatcher) {
+        play.games["g"] = game()
+        val vm = OnlineGameViewModel(play, play, NoOpLogger)
+        vm.open("g")
+        settle()
+        play.identity.value = OnlineIdentity("b", "Bruno", "rook-blue")
+        settle()
+        assertEquals(OnlineGameUiState.Failed(OnlineProblem.GONE), vm.state.value)
+        play.games["g"] = game().copy(fen = Fens.AFTER_E4)
+        play.updates.emit(OnlineUpdate.GameChanged("g"))
+        settle()
+        assertIs<OnlineGameUiState.Failed>(vm.state.value, "Alba's game never comes back for Bruno")
+    }
+
+    @Test
+    fun anEndedSessionClosesTheGame() = runTest(dispatcher) {
+        play.games["g"] = game()
+        val vm = OnlineGameViewModel(play, play, NoOpLogger)
+        vm.open("g")
+        settle()
+        play.updates.emit(OnlineUpdate.SessionEnded)
+        settle()
+        assertEquals(OnlineGameUiState.Failed(OnlineProblem.SESSION_ENDED), vm.state.value)
+    }
+
+    @Test
+    fun blockingSaysSoAndStillLetsTheChildReport() = runTest(dispatcher) {
+        play.games["g"] = game()
+        val vm = OnlineGameViewModel(play, play, NoOpLogger)
+        vm.open("g")
+        settle()
+        vm.onAction(OnlineGameAction.Block)
+        settle()
+        val after = vm.state.value as OnlineGameUiState.Content
+        assertEquals(true to false, after.blocked to after.reported)
+    }
+
+    @Test
+    fun anOldAnswerNeverStepsTheBoardBack() = runTest(dispatcher) {
+        play.games["g"] = game()
+        val vm = OnlineGameViewModel(play, play, NoOpLogger)
+        vm.open("g")
+        settle()
+        vm.onAction(OnlineGameAction.Play(requireNotNull(Move.parseUci("e2e4"))))
+        settle()
+        play.games["g"] = game(yourTurn = true)
+        play.updates.emit(OnlineUpdate.GameChanged("g"))
+        settle()
+        assertEquals(1, (vm.state.value as OnlineGameUiState.Content).game.moves.size)
+    }
+
+    @Test
+    fun aGoodReloadClearsAnEarlierProblem() = runTest(dispatcher) {
+        val vm = OnlineHomeViewModel(play, play, NoOpLogger)
+        settle()
+        play.failWith = OnlineProblem.UNAVAILABLE
+        vm.onAction(OnlineHomeAction.Refresh)
+        settle()
+        assertEquals(OnlineProblem.UNAVAILABLE, (vm.state.value as OnlineHomeUiState.Content).problem)
+        vm.onAction(OnlineHomeAction.Refresh)
+        settle()
+        assertEquals(null, (vm.state.value as OnlineHomeUiState.Content).problem)
     }
 }
