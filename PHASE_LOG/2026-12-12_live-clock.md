@@ -23,6 +23,12 @@ go on turn-based when a player is away for more than 2 minutes. Migration `4.sqm
 - **Falling back to turn-based gives 3 days per move** (`Games.FALLBACK_DAYS_PER_MOVE`, clocks NULL): a child
   whose connection dropped does not lose for it, and whoever is losing cannot escape the clock by closing the app
   and leaving the game hanging (owner's decision).
+- **Everything due is applied in order, in the same transaction** (`settleIn`): a game seen late may have gone
+  turn-based and then run out of its days since. A move that finds something due applies it and is tried again
+  against the game as it is now: a fallen flag answers 409 `game_over`, as when the check before the transaction
+  catches it.
+- **The side that loses on time shows 0:00**: its stored clock is zeroed, since a finished game's clocks no longer
+  run.
 - **Flag and absence: whichever came first counts.** The side to move whose clock runs out before their 2 minutes
   of absence are up loses on time.
 - **Tests turn the sweep off** (`TestServer` sets `liveClockTick = null`) and call `games.sweepLive()` on their own

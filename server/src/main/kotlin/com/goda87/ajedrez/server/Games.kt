@@ -83,25 +83,36 @@ class Games(
      * Plays [uci] as move number [ply] (from 0). Idempotent: sending again a move that was already played at that
      * ply returns the game as it is, so the app can retry after losing a response.
      */
-    fun move(gameId: String, profileId: String, ply: Int, uci: String): GameView = act(gameId, profileId) { game ->
+    fun move(gameId: String, profileId: String, ply: Int, uci: String): GameView {
+        var settled = false
+        val view = act(gameId, profileId) { game -> play(game, ply, uci) { settled = true } }
+        // Something fell due while waiting for the write lock (a flag, a fallback to turn-based): it was applied;
+        // now the move meets the game as it is — over (409) or turn-based.
+        return if (settled) move(gameId, profileId, ply, uci) else view
+    }
+
+    private fun play(game: Loaded, ply: Int, uci: String, onSettled: () -> Unit): List<Pair<String, ServerEvent>> {
+        val gameId = game.row.id
         val played = game.moves
         ensure(ply >= 0) { ApiProblem.badRequest() }
         if (ply < played.size) {
             val mine = (ply % 2 == 0) == (game.color == PlayerColor.WHITE)
             ensure(played[ply].uci == uci && mine) { ApiProblem.conflict(ErrorCodes.PLY_CONFLICT) }
-            return@act emptyList()
+            return emptyList()
+        }
+        val now = clock.now().toEpochMilliseconds()
+        val settling = settleIn(game.row, now)
+        if (settling.isNotEmpty()) {
+            onSettled()
+            return settling
         }
         ensure(game.row.status == GameStatus.ACTIVE.name) { ApiProblem.conflict(ErrorCodes.GAME_OVER) }
         ensure(ply == played.size) { ApiProblem.conflict(ErrorCodes.PLY_CONFLICT) }
         ensure(game.chess.position.sideToMove == game.color.side) { ApiProblem.conflict(ErrorCodes.NOT_YOUR_TURN) }
         val move = Move.parseUci(uci)
         ensure(move != null && game.chess.position.isLegal(move)) { ApiProblem.invalid(ErrorCodes.ILLEGAL_MOVE) }
-        val now = clock.now().toEpochMilliseconds()
-        val left = game.row.clockOf(game.color)?.let { it - (now - game.row.turn_started_at) }
-        // The flag fell between the check before this transaction and now: the move came too late.
-        if (left != null && left <= 0) {
-            return@act finish(game, GameResult.Timeout(game.color.side.opposite), game.row.turn_started_at + left)
-        }
+        // Positive: a fallen flag was settled just above. A wall clock stepped back gives no free time.
+        val left = game.row.clockOf(game.color)?.let { it - (now - game.row.turn_started_at).coerceAtLeast(0) }
         val san = game.chess.position.san(move)
         val next = game.chess.play(move)
         val mine = left?.let { it + INCREMENT.inWholeMilliseconds }
@@ -117,7 +128,7 @@ class Games(
             id = gameId,
         )
         val event = ServerEvent.MovePlayed(gameId, PlayedMove(ply, move.uci, san), next.position.fen, white, black)
-        game.toBoth(event) + (next.result?.let { finish(game, it, now) }.orEmpty())
+        return game.toBoth(event) + (next.result?.let { finish(game, it, now) }.orEmpty())
     }
 
     fun resign(gameId: String, profileId: String): GameView = act(gameId, profileId) { game ->
@@ -220,25 +231,36 @@ class Games(
     /** Applies what [due] says, in its own transaction (checked again in it). */
     private fun settle(gameId: String) {
         val events = database.writeTransaction {
-            val row = database.gameQueries.gameById(gameId).executeAsOneOrNull()
-            val due = row?.let { due(it, clock.now().toEpochMilliseconds()) }
-            when (due) {
-                null -> {
-                    emptyList()
-                }
+            database.gameQueries.gameById(gameId).executeAsOneOrNull()
+                ?.let { settleIn(it, clock.now().toEpochMilliseconds()) }
+                .orEmpty()
+        }
+        hub.publish(events)
+    }
 
+    /**
+     * Within the caller's transaction, applies everything due by [now], in order: a game seen late can have gone
+     * turn-based and then run out of its days per move since.
+     */
+    private fun settleIn(first: Game_card, now: Long): List<Pair<String, ServerEvent>> {
+        val events = mutableListOf<Pair<String, ServerEvent>>()
+        var row = first
+        repeat(MAX_TRANSITIONS) {
+            val due = due(row, now) ?: return events
+            events += when (due) {
                 is Due.Flag -> {
                     finish(loaded(row, row.white_profile_id), GameResult.Timeout(due.side.side.opposite), due.at)
                 }
 
                 is Due.ToTurn -> {
-                    database.gameQueries.toTurnBased(daysPerMove = FALLBACK_DAYS_PER_MOVE, now = due.at, id = gameId)
-                    val changed = ServerEvent.GameModeChanged(gameId, GameMode.TURN)
+                    database.gameQueries.toTurnBased(daysPerMove = FALLBACK_DAYS_PER_MOVE, now = due.at, id = row.id)
+                    val changed = ServerEvent.GameModeChanged(row.id, GameMode.TURN)
                     listOf(row.white_profile_id to changed, row.black_profile_id to changed)
                 }
             }
+            row = database.gameQueries.gameById(row.id).executeAsOne()
         }
-        hub.publish(events)
+        return events
     }
 
     private sealed interface Due {
@@ -265,6 +287,12 @@ class Games(
     private fun finish(game: Loaded, result: GameResult, now: Long): List<Pair<String, ServerEvent>> {
         val reason = GameReasons.of(result)
         database.gameQueries.finish(result = result.pgnToken, reason = reason, now = now, id = game.row.id)
+        // A finished game shows stored clocks as they are: the side that lost on time shows 0:00, not its time at the
+        // start of the turn.
+        if (result is GameResult.Timeout && game.row.white_clock_ms != null) {
+            val loser = if (result.winner == Side.WHITE) PlayerColor.BLACK else PlayerColor.WHITE
+            database.gameQueries.zeroClock(side = loser.name, id = game.row.id)
+        }
         return game.toBoth(ServerEvent.GameFinished(game.row.id, result.pgnToken, reason))
     }
 
@@ -338,6 +366,9 @@ class Games(
          * short enough that whoever is losing cannot leave it hanging for ever (owner's decision, 2026-12-12).
          */
         const val FALLBACK_DAYS_PER_MOVE = 3L
+
+        /** A fallback to turn-based, then running out of its days: the most that can be due at once. */
+        private const val MAX_TRANSITIONS = 2
         val REACTION_GAP = 2.seconds
         private const val LIST_LIMIT = 100L
     }

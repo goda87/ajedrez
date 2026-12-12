@@ -99,6 +99,8 @@ class LiveClockTest {
                 val over = client.game(black)
                 assertEquals("0-1" to "TIMEOUT", over.result to over.reason)
                 assertEquals(emptyList(), over.moves)
+                assertEquals(0L to 10.minutes.inWholeMilliseconds, over.clocks(), "the loser's clock shows 0:00")
+                assertEquals(over.clockStartedAt, null)
             }
         }
     }
@@ -156,6 +158,22 @@ class LiveClockTest {
             val game = client.getAs("/v1/games/$gameId", server.token(alba)).body<GameView>()
             assertEquals(null to null, game.clocks())
             assertNull(game.serverNow)
+        }
+    }
+
+    @Test
+    fun aGameSeenLateHasFallenBackAndThenRunOutOfItsDays() {
+        val t = Table()
+        t.server.run { client ->
+            with(t) {
+                client.move(white, 0, "e2e4")
+                presence.disconnected(carla)
+                // Nobody looks (the sweep stalled) for 2 minutes and then 3 days more.
+                pass(2.minutes + 3.days + 1.seconds)
+                val over = client.game(white)
+                assertEquals(GameStatus.FINISHED to "TIMEOUT", over.status to over.reason)
+                assertEquals("1-0", over.result, "Carla, to move, ran out of her days per move")
+            }
         }
     }
 

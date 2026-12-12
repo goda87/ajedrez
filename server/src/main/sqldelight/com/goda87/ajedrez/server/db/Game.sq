@@ -47,6 +47,12 @@ UPDATE game SET fen = :fen, turn_started_at = :now, updated_at = :now,
     draw_offered_by = CASE WHEN draw_offered_by = :mover THEN draw_offered_by ELSE NULL END
 WHERE id = :id;
 
+zeroClock:
+UPDATE game SET
+    white_clock_ms = CASE WHEN :side = 'WHITE' THEN 0 ELSE white_clock_ms END,
+    black_clock_ms = CASE WHEN :side = 'BLACK' THEN 0 ELSE black_clock_ms END
+WHERE id = :id;
+
 finish:
 UPDATE game SET status = 'FINISHED', result = :result, result_reason = :reason, draw_offered_by = NULL, updated_at = :now
 WHERE id = :id AND status = 'ACTIVE';
