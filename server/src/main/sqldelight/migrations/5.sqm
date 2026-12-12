@@ -12,3 +12,11 @@ CREATE TABLE report (
 
 CREATE INDEX report_open ON report(resolved_at, created_at);
 CREATE INDEX report_reporter ON report(reporter_profile_id, created_at);
+
+-- Children a club's admin took out of the club: their family cannot put them back; a new invitation can.
+CREATE TABLE club_removal (
+    club_id TEXT NOT NULL REFERENCES club(id) ON DELETE CASCADE,
+    profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    removed_at INTEGER NOT NULL,
+    PRIMARY KEY (club_id, profile_id)
+);

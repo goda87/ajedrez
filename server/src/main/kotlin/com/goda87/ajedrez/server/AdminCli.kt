@@ -117,7 +117,7 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
             val game = it.game_id?.let { id -> "  game $id" }.orEmpty()
             out(
                 "${it.id}  ${Instant.fromEpochMilliseconds(it.created_at)}  ${it.reason}  " +
-                    "\"${it.reporter}\" about \"${it.reported}\" (${it.reported_id})$game",
+                    "\"${it.reporter.ifEmpty { "(adult)" }}\" about \"${it.reported}\" (${it.reported_id})$game",
             )
         }
         return 0

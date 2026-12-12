@@ -60,3 +60,12 @@ WHERE m.club_id = :clubId AND p.deleted_at IS NULL AND p.role = 'CHILD'
     )
   )
 ORDER BY p.nickname COLLATE NOCASE;
+
+recordRemoval:
+INSERT OR REPLACE INTO club_removal(club_id, profile_id, removed_at) VALUES (?, ?, ?);
+
+wasRemoved:
+SELECT count(*) FROM club_removal WHERE club_id = ? AND profile_id = ?;
+
+forgetRemoval:
+DELETE FROM club_removal WHERE club_id = ? AND profile_id = ?;

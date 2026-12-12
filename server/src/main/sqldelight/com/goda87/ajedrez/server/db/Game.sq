@@ -68,3 +68,13 @@ INSERT INTO reaction(game_id, profile_id, reaction_id, created_at) VALUES (?, ?,
 
 reactionsSince:
 SELECT count(*) FROM reaction WHERE game_id = :gameId AND profile_id = :profileId AND created_at > :since;
+
+-- Whether two profiles have a game together (any status): enough to report one another.
+haveGame:
+SELECT count(*) FROM game
+WHERE (white_profile_id = :a AND black_profile_id = :b) OR (white_profile_id = :b AND black_profile_id = :a);
+
+gameBetween:
+SELECT count(*) FROM game
+WHERE id = :gameId
+  AND ((white_profile_id = :a AND black_profile_id = :b) OR (white_profile_id = :b AND black_profile_id = :a));
