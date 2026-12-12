@@ -14,6 +14,7 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.onSubscription
@@ -121,27 +122,30 @@ internal fun Route.eventRoutes(dependencies: ServerDependencies) {
             return@webSocket
         }
         dependencies.presence.connected(principal.profileId)
-        val forward = launch {
-            dependencies.hub.events(principal.profileId)
-                .onSubscription { emit(ServerEvent.Ready) }
-                .collect { send(Frame.Text(ApiJson.encodeToString(ServerEvent.serializer(), it))) }
-        }
-        val watch = launch {
-            while (true) {
-                delay(dependencies.config.sessionCheck)
-                if (!withContext(Dispatchers.IO) { dependencies.tokens.isActive(principal.sessionId) }) {
-                    close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, ErrorCodes.UNAUTHORIZED))
-                    break
+        var forward: Job? = null
+        var watch: Job? = null
+        try {
+            forward = launch {
+                dependencies.hub.events(principal.profileId)
+                    .onSubscription { emit(ServerEvent.Ready) }
+                    .collect { send(Frame.Text(ApiJson.encodeToString(ServerEvent.serializer(), it))) }
+            }
+            watch = launch {
+                while (true) {
+                    delay(dependencies.config.sessionCheck)
+                    if (!withContext(Dispatchers.IO) { dependencies.tokens.isActive(principal.sessionId) }) {
+                        close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, ErrorCodes.UNAUTHORIZED))
+                        break
+                    }
                 }
             }
-        }
-        try {
             // The app sends nothing that matters; reading keeps the connection's pings and closing going.
             incoming.consumeEach { }
         } finally {
+            // Whatever happens, the player stops counting as connected (the disconnect fallback relies on it).
             dependencies.presence.disconnected(principal.profileId)
-            forward.cancel()
-            watch.cancel()
+            forward?.cancel()
+            watch?.cancel()
         }
     }
 }

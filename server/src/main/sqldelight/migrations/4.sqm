@@ -9,3 +9,6 @@ CREATE VIEW game_card AS
 SELECT g.*, w.nickname AS white_nickname, w.avatar_id AS white_avatar,
        b.nickname AS black_nickname, b.avatar_id AS black_avatar
 FROM game g JOIN profile w ON w.id = g.white_profile_id JOIN profile b ON b.id = g.black_profile_id;
+
+-- The one-second sweep looks only at active live games, however many finished ones pile up.
+CREATE INDEX game_live_active ON game(id) WHERE status = 'ACTIVE' AND mode = 'LIVE';
