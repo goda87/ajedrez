@@ -72,7 +72,7 @@ externo entrante** a las cuentas de alumnos → **probar con una cuenta real ant
 | Partidas (PGN, fechas, jugadores) | Historial, revisión | Mientras exista el perfil; borrables |
 | Tokens de dispositivo (hash) | Sesión | Hasta revocación / 180 días sin uso |
 | Logs de servidor | Depuración | 14 días, sin IPs completas |
-| Copias de seguridad (R2, UE) | Restaurar si se pierde el servidor | 7 días: lo borrado sale de ellas en ese plazo |
+| Copias de seguridad (R2, UE) | Restaurar si se pierde el servidor | 7 días como mucho: lo borrado sale de ellas en ese plazo |
 
 Las partidas offline y contra bots **no salen del dispositivo**.
 

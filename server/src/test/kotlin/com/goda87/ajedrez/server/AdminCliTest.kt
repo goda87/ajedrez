@@ -72,22 +72,42 @@ class AdminCliTest {
     fun anErasureRequestByEmailIsFoundAndCarriedOut() {
         val server = TestServer()
         val adult = server.profile(Role.PARENT, nickname = "")
-        val alba = server.profile(nickname = "Alba", familyOf = adult)
-        val other = server.profile(nickname = "Albert")
+        val alvaro = server.profile(nickname = "Álvaro", familyOf = adult)
+        val other = server.profile(nickname = "Alvarito_9")
         val club = server.club(adult)
-        server.join(club, alba)
+        server.join(club, alvaro)
         val out = mutableListOf<String>()
         val cli = AdminCli(server.dependencies.database, server.clock, out::add)
 
-        assertEquals(0, cli.run(listOf("profile", "find", "Alb")))
-        assertEquals(listOf("Alba", "Albert"), out.map { it.split("  ")[1] })
-        assertTrue(out.first().contains("clubs: 4ºB"), out.first())
+        assertEquals(0, cli.run(listOf("profile", "find", "ALVAR")))
+        assertEquals(setOf("Alvarito_9", "Álvaro"), out.map { it.split("  ")[1] }.toSet(), "accents and case ignored")
+        assertTrue(out.any { it.contains("clubs: 4ºB") }, out.toString())
 
         out.clear()
-        assertEquals(0, cli.run(listOf("family", "erase", alba)))
+        cli.run(listOf("profile", "find", "_"))
+        assertEquals(1, out.size, "an underscore is a character, not a wildcard")
+
         out.clear()
-        cli.run(listOf("profile", "find", "Alb"))
-        assertEquals(listOf(other), out.map { it.substringBefore(' ') }, "Alba's family is gone, Albert stays")
-        assertEquals(1, cli.run(listOf("family", "erase", alba)))
+        assertEquals(0, cli.run(listOf("family", "erase", alvaro)))
+        assertTrue(out.single().contains("Álvaro"), out.single())
+        out.clear()
+        cli.run(listOf("profile", "find", "alvar"))
+        assertEquals(listOf(other), out.map { it.substringBefore(' ') }, "Álvaro's family is gone, Alvarito stays")
+        assertEquals(1, cli.run(listOf("family", "erase", alvaro)))
+    }
+
+    @Test
+    fun aFamilyWithoutChildrenCanStillBeFoundAndErased() {
+        val server = TestServer()
+        val adult = server.profile(Role.PARENT, nickname = "")
+        val account = server.dependencies.database.profileQueries.activeProfile(adult).executeAsOne().account_id
+        server.profile(nickname = "Carla")
+        val out = mutableListOf<String>()
+        val cli = AdminCli(server.dependencies.database, server.clock, out::add)
+        cli.run(listOf("family", "list-childless"))
+        assertEquals(listOf(account), out.map { it.substringBefore(' ') }.filter { it == account })
+        out.clear()
+        assertEquals(0, cli.run(listOf("family", "erase", account)))
+        assertEquals(0L, server.dependencies.database.profileQueries.accountExists(account).executeAsOne())
     }
 }
