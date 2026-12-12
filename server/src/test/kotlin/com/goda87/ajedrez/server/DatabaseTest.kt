@@ -1,7 +1,9 @@
 package com.goda87.ajedrez.server
 
 import app.cash.sqldelight.db.QueryResult
+import java.io.File
 import java.nio.file.Files
+import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -18,6 +20,28 @@ class DatabaseTest {
         }
         // Opening it again migrates nothing and keeps the data.
         Databases.file(path).second.use { assertEquals(schemaVersion, it.pragma("user_version").toLong()) }
+    }
+
+    @Test
+    fun aDatabaseFromPhase51IsUpgradedKeepingItsData() {
+        val path = Files.createTempDirectory("ajedrez-db").resolve("ajedrez.db").toString()
+        // The database as phase 5.1 left it: only 1.sqm, and the version SQLDelight gave it (one past it).
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.createStatement().use { statement ->
+                File("src/main/sqldelight/migrations/1.sqm").readText().split(";")
+                    .map { sql -> sql.lines().filterNot { it.trim().startsWith("--") }.joinToString("\n").trim() }
+                    .filter { it.isNotEmpty() }
+                    .forEach(statement::execute)
+                statement.execute("INSERT INTO club(id, name, created_at) VALUES ('c', '4ºB', 0)")
+                statement.execute("PRAGMA user_version = 2")
+            }
+        }
+        val (database, driver) = Databases.file(path)
+        driver.use {
+            assertEquals(schemaVersion, it.pragma("user_version").toLong())
+            assertEquals("4ºB", database.clubQueries.clubName("c").executeAsOne())
+            assertEquals(emptyList(), database.inviteQueries.invitesOfClub("c").executeAsList())
+        }
     }
 
     @Test

@@ -3,8 +3,13 @@ package com.goda87.ajedrez.server
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.routing
@@ -24,14 +29,28 @@ class TestServer(config: ServerConfig = ServerConfig()) {
     val dependencies = Databases.inMemory().first.let { ServerDependencies(it, clock, config) }
     private val db = dependencies.database
 
-    fun profile(role: Role = Role.CHILD, nickname: String = "Peón"): String {
-        val account = UUID.randomUUID().toString()
-        val profile = UUID.randomUUID().toString()
+    /** A profile in a new account, or in the account of [familyOf] (a sibling, or their adult). */
+    fun profile(role: Role = Role.CHILD, nickname: String = "Peón", familyOf: String? = null): String {
         val now = clock.now().toEpochMilliseconds()
-        db.profileQueries.insertAccount(account, null, now)
-        db.profileQueries.insertProfile(profile, account, nickname, "knight", role.name, now)
+        val account = familyOf?.let { db.profileQueries.activeProfile(it).executeAsOne().account_id }
+            ?: UUID.randomUUID().toString().also { db.profileQueries.insertAccount(it, null, now) }
+        val profile = UUID.randomUUID().toString()
+        db.profileQueries.insertProfile(profile, account, nickname, "knight-red", role.name, now)
         return profile
     }
+
+    fun delete(profile: String) {
+        db.profileQueries.deleteProfile(clock.now().toEpochMilliseconds(), profile)
+    }
+
+    /** A usable invitation code to [club]. */
+    fun invite(club: String, uses: Int = 30, days: Int = 14): String =
+        dependencies.invites.create(club, createdBy = null, maxUses = uses, validForDays = days).code
+
+    fun members(club: String): Set<String> = db.clubQueries.membersVisibleTo(club, true, "", null)
+        .executeAsList()
+        .map { it.id }
+        .toSet()
 
     fun club(createdBy: String): String = UUID.randomUUID().toString().also {
         db.clubQueries.insertClub(it, "4ºB", createdBy, clock.now().toEpochMilliseconds())
@@ -57,3 +76,13 @@ class TestServer(config: ServerConfig = ServerConfig()) {
 
 suspend fun HttpClient.getAs(path: String, token: String? = null): HttpResponse =
     get(path) { token?.let(::bearerAuth) }
+
+suspend inline fun <reified T> HttpClient.postAs(path: String, body: T, token: String? = null): HttpResponse =
+    post(path) {
+        token?.let(::bearerAuth)
+        contentType(ContentType.Application.Json)
+        setBody(body)
+    }
+
+suspend fun HttpClient.deleteAs(path: String, token: String? = null): HttpResponse =
+    delete(path) { token?.let(::bearerAuth) }

@@ -1,0 +1,44 @@
+-- Phase 5.2: how a family gets in (invitations, with the adult's consent) and how it adds devices (link codes).
+
+-- A club's invitation. Only the hash of its code is kept, so the database cannot be used to join a club.
+-- One use is one family redeeming it, whatever the number of children it brings.
+CREATE TABLE invite (
+    id TEXT NOT NULL PRIMARY KEY,
+    code_hash TEXT NOT NULL UNIQUE,
+    club_id TEXT NOT NULL REFERENCES club(id) ON DELETE CASCADE,
+    -- NULL when made with the admin CLI, or once its creator is erased.
+    created_by TEXT REFERENCES profile(id) ON DELETE SET NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    max_uses INTEGER NOT NULL CHECK (max_uses > 0),
+    uses INTEGER NOT NULL DEFAULT 0,
+    revoked_at INTEGER
+);
+
+CREATE INDEX invite_club ON invite(club_id);
+
+-- Every time an adult accepted the terms (LOPDGDD art. 7): which version, when, through which invitation.
+CREATE TABLE consent (
+    account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    terms_version INTEGER NOT NULL,
+    invite_id TEXT REFERENCES invite(id) ON DELETE SET NULL,
+    accepted_at INTEGER NOT NULL
+);
+
+CREATE INDEX consent_account ON consent(account_id);
+
+-- A 6-digit code an adult's device shows so another device can sign in as some of the family's profiles.
+-- Lives 10 minutes and works once: it is deleted when used.
+CREATE TABLE link_code (
+    id TEXT NOT NULL PRIMARY KEY,
+    code_hash TEXT NOT NULL UNIQUE,
+    account_id TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE link_code_profile (
+    link_code_id TEXT NOT NULL REFERENCES link_code(id) ON DELETE CASCADE,
+    profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    PRIMARY KEY (link_code_id, profile_id)
+);

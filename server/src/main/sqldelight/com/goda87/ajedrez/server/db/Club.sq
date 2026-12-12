@@ -9,3 +9,43 @@ SELECT role FROM club_member WHERE club_id = :clubId AND profile_id = :profileId
 
 clubExists:
 SELECT id FROM club WHERE id = ?;
+
+insertMemberIfAbsent:
+INSERT OR IGNORE INTO club_member(club_id, profile_id, role, joined_at) VALUES (?, ?, ?, ?);
+
+-- Whether any live profile of the account is in the club: how an adult reaches their children's clubs.
+accountInClub:
+SELECT count(*) FROM club_member m JOIN profile p ON p.id = m.profile_id
+WHERE m.club_id = :clubId AND p.account_id = :accountId AND p.deleted_at IS NULL;
+
+-- The clubs of an account's live profiles, with which of them are in each.
+clubsOfAccount:
+SELECT c.id, c.name, group_concat(m.profile_id) AS profile_ids
+FROM club c JOIN club_member m ON m.club_id = c.id JOIN profile p ON p.id = m.profile_id
+WHERE p.account_id = ? AND p.deleted_at IS NULL
+GROUP BY c.id
+ORDER BY c.name;
+
+allClubs:
+SELECT c.id, c.name, (SELECT count(*) FROM club_member m WHERE m.club_id = c.id) AS members
+FROM club c ORDER BY c.created_at;
+
+clubName:
+SELECT name FROM club WHERE id = ?;
+
+-- The children of a club, as its members see them (an adult who runs it is not listed). The viewer must be in the club (an adult: have a child in it; a child:
+-- themselves, :viewerChildId) for any row to come back: the circle is enforced in the query, not only by the route
+-- (docs/SAFETY_PRIVACY.md).
+membersVisibleTo:
+SELECT p.id, p.nickname, p.avatar_id
+FROM club_member m JOIN profile p ON p.id = m.profile_id
+WHERE m.club_id = :clubId AND p.deleted_at IS NULL AND p.role = 'CHILD'
+  AND (
+    :viewerIsOwner
+    OR EXISTS (
+      SELECT 1 FROM club_member vm JOIN profile vp ON vp.id = vm.profile_id
+      WHERE vm.club_id = :clubId AND vp.account_id = :viewerAccountId AND vp.deleted_at IS NULL
+        AND (:viewerChildId IS NULL OR vp.id = :viewerChildId)
+    )
+  )
+ORDER BY p.nickname COLLATE NOCASE;
