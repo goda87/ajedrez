@@ -97,16 +97,17 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
 - [x] `Dockerfile` (multi-stage, JRE 21), `docker-compose.yml` local con Caddy; CI construye la imagen y
       comprueba el healthcheck.
 
-### 5.2 Cuentas, clubs e invitaciones
-- [ ] Canje de invitación con consentimiento parental (versión de términos aceptada guardada).
-- [ ] Perfiles de niño (apodo con filtro de palabras, avatar de catálogo). **Una cuenta familiar tiene N hijos**
+### 5.2 Cuentas, clubs e invitaciones ✅ (servidor; las pantallas son 5.4)
+- [x] Canje de invitación con consentimiento parental (versión de términos aceptada guardada en `consent`).
+      El texto de los términos sigue pendiente (`docs/SAFETY_PRIVACY.md`); `Terms.CURRENT_VERSION = 1`.
+- [x] Perfiles de niño (apodo con filtro de palabras, avatar de catálogo). **Una cuenta familiar tiene N hijos**
       (hermanos en clases distintas): la pertenencia a clubs es **por perfil**, no por familia.
-- [ ] Al canjear una invitación, el adulto elige qué hijo(s) entran en ese club (o crea el perfil en ese momento).
-- [ ] Hermanos de la misma cuenta se pueden retar entre sí aunque no compartan club (la familia actúa como club
-      implícito).
-- [ ] Vincular dispositivo por código de 6 dígitos.
-- [ ] CLI/admin mínimo: crear club y generar invitaciones (`./gradlew :server:run --args="invite create …"` o
-      endpoint protegido de `OWNER`). Sin panel web en el MVP.
+- [x] Al canjear una invitación, el adulto elige qué hijo(s) entran en ese club (o crea el perfil en ese momento).
+- [x] Hermanos de la misma cuenta se pueden retar entre sí aunque no compartan club (la familia actúa como club
+      implícito): regla en la consulta `mayPlay`; los retos que la usan llegan en 5.3.
+- [x] Vincular dispositivo por código de 6 dígitos (10 min, un solo uso); el adulto ve y revoca los dispositivos.
+- [x] CLI/admin mínimo: crear club y generar invitaciones (`server club create …`, `server invite create …`) y
+      endpoint para los admins del club (`POST /v1/clubs/{id}/invites`). Sin panel web en el MVP.
 
 ### 5.3 Retos y partidas
 - [ ] Retos, aceptación, creación de partida, jugadas validadas, fin de partida, abandono, tablas.
