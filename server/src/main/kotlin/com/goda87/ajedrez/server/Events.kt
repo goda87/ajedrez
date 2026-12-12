@@ -63,3 +63,33 @@ class EventTickets(private val clock: Clock) {
         private const val TICKET_BYTES = 32
     }
 }
+
+/**
+ * Who has the event stream open, in memory. A live game falls back to turn-based when one of its players has been
+ * away for a while ([Games.DISCONNECT_GRACE]). After a restart nobody is connected yet, so the absence counts from
+ * the start: apps reconnect well within the grace.
+ */
+class Presence(private val clock: Clock) {
+    private val startedAt = clock.now().toEpochMilliseconds()
+    private val connections = ConcurrentHashMap<String, Int>()
+    private val leftAt = ConcurrentHashMap<String, Long>()
+
+    fun connected(profileId: String) {
+        connections.merge(profileId, 1, Int::plus)
+    }
+
+    fun disconnected(profileId: String) {
+        connections.compute(profileId) { _, count ->
+            if (count == null || count <= 1) {
+                leftAt[profileId] = clock.now().toEpochMilliseconds()
+                null
+            } else {
+                count - 1
+            }
+        }
+    }
+
+    /** Since when [profileId] has had no stream open, or `null` while one is. */
+    fun absentSince(profileId: String): Long? =
+        if (connections.containsKey(profileId)) null else leftAt[profileId] ?: startedAt
+}

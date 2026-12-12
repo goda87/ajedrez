@@ -2,6 +2,7 @@ package com.goda87.ajedrez.server
 
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** Everything the server reads from its environment; the Docker image sets these (see `server/README.md`). */
 data class ServerConfig(
@@ -18,6 +19,8 @@ data class ServerConfig(
     val limits: RateLimits = RateLimits(),
     /** How often a live event stream checks its session is still valid: revoking a device closes it this soon. */
     val sessionCheck: Duration = 1.minutes,
+    /** How often live games are checked for a fallen flag or a player gone away; `null` turns it off (tests). */
+    val liveClockTick: Duration? = 1.seconds,
 ) {
     companion object {
         const val DEFAULT_PORT: Int = 8080

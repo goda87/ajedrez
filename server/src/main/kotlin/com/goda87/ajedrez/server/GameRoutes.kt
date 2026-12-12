@@ -120,6 +120,7 @@ internal fun Route.eventRoutes(dependencies: ServerDependencies) {
             close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, ErrorCodes.UNAUTHORIZED))
             return@webSocket
         }
+        dependencies.presence.connected(principal.profileId)
         val forward = launch {
             dependencies.hub.events(principal.profileId)
                 .onSubscription { emit(ServerEvent.Ready) }
@@ -138,6 +139,7 @@ internal fun Route.eventRoutes(dependencies: ServerDependencies) {
             // The app sends nothing that matters; reading keeps the connection's pings and closing going.
             incoming.consumeEach { }
         } finally {
+            dependencies.presence.disconnected(principal.profileId)
             forward.cancel()
             watch.cancel()
         }

@@ -18,10 +18,17 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.timeout
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import org.slf4j.LoggerFactory
 
 /** What the routes need, built once in `main` and by each test. */
 class ServerDependencies(val database: ServerDatabase, val clock: Clock, val config: ServerConfig) {
@@ -30,7 +37,8 @@ class ServerDependencies(val database: ServerDatabase, val clock: Clock, val con
     val deviceLinks = DeviceLinks(database, clock, tokens)
     val hub = EventHub()
     val tickets = EventTickets(clock)
-    val games = Games(database, clock, hub)
+    val presence = Presence(clock)
+    val games = Games(database, clock, hub, presence)
     val challenges = Challenges(database, clock, games, hub)
     val blocks = Blocks(database, clock)
 
@@ -99,6 +107,27 @@ fun Application.module(dependencies: ServerDependencies) {
         challengeRoutes(dependencies)
         gameRoutes(dependencies)
         eventRoutes(dependencies)
+    }
+    config.liveClockTick?.let { tick -> launchLiveClock(dependencies, tick) }
+}
+
+/** Live games end on time, or go turn-based, even when nobody is looking at them. */
+private fun Application.launchLiveClock(dependencies: ServerDependencies, tick: Duration) {
+    val log = LoggerFactory.getLogger("com.goda87.ajedrez.server.LiveClock")
+    launch(Dispatchers.IO) {
+        while (isActive) {
+            delay(tick)
+            try {
+                dependencies.games.sweepLive()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (
+                @Suppress("TooGenericExceptionCaught") failure: Exception,
+            ) {
+                // One bad sweep must not stop the clock for every game after it.
+                log.error("Live clock sweep failed", failure)
+            }
+        }
     }
 }
 

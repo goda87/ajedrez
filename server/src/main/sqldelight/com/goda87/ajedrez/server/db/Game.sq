@@ -1,6 +1,7 @@
 insertGame:
-INSERT INTO game(id, white_profile_id, black_profile_id, mode, days_per_move, status, fen, created_at, turn_started_at, updated_at)
-VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?);
+INSERT INTO game(id, white_profile_id, black_profile_id, mode, days_per_move, status, fen, created_at, turn_started_at,
+                 updated_at, white_clock_ms, black_clock_ms)
+VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?, ?);
 
 -- A game only its players can load: anyone else gets nothing, as if it did not exist.
 gameOfPlayer:
@@ -16,12 +17,22 @@ WHERE (white_profile_id = :profileId OR black_profile_id = :profileId) AND statu
 ORDER BY updated_at DESC
 LIMIT :limit;
 
--- Active turn-based games of the profile whose side to move has run out of time.
-overdueOf:
-SELECT id FROM game
+-- Active games of the profile that may have to end or change now: turn-based ones whose side to move ran out of
+-- time, and every live one (their clocks and players' presence are checked in Kotlin).
+dueCandidatesOf:
+SELECT * FROM game_card
 WHERE (white_profile_id = :profileId OR black_profile_id = :profileId)
-  AND status = 'ACTIVE' AND days_per_move IS NOT NULL
-  AND turn_started_at + days_per_move * 86400000 <= :now;
+  AND status = 'ACTIVE'
+  AND (mode = 'LIVE' OR (days_per_move IS NOT NULL AND turn_started_at + days_per_move * 86400000 <= :now));
+
+liveGames:
+SELECT * FROM game_card WHERE status = 'ACTIVE' AND mode = 'LIVE';
+
+-- A live game whose player went away goes on turn-based, without a time limit.
+toTurnBased:
+UPDATE game SET mode = 'TURN', days_per_move = NULL, white_clock_ms = NULL, black_clock_ms = NULL,
+    turn_started_at = :now, updated_at = :now
+WHERE id = :id AND status = 'ACTIVE' AND mode = 'LIVE';
 
 movesOf:
 SELECT ply, uci, san FROM game_move WHERE game_id = ? ORDER BY ply;
@@ -32,6 +43,7 @@ INSERT INTO game_move(game_id, ply, uci, san, played_at) VALUES (?, ?, ?, ?, ?);
 -- The opponent's move declines a standing draw offer; the offerer's own move keeps it.
 afterMove:
 UPDATE game SET fen = :fen, turn_started_at = :now, updated_at = :now,
+    white_clock_ms = :whiteClock, black_clock_ms = :blackClock,
     draw_offered_by = CASE WHEN draw_offered_by = :mover THEN draw_offered_by ELSE NULL END
 WHERE id = :id;
 

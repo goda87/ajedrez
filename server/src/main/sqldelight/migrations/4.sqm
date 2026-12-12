@@ -1,0 +1,11 @@
+-- Live clock: each side's time left when their turn started (10 minutes + 5 seconds a move). NULL in turn-based
+-- games, and once a live game falls back to turn-based because a player went away.
+ALTER TABLE game ADD COLUMN white_clock_ms INTEGER;
+ALTER TABLE game ADD COLUMN black_clock_ms INTEGER;
+
+-- Recreated so the view's columns include the new ones.
+DROP VIEW game_card;
+CREATE VIEW game_card AS
+SELECT g.*, w.nickname AS white_nickname, w.avatar_id AS white_avatar,
+       b.nickname AS black_nickname, b.avatar_id AS black_avatar
+FROM game g JOIN profile w ON w.id = g.white_profile_id JOIN profile b ON b.id = g.black_profile_id;

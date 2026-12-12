@@ -56,6 +56,14 @@ data class GameView(
     val drawOfferedBy: PlayerColor?,
     /** When the side to move loses on time, in turn-based games with a limit. */
     val moveDeadline: Long?,
+    /**
+     * Live games: each side's time left when the current turn started at [clockStartedAt]. The side to move's clock
+     * runs from then; [serverNow] lets the app correct its own clock's drift.
+     */
+    val whiteClockMs: Long? = null,
+    val blackClockMs: Long? = null,
+    val clockStartedAt: Long? = null,
+    val serverNow: Long? = null,
     val updatedAt: Long,
     /** "Te toca": active and the caller's move. */
     val yourTurn: Boolean,
@@ -101,7 +109,14 @@ sealed interface ServerEvent {
 
     @Serializable
     @SerialName("move_played")
-    data class MovePlayed(val gameId: String, val move: PlayedMove, val fen: String) : ServerEvent
+    data class MovePlayed(
+        val gameId: String,
+        val move: PlayedMove,
+        val fen: String,
+        /** Live games: both clocks once the move's increment is added; the opponent's runs from now on. */
+        val whiteClockMs: Long? = null,
+        val blackClockMs: Long? = null,
+    ) : ServerEvent
 
     @Serializable
     @SerialName("draw_offered")
@@ -114,6 +129,11 @@ sealed interface ServerEvent {
     @Serializable
     @SerialName("game_finished")
     data class GameFinished(val gameId: String, val result: String, val reason: String) : ServerEvent
+
+    /** A live game went on turn-based because a player was away too long. */
+    @Serializable
+    @SerialName("game_mode_changed")
+    data class GameModeChanged(val gameId: String, val mode: GameMode) : ServerEvent
 
     @Serializable
     @SerialName("reaction")
