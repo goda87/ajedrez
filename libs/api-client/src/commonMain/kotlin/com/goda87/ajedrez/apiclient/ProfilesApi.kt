@@ -1,10 +1,10 @@
 package com.goda87.ajedrez.apiclient
 
+import com.goda87.ajedrez.api.AddChildRequest
 import com.goda87.ajedrez.api.ClubMemberRequest
-import com.goda87.ajedrez.api.FamilyMember
-import com.goda87.ajedrez.api.NewChild
 import com.goda87.ajedrez.api.ProfileCard
 import com.goda87.ajedrez.api.ProfileUpdate
+import com.goda87.ajedrez.api.SessionGrant
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -17,8 +17,9 @@ import io.ktor.http.encodeURLPathPart
 @Inject
 @SingleIn(AppScope::class)
 public class ProfilesApi(private val client: ApiClient) {
-    public suspend fun addChild(token: String, child: NewChild): FamilyMember =
-        client.postAs(token, "v1/family/children", child)
+    /** The answer is the new child's session on this device. */
+    public suspend fun addChild(token: String, nickname: String, avatarId: String): SessionGrant =
+        client.postAs(token, "v1/family/children", AddChildRequest(nickname, avatarId, devicePlatform))
 
     public suspend fun update(token: String, profileId: String, update: ProfileUpdate): ProfileCard =
         client.patchAs(token, "v1/profiles/${profileId.encodeURLPathPart()}", update)

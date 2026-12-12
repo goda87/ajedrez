@@ -100,6 +100,16 @@ public data class LinkedDevice(
 @Serializable
 public data class MeResponse(val profileId: String, val nickname: String, val avatarId: String, val role: Role)
 
+/** A new child added by the family's adult; the answer is the child's session on this [platform]'s device. */
+@Serializable
+public data class AddChildRequest(val nickname: String, val avatarId: String, val platform: String)
+
+/** The terms and privacy policy an adult accepts to redeem an invitation; the server refuses any other version. */
+public object Terms {
+    /** Bump when the text changes: consents keep the version that was accepted. */
+    public const val CURRENT_VERSION: Int = 1
+}
+
 /** Renaming a child or changing their avatar; a field left out stays as it is. */
 @Serializable
 public data class ProfileUpdate(val nickname: String? = null, val avatarId: String? = null)

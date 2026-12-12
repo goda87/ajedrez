@@ -1,13 +1,13 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.AddChildRequest
 import com.goda87.ajedrez.api.ErrorCodes
-import com.goda87.ajedrez.api.FamilyMember
-import com.goda87.ajedrez.api.NewChild
 import com.goda87.ajedrez.api.ProfileCard
 import com.goda87.ajedrez.api.ProfileUpdate
 import com.goda87.ajedrez.api.ReportReasons
 import com.goda87.ajedrez.api.ReportRequest
 import com.goda87.ajedrez.api.Role
+import com.goda87.ajedrez.api.SessionGrant
 import com.goda87.ajedrez.server.db.ServerDatabase
 import io.ktor.http.HttpStatusCode
 import java.util.UUID
@@ -20,10 +20,12 @@ import kotlin.time.Duration.Companion.days
  * everything the server holds about them (the right to erasure). Club admins may also rename a child of their club
  * and take them out of it. Anyone else gets a 404, as if the profile did not exist.
  */
-class Profiles(private val database: ServerDatabase, private val clock: Clock) {
-    fun addChild(caller: DevicePrincipal, child: NewChild): FamilyMember {
+class Profiles(private val database: ServerDatabase, private val clock: Clock, private val tokens: DeviceTokens) {
+    /** The new child gets a session on the adult's device straight away, so they can play there. */
+    fun addChild(caller: DevicePrincipal, child: AddChildRequest): SessionGrant {
         val nickname = validNickname(child.nickname)
         ensure(Avatars.isValid(child.avatarId)) { ApiProblem.invalid(ErrorCodes.AVATAR_INVALID) }
+        ensure(child.platform in Platforms.ALL) { ApiProblem.badRequest() }
         return database.writeTransaction {
             val children = database.profileQueries.countChildren(caller.accountId).executeAsOne()
             ensure(children < Invites.MAX_CHILDREN) { ApiProblem.invalid(ErrorCodes.TOO_MANY_CHILDREN) }
@@ -33,7 +35,7 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock) {
             val id = UUID.randomUUID().toString()
             val now = clock.now().toEpochMilliseconds()
             database.profileQueries.insertProfile(id, caller.accountId, nickname, child.avatarId, Role.CHILD.name, now)
-            FamilyMember(id, nickname, child.avatarId, Role.CHILD)
+            SessionGrant(id, nickname, child.avatarId, Role.CHILD, tokens.issue(id, child.platform))
         }
     }
 

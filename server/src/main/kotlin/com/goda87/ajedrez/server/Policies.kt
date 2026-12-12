@@ -3,12 +3,6 @@ package com.goda87.ajedrez.server
 import com.goda87.ajedrez.api.ErrorCodes
 import java.text.Normalizer
 
-/** The version of the terms and privacy policy an adult must accept to redeem an invitation. */
-object Terms {
-    /** Bump when the text changes: consents keep the version that was accepted. */
-    const val CURRENT_VERSION = 1
-}
-
 /** Where a device session runs: shown to the adult next to each linked device. */
 object Platforms {
     val ALL = setOf("android", "ios", "desktop", "web")

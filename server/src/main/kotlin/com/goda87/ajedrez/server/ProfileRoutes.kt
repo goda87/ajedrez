@@ -1,8 +1,8 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.AddChildRequest
 import com.goda87.ajedrez.api.ClubMemberRequest
 import com.goda87.ajedrez.api.ClubRole
-import com.goda87.ajedrez.api.NewChild
 import com.goda87.ajedrez.api.ProfileUpdate
 import com.goda87.ajedrez.api.ReportRequest
 import com.goda87.ajedrez.api.Role
@@ -21,7 +21,7 @@ internal fun Route.profileRoutes(dependencies: ServerDependencies) {
     signedIn {
         withRole(Role.OWNER, Role.PARENT) {
             post("/v1/family/children") {
-                val child = call.receive<NewChild>()
+                val child = call.receive<AddChildRequest>()
                 call.respond(HttpStatusCode.Created, io { profiles.addChild(call.devicePrincipal(), child) })
             }
             delete("/v1/family") {

@@ -7,6 +7,7 @@ import com.goda87.ajedrez.api.LinkDeviceRequest
 import com.goda87.ajedrez.api.NewChild
 import com.goda87.ajedrez.api.RedeemInviteRequest
 import com.goda87.ajedrez.api.Role
+import com.goda87.ajedrez.api.Terms
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
