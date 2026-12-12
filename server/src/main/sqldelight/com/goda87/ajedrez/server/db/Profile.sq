@@ -63,3 +63,36 @@ WHERE a.id = :viewer AND a.id != b.id AND b.deleted_at IS NULL AND b.role = 'CHI
 
 card:
 SELECT id, nickname, avatar_id FROM profile WHERE id = ?;
+
+updateNickname:
+UPDATE profile SET nickname = :nickname WHERE id = :id AND deleted_at IS NULL;
+
+updateAvatar:
+UPDATE profile SET avatar_id = :avatarId WHERE id = :id AND deleted_at IS NULL;
+
+-- The right to erasure: the profile and, through ON DELETE CASCADE, its sessions, memberships, challenges, games
+-- (and their moves and reactions), blocks and reports.
+eraseProfile:
+DELETE FROM profile WHERE id = ?;
+
+-- The whole family at once, the same way.
+eraseAccount:
+DELETE FROM account WHERE id = ?;
+
+-- Whether [admin] runs a club that [member] is in: club admins may rename the children of their club.
+adminOfClubWith:
+SELECT count(*) FROM club_member a JOIN club_member m ON m.club_id = a.club_id
+WHERE a.profile_id = :admin AND a.role = 'CLUB_ADMIN' AND m.profile_id = :member;
+
+-- A live child an adult can see: their own, or one in a club where some of the family is.
+adultSees:
+SELECT count(*) FROM profile b
+WHERE b.id = :other AND b.deleted_at IS NULL AND b.role = 'CHILD'
+  AND (
+    b.account_id = :accountId
+    OR EXISTS (
+      SELECT 1 FROM club_member mb JOIN club_member ma ON ma.club_id = mb.club_id
+      JOIN profile pa ON pa.id = ma.profile_id
+      WHERE mb.profile_id = b.id AND pa.account_id = :accountId AND pa.deleted_at IS NULL
+    )
+  );

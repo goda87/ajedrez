@@ -1,0 +1,15 @@
+insertReport:
+INSERT INTO report(id, reporter_profile_id, reported_profile_id, game_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?);
+
+reportsSince:
+SELECT count(*) FROM report WHERE reporter_profile_id = :reporter AND created_at > :since;
+
+-- For the administrator (CLI): open reports, oldest first, with both nicknames.
+openReports:
+SELECT r.id, r.reason, r.created_at, r.game_id, a.nickname AS reporter, b.nickname AS reported, b.id AS reported_id
+FROM report r JOIN profile a ON a.id = r.reporter_profile_id JOIN profile b ON b.id = r.reported_profile_id
+WHERE r.resolved_at IS NULL
+ORDER BY r.created_at, r.rowid;
+
+resolveReport:
+UPDATE report SET resolved_at = :now WHERE id = :id AND resolved_at IS NULL;

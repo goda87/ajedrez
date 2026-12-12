@@ -39,4 +39,5 @@ public object ErrorCodes {
     public const val GAME_OVER: String = "game_over"
     public const val NO_DRAW_OFFER: String = "no_draw_offer"
     public const val UNKNOWN_REACTION: String = "unknown_reaction"
+    public const val UNKNOWN_REASON: String = "unknown_reason"
 }
