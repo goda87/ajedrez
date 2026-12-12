@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.Role
 import com.goda87.ajedrez.server.db.ServerDatabase
 import java.security.MessageDigest
 import java.security.SecureRandom

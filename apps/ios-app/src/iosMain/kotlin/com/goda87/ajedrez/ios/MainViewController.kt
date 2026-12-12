@@ -2,6 +2,7 @@ package com.goda87.ajedrez.ios
 
 import androidx.compose.ui.window.ComposeUIViewController
 import com.goda87.ajedrez.app.App
+import com.goda87.ajedrez.storage.KeychainStore
 import com.goda87.ajedrez.storage.UserDefaultsStore
 import dev.zacsweers.metro.createGraphFactory
 import io.ktor.client.engine.darwin.Darwin
@@ -16,6 +17,7 @@ private val graph: IosAppGraph by lazy {
         engineFactory = Darwin,
         isDebug = Platform.isDebugBinary,
         store = UserDefaultsStore(),
+        secureStore = KeychainStore(),
     )
 }
 

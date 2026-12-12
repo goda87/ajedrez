@@ -1,5 +1,10 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ApiError
+import com.goda87.ajedrez.api.ClubRole
+import com.goda87.ajedrez.api.ErrorCodes
+import com.goda87.ajedrez.api.MeResponse
+import com.goda87.ajedrez.api.Role
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header

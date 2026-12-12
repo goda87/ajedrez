@@ -1,5 +1,14 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ApiError
+import com.goda87.ajedrez.api.ErrorCodes
+import com.goda87.ajedrez.api.LinkCodeRequest
+import com.goda87.ajedrez.api.LinkCodeResponse
+import com.goda87.ajedrez.api.LinkDeviceRequest
+import com.goda87.ajedrez.api.LinkDeviceResponse
+import com.goda87.ajedrez.api.LinkedDevice
+import com.goda87.ajedrez.api.MeResponse
+import com.goda87.ajedrez.api.Role
 import io.ktor.client.call.body
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test

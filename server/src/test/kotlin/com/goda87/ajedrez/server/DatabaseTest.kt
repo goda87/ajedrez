@@ -1,6 +1,7 @@
 package com.goda87.ajedrez.server
 
 import app.cash.sqldelight.db.QueryResult
+import com.goda87.ajedrez.api.Role
 import java.io.File
 import java.nio.file.Files
 import java.sql.DriverManager

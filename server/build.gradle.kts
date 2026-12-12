@@ -10,6 +10,7 @@ plugins {
 
 dependencies {
     implementation(projects.libs.chess)
+    implementation(projects.libs.apiContract)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.ktor.server.core)

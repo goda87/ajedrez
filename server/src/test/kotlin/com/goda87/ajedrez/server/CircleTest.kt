@@ -1,5 +1,10 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ClubRole
+import com.goda87.ajedrez.api.ClubSummary
+import com.goda87.ajedrez.api.FamilyMember
+import com.goda87.ajedrez.api.ProfileCard
+import com.goda87.ajedrez.api.Role
 import io.ktor.client.call.body
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test

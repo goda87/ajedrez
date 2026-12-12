@@ -1,5 +1,15 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ApiError
+import com.goda87.ajedrez.api.BlockRequest
+import com.goda87.ajedrez.api.ChallengeRequest
+import com.goda87.ajedrez.api.ChallengeView
+import com.goda87.ajedrez.api.ColorChoice
+import com.goda87.ajedrez.api.ErrorCodes
+import com.goda87.ajedrez.api.GameMode
+import com.goda87.ajedrez.api.GameView
+import com.goda87.ajedrez.api.ProfileCard
+import com.goda87.ajedrez.api.Role
 import io.ktor.client.call.body
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test

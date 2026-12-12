@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ErrorCodes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

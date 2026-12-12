@@ -1,5 +1,15 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ApiError
+import com.goda87.ajedrez.api.ChallengeRequest
+import com.goda87.ajedrez.api.ColorChoice
+import com.goda87.ajedrez.api.ErrorCodes
+import com.goda87.ajedrez.api.GameStatus
+import com.goda87.ajedrez.api.GameView
+import com.goda87.ajedrez.api.MoveRequest
+import com.goda87.ajedrez.api.PlayerColor
+import com.goda87.ajedrez.api.ReactionRequest
+import com.goda87.ajedrez.api.Role
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.http.HttpStatusCode
