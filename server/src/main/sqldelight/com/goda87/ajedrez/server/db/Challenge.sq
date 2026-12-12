@@ -1,0 +1,33 @@
+insertChallenge:
+INSERT INTO challenge(id, from_profile_id, to_profile_id, mode, color, days_per_move, status, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?);
+
+challenge:
+SELECT * FROM challenge WHERE id = ?;
+
+-- Pending and not expired, sent or received by the profile, with both players' cards.
+pendingOf:
+SELECT c.id, c.from_profile_id, c.to_profile_id, c.mode, c.color, c.days_per_move, c.created_at, c.expires_at,
+       f.nickname AS from_nickname, f.avatar_id AS from_avatar, t.nickname AS to_nickname, t.avatar_id AS to_avatar
+FROM challenge c JOIN profile f ON f.id = c.from_profile_id JOIN profile t ON t.id = c.to_profile_id
+WHERE (c.from_profile_id = :profileId OR c.to_profile_id = :profileId)
+  AND c.status = 'PENDING' AND c.expires_at > :now
+  AND f.deleted_at IS NULL AND t.deleted_at IS NULL
+ORDER BY c.created_at DESC;
+
+countPendingFrom:
+SELECT count(*) FROM challenge WHERE from_profile_id = ? AND status = 'PENDING' AND expires_at > ?;
+
+pendingBetween:
+SELECT id FROM challenge
+WHERE status = 'PENDING' AND expires_at > :now
+  AND ((from_profile_id = :a AND to_profile_id = :b) OR (from_profile_id = :b AND to_profile_id = :a));
+
+-- Conditional on still pending, so accepting twice (or accepting while it is cancelled) changes one row at most.
+settle:
+UPDATE challenge SET status = :status, game_id = :gameId WHERE id = :id AND status = 'PENDING' AND expires_at > :now;
+
+cancelBetween:
+UPDATE challenge SET status = 'CANCELLED'
+WHERE status = 'PENDING'
+  AND ((from_profile_id = :a AND to_profile_id = :b) OR (from_profile_id = :b AND to_profile_id = :a));

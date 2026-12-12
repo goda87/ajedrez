@@ -188,4 +188,4 @@ private fun clubsOf(principal: DevicePrincipal, db: ServerDatabase): List<ClubSu
 internal fun RoutingCall.devicePrincipal(): DevicePrincipal =
     principal<DevicePrincipal>() ?: throw ApiProblem(HttpStatusCode.Unauthorized, ErrorCodes.UNAUTHORIZED)
 
-private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+internal suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }

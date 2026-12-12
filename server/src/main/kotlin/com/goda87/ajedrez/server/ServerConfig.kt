@@ -1,5 +1,8 @@
 package com.goda87.ajedrez.server
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
 /** Everything the server reads from its environment; the Docker image sets these (see `server/README.md`). */
 data class ServerConfig(
     val port: Int = DEFAULT_PORT,
@@ -13,6 +16,8 @@ data class ServerConfig(
      */
     val behindProxy: Boolean = false,
     val limits: RateLimits = RateLimits(),
+    /** How often a live event stream checks its session is still valid: revoking a device closes it this soon. */
+    val sessionCheck: Duration = 1.minutes,
 ) {
     companion object {
         const val DEFAULT_PORT: Int = 8080

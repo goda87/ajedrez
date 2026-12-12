@@ -29,7 +29,8 @@ countChildren:
 SELECT count(*) FROM profile WHERE account_id = ? AND role = 'CHILD' AND deleted_at IS NULL;
 
 -- Two different live children who may play each other: siblings (the family is an implicit club) or members of
--- a club in common. The one place that rule lives; challenges (5.3) ask it.
+-- a club in common, and neither has blocked the other. The one place that rule lives: challenges and reactions
+-- ask it.
 mayPlay:
 SELECT count(*) FROM profile a JOIN profile b ON b.id = :to
 WHERE a.id = :from AND a.id != b.id
@@ -41,4 +42,24 @@ WHERE a.id = :from AND a.id != b.id
       SELECT 1 FROM club_member ma JOIN club_member mb ON mb.club_id = ma.club_id
       WHERE ma.profile_id = a.id AND mb.profile_id = b.id
     )
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM block k
+    WHERE (k.blocker_profile_id = a.id AND k.blocked_profile_id = b.id)
+       OR (k.blocker_profile_id = b.id AND k.blocked_profile_id = a.id)
   );
+
+-- Someone a child may see (and so block): a sibling or a clubmate, blocked or not.
+inCircle:
+SELECT count(*) FROM profile a JOIN profile b ON b.id = :other
+WHERE a.id = :viewer AND a.id != b.id AND b.deleted_at IS NULL AND b.role = 'CHILD'
+  AND (
+    a.account_id = b.account_id
+    OR EXISTS (
+      SELECT 1 FROM club_member ma JOIN club_member mb ON mb.club_id = ma.club_id
+      WHERE ma.profile_id = a.id AND mb.profile_id = b.id
+    )
+  );
+
+card:
+SELECT id, nickname, avatar_id FROM profile WHERE id = ?;

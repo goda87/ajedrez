@@ -72,4 +72,27 @@ class ConcurrencyTest {
         assertEquals(1, outcomes.count { it == "ok" }, outcomes.toString())
         assertEquals(racers - 1, outcomes.count { it == ErrorCodes.LINK_CODE_INVALID }, outcomes.toString())
     }
+
+    @Test
+    fun aMoveSentFromManyThreadsIsPlayedOnceAndADifferentOneConflicts() {
+        val dependencies = fileServer()
+        val db = dependencies.database
+        db.profileQueries.insertAccount("family", null, 0)
+        db.profileQueries.insertProfile("alba", "family", "Alba", "queen-red", Role.CHILD.name, 0)
+        db.profileQueries.insertProfile("bruno", "family", "Bruno", "rook-red", Role.CHILD.name, 0)
+        val challenge = dependencies.challenges.create("alba", ChallengeRequest("bruno", color = ColorChoice.WHITE))
+        val gameId = dependencies.challenges.accept(challenge.id, "bruno")
+
+        val retries = race { dependencies.games.move(gameId, "alba", 0, "e2e4") }
+        assertEquals(List(racers) { "ok" }, retries, "the same move again is a retry")
+        assertEquals(1, dependencies.games.get(gameId, "alba").moves.size)
+
+        val rivals = race { i -> dependencies.games.move(gameId, "bruno", 1, if (i == 0) "e7e5" else "d7d5") }
+        // Whichever came first was played; the same move again is a retry ("ok"), the other one a conflict.
+        val played = dependencies.games.get(gameId, "alba").moves
+        assertEquals(2, played.size, "one of them, once")
+        val expectedOk = if (played[1].uci == "e7e5") 1 else racers - 1
+        assertEquals(expectedOk, rivals.count { it == "ok" }, rivals.toString())
+        assertEquals(racers - expectedOk, rivals.count { it == ErrorCodes.PLY_CONFLICT }, rivals.toString())
+    }
 }

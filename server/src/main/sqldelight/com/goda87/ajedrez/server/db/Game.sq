@@ -1,0 +1,52 @@
+insertGame:
+INSERT INTO game(id, white_profile_id, black_profile_id, mode, days_per_move, status, fen, created_at, turn_started_at, updated_at)
+VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?);
+
+-- A game only its players can load: anyone else gets nothing, as if it did not exist.
+gameOfPlayer:
+SELECT * FROM game_card WHERE id = :gameId AND (white_profile_id = :profileId OR black_profile_id = :profileId);
+
+-- Without the players' filter: only to end a game on time, never to answer anyone.
+gameById:
+SELECT * FROM game_card WHERE id = ?;
+
+gamesOfPlayer:
+SELECT * FROM game_card
+WHERE (white_profile_id = :profileId OR black_profile_id = :profileId) AND status = :status
+ORDER BY updated_at DESC
+LIMIT :limit;
+
+-- Active turn-based games of the profile whose side to move has run out of time.
+overdueOf:
+SELECT id FROM game
+WHERE (white_profile_id = :profileId OR black_profile_id = :profileId)
+  AND status = 'ACTIVE' AND days_per_move IS NOT NULL
+  AND turn_started_at + days_per_move * 86400000 <= :now;
+
+movesOf:
+SELECT ply, uci, san FROM game_move WHERE game_id = ? ORDER BY ply;
+
+insertMove:
+INSERT INTO game_move(game_id, ply, uci, san, played_at) VALUES (?, ?, ?, ?, ?);
+
+-- The opponent's move declines a standing draw offer; the offerer's own move keeps it.
+afterMove:
+UPDATE game SET fen = :fen, turn_started_at = :now, updated_at = :now,
+    draw_offered_by = CASE WHEN draw_offered_by = :mover THEN draw_offered_by ELSE NULL END
+WHERE id = :id;
+
+finish:
+UPDATE game SET status = 'FINISHED', result = :result, result_reason = :reason, draw_offered_by = NULL, updated_at = :now
+WHERE id = :id AND status = 'ACTIVE';
+
+offerDraw:
+UPDATE game SET draw_offered_by = :side, updated_at = :now WHERE id = :id;
+
+clearDrawOffer:
+UPDATE game SET draw_offered_by = NULL, updated_at = :now WHERE id = :id;
+
+insertReaction:
+INSERT INTO reaction(game_id, profile_id, reaction_id, created_at) VALUES (?, ?, ?, ?);
+
+reactionsSince:
+SELECT count(*) FROM reaction WHERE game_id = :gameId AND profile_id = :profileId AND created_at > :since;
