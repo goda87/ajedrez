@@ -47,6 +47,7 @@ import com.goda87.ajedrez.account.presentation.resources.account_device_current
 import com.goda87.ajedrez.account.presentation.resources.account_devices
 import com.goda87.ajedrez.account.presentation.resources.account_erase_child
 import com.goda87.ajedrez.account.presentation.resources.account_erase_family
+import com.goda87.ajedrez.account.presentation.resources.account_join_another
 import com.goda87.ajedrez.account.presentation.resources.account_link_device
 import com.goda87.ajedrez.account.presentation.resources.account_link_to
 import com.goda87.ajedrez.account.presentation.resources.account_new_link_code
@@ -148,6 +149,13 @@ private fun Joined(state: AccountUiState.Joined, actions: AccountActions, modifi
         if (state.adultHere) {
             item { SectionTitle(stringResource(Res.string.account_clubs)) }
             items(state.clubs, key = { "club-${it.id}" }) { club -> ClubRow(club, state.children) }
+            item {
+                TextButton(
+                    onClick = actions.onRedeem,
+                    enabled = !state.busy,
+                    modifier = Modifier.testTag("account_join_club"),
+                ) { Text(stringResource(Res.string.account_join_another)) }
+            }
             item { SectionTitle(stringResource(Res.string.account_devices)) }
             items(state.devices, key = { "device-${it.id}" }) { device ->
                 DeviceRow(device, enabled = !state.busy) { actions.onRevokeDevice(device.id) }
@@ -204,25 +212,25 @@ private fun ChildCard(child: ChildRow, adultHere: Boolean, busy: Boolean, open: 
             }
             Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
                 if (child.sessionHere) {
-                    TextButton(onClick = { open(AccountDialog.Link(child)) }, enabled = !busy) {
+                    TextButton(onClick = { open(AccountDialog.Link(child.id)) }, enabled = !busy) {
                         Text(stringResource(Res.string.account_link_to))
                     }
                 }
                 if (adultHere) {
-                    TextButton(onClick = { open(AccountDialog.Rename(child)) }, enabled = !busy) {
+                    TextButton(onClick = { open(AccountDialog.Rename(child.id)) }, enabled = !busy) {
                         Text(stringResource(Res.string.account_rename))
                     }
                 }
             }
             if (adultHere) {
                 Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.xs)) {
-                    TextButton(onClick = { open(AccountDialog.Avatar(child)) }, enabled = !busy) {
+                    TextButton(onClick = { open(AccountDialog.Avatar(child.id)) }, enabled = !busy) {
                         Text(stringResource(Res.string.account_change_avatar))
                     }
-                    TextButton(onClick = { open(AccountDialog.Clubs(child)) }, enabled = !busy) {
+                    TextButton(onClick = { open(AccountDialog.Clubs(child.id)) }, enabled = !busy) {
                         Text(stringResource(Res.string.account_child_clubs))
                     }
-                    TextButton(onClick = { open(AccountDialog.EraseChild(child)) }, enabled = !busy) {
+                    TextButton(onClick = { open(AccountDialog.EraseChild(child.id)) }, enabled = !busy) {
                         Text(stringResource(Res.string.account_erase_child), color = MaterialTheme.colorScheme.error)
                     }
                 }

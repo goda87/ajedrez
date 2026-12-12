@@ -20,6 +20,7 @@
     <string name="account_add_child">Add to the online account</string>
     <string name="account_add_child_hint">Choose their clubs afterwards, in “Clubs”.</string>
     <string name="account_clubs">Clubs</string>
+    <string name="account_join_another">Join another club with an invitation</string>
     <string name="account_devices">Devices</string>
     <string name="account_device">%1$s · %2$s</string>
     <string name="account_device_current">This device</string>

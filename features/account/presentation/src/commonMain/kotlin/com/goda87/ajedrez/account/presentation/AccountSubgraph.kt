@@ -2,6 +2,8 @@ package com.goda87.ajedrez.account.presentation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,60 +41,9 @@ public data object LinkDeviceRoute : NavKey
 internal class AccountSubgraph : SubgraphContributor {
     context(scope: EntryProviderScope<NavKey>)
     override fun contribute(navigator: Navigator) {
-        scope.entry<AccountRoute> {
-            val viewModel: AccountViewModel = metroViewModel()
-            val state by viewModel.state.collectAsStateWithLifecycle()
-            LaunchedEffect(viewModel) { viewModel.effects.collect { navigator.goBack() } }
-            AccountScreen(
-                state = state,
-                onBack = navigator::goBack,
-                actions = AccountActions(
-                    onRedeem = { navigator.navigate(RedeemInviteRoute) },
-                    onLinkDevice = { navigator.navigate(LinkDeviceRoute) },
-                    onLink = { local, child -> viewModel.onAction(AccountAction.Link(local, child)) },
-                    onAddChild = { viewModel.onAction(AccountAction.AddChild(it)) },
-                    onRename = { child, nickname -> viewModel.onAction(AccountAction.Rename(child, nickname)) },
-                    onChangeAvatar = { child, avatar -> viewModel.onAction(AccountAction.ChangeAvatar(child, avatar)) },
-                    onClubChange = { child, club, member ->
-                        viewModel.onAction(AccountAction.ClubChange(child, club, member))
-                    },
-                    onEraseChild = { viewModel.onAction(AccountAction.EraseChild(it)) },
-                    onCreateLinkCode = { viewModel.onAction(AccountAction.CreateLinkCode(it)) },
-                    onDismissLinkCode = { viewModel.onAction(AccountAction.DismissLinkCode) },
-                    onRevokeDevice = { viewModel.onAction(AccountAction.RevokeDevice(it)) },
-                    onSignOut = { viewModel.onAction(AccountAction.SignOut) },
-                    onEraseFamily = { viewModel.onAction(AccountAction.EraseFamily) },
-                    onDismissProblem = { viewModel.onAction(AccountAction.DismissProblem) },
-                ),
-            )
-        }
-        scope.entry<RedeemInviteRoute> {
-            val viewModel: RedeemViewModel = metroViewModel()
-            val state by viewModel.state.collectAsStateWithLifecycle()
-            LaunchedEffect(viewModel) { viewModel.done.collect { navigator.goBack() } }
-            RedeemScreen(
-                state = state,
-                onBack = navigator::goBack,
-                actions = RedeemActions(
-                    onCodeChange = viewModel::onCodeChange,
-                    onPlayerToggle = viewModel::onPlayerToggle,
-                    onExistingToggle = viewModel::onExistingToggle,
-                    onTermsChange = viewModel::onTermsChange,
-                    onSubmit = viewModel::onSubmit,
-                ),
-            )
-        }
-        scope.entry<LinkDeviceRoute> {
-            val viewModel: LinkDeviceViewModel = metroViewModel()
-            val state by viewModel.state.collectAsStateWithLifecycle()
-            LaunchedEffect(viewModel) { viewModel.done.collect { navigator.goBack() } }
-            LinkDeviceScreen(
-                state = state,
-                onCodeChange = viewModel::onCodeChange,
-                onSubmit = viewModel::onSubmit,
-                onBack = navigator::goBack,
-            )
-        }
+        scope.accountEntry(navigator)
+        scope.redeemEntry(navigator)
+        scope.linkDeviceEntry(navigator)
     }
 
     override val routeSerializers: SerializersModule = SerializersModule {
@@ -116,4 +67,74 @@ public object AccountSettingsModule {
         order = 50,
         requiresOnline = true,
     )
+}
+
+private fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) = entry<AccountRoute> {
+    val viewModel: AccountViewModel = metroViewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    OnScreen(viewModel::onShown, viewModel::onHidden)
+    LaunchedEffect(viewModel) { viewModel.effects.collect { navigator.goBack() } }
+    AccountScreen(state = state, onBack = navigator::goBack, actions = accountActions(viewModel, navigator))
+}
+
+private fun accountActions(viewModel: AccountViewModel, navigator: Navigator): AccountActions {
+    val act = viewModel::onAction
+    return AccountActions(
+        onRedeem = { navigator.navigate(RedeemInviteRoute) },
+        onLinkDevice = { navigator.navigate(LinkDeviceRoute) },
+        onLink = { local, child -> act(AccountAction.Link(local, child)) },
+        onAddChild = { act(AccountAction.AddChild(it)) },
+        onRename = { child, nickname -> act(AccountAction.Rename(child, nickname)) },
+        onChangeAvatar = { child, avatar -> act(AccountAction.ChangeAvatar(child, avatar)) },
+        onClubChange = { child, club, member -> act(AccountAction.ClubChange(child, club, member)) },
+        onEraseChild = { act(AccountAction.EraseChild(it)) },
+        onCreateLinkCode = { act(AccountAction.CreateLinkCode(it)) },
+        onDismissLinkCode = { act(AccountAction.DismissLinkCode) },
+        onRevokeDevice = { act(AccountAction.RevokeDevice(it)) },
+        onSignOut = { act(AccountAction.SignOut) },
+        onEraseFamily = { act(AccountAction.EraseFamily) },
+        onDismissProblem = { act(AccountAction.DismissProblem) },
+    )
+}
+
+private fun EntryProviderScope<NavKey>.redeemEntry(navigator: Navigator) = entry<RedeemInviteRoute> {
+    val viewModel: RedeemViewModel = metroViewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    OnScreen(viewModel::onShown, viewModel::onHidden)
+    LaunchedEffect(viewModel) { viewModel.done.collect { navigator.goBack() } }
+    RedeemScreen(
+        state = state,
+        onBack = navigator::goBack,
+        actions = RedeemActions(
+            onCodeChange = viewModel::onCodeChange,
+            onPlayerToggle = viewModel::onPlayerToggle,
+            onExistingToggle = viewModel::onExistingToggle,
+            onTermsChange = viewModel::onTermsChange,
+            onSubmit = viewModel::onSubmit,
+            onDismissProblem = viewModel::onDismissProblem,
+        ),
+    )
+}
+
+private fun EntryProviderScope<NavKey>.linkDeviceEntry(navigator: Navigator) = entry<LinkDeviceRoute> {
+    val viewModel: LinkDeviceViewModel = metroViewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    OnScreen(viewModel::onShown, viewModel::onHidden)
+    LaunchedEffect(viewModel) { viewModel.done.collect { navigator.goBack() } }
+    LinkDeviceScreen(
+        state = state,
+        onCodeChange = viewModel::onCodeChange,
+        onSubmit = viewModel::onSubmit,
+        onBack = navigator::goBack,
+        onDismissProblem = viewModel::onDismissProblem,
+    )
+}
+
+/** Tells the account lock while this screen is on screen (see [AccountLock]). */
+@Composable
+private fun OnScreen(shown: () -> Unit, hidden: () -> Unit) {
+    DisposableEffect(Unit) {
+        shown()
+        onDispose(hidden)
+    }
 }

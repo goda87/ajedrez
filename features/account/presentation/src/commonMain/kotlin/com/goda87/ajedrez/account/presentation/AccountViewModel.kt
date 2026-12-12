@@ -10,11 +10,10 @@ import com.goda87.ajedrez.account.domain.FamilyDevice
 import com.goda87.ajedrez.account.domain.FamilyManagement
 import com.goda87.ajedrez.account.domain.LocalChild
 import com.goda87.ajedrez.account.domain.OnlineAccountRepository
+import com.goda87.ajedrez.account.domain.OnlineChild
 import com.goda87.ajedrez.account.domain.OnlineClub
 import com.goda87.ajedrez.account.domain.OnlineFamily
 import com.goda87.ajedrez.logging.Logger
-import com.goda87.ajedrez.parental.ParentalGate
-import com.goda87.ajedrez.parental.UnlockReason
 import com.goda87.ajedrez.profiles.domain.PlayerProfile
 import com.goda87.ajedrez.profiles.domain.ProfileKind
 import com.goda87.ajedrez.profiles.domain.ProfileRepository
@@ -31,7 +30,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -111,17 +109,16 @@ internal class AccountViewModel(
     private val account: OnlineAccountRepository,
     private val management: FamilyManagement,
     private val profiles: ProfileRepository,
-    private val gate: ParentalGate,
+    private val lock: AccountLock,
     private val logger: Logger,
 ) : ViewModel() {
-    private val unlocked = MutableStateFlow(false)
     private val family = MutableStateFlow<OnlineFamily?>(null)
     private val local = MutableStateFlow(LocalState())
     private val events = Channel<AccountEvent>(Channel.BUFFERED)
     val effects: Flow<AccountEvent> = events.receiveAsFlow()
 
     val state: StateFlow<AccountUiState> = combine(
-        unlocked,
+        lock.unlocked,
         account.status,
         family,
         profiles.profiles,
@@ -132,18 +129,30 @@ internal class AccountViewModel(
 
     init {
         viewModelScope.launch {
-            if (!gate.requestUnlock(UnlockReason.ONLINE_ACCOUNT)) {
+            // The family is loaded while the account is unlocked and the adult is on this device (after redeeming
+            // or linking too), and forgotten as soon as either stops.
+            combine(lock.unlocked, account.status) { open, status -> open && status.adultHere }
+                .distinctUntilChanged()
+                .collect { load -> if (load) refresh() else family.value = null }
+        }
+    }
+
+    /** The screen is on: ask for the PIN if the account is locked, close if the adult does not give it. */
+    fun onShown() {
+        lock.shown()
+        val wasOpen = lock.unlocked.value
+        viewModelScope.launch {
+            if (!lock.unlock()) {
                 events.send(AccountEvent.Close)
-                return@launch
-            }
-            unlocked.value = true
-            // Load the family whenever the adult is (again) on this device: on opening, after redeeming an
-            // invitation or linking; forget it when they leave.
-            account.status.map { it is AccountStatus.Joined && it.adultHere }.distinctUntilChanged().collect { adult ->
-                if (adult) refresh() else family.value = null
+            } else if (wasOpen && account.status.first().adultHere) {
+                // Back from redeeming another club's invitation: show it. (Unlocking loads it the first time.)
+                refresh()
             }
         }
     }
+
+    /** Another tab, or the app in the background: the account locks once no account screen is left on screen. */
+    fun onHidden() = lock.hidden()
 
     /** Reloads the family from the server; only with the adult here (a children-only device has nothing to load). */
     fun refresh() = act {
@@ -157,9 +166,10 @@ internal class AccountViewModel(
 
             AccountAction.DismissProblem -> local.value = local.value.copy(problem = null)
 
+            // Local only: shown at once, even without a connection.
             is AccountAction.Link -> act {
                 account.link(action.localProfileId, action.childId)
-                reloadIfAdult()
+                family.value = family.value?.let { it.copy(children = it.children.relinked(action)) }
             }
 
             AccountAction.SignOut -> act {
@@ -196,14 +206,14 @@ internal class AccountViewModel(
     }
 
     private suspend fun reloadIfAdult() {
-        if (family.value != null) family.value = management.family()
+        if (account.status.first().adultHere) family.value = management.family()
     }
 
-    /** One action at a time; its failure becomes [AccountUiState.Joined.problem] and is logged. */
+    /** One action at a time (busy is set before anything runs); a failure becomes the problem and is logged. */
     private fun act(block: suspend () -> Unit) {
         if (local.value.busy) return
+        local.value = local.value.copy(busy = true, problem = null)
         viewModelScope.launch {
-            local.value = local.value.copy(busy = true, problem = null)
             try {
                 block()
             } catch (cancelled: CancellationException) {
@@ -265,5 +275,15 @@ internal class AccountViewModel(
     private companion object {
         const val TAG = "Account"
         const val STOP_TIMEOUT_MILLIS = 5_000L
+    }
+}
+
+private val AccountStatus.adultHere: Boolean get() = this is AccountStatus.Joined && adultHere
+
+private fun List<OnlineChild>.relinked(link: AccountAction.Link): List<OnlineChild> = map {
+    when {
+        it.id == link.childId -> it.copy(localProfileId = link.localProfileId)
+        it.localProfileId == link.localProfileId -> it.copy(localProfileId = null)
+        else -> it
     }
 }

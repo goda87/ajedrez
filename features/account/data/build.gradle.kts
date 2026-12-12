@@ -14,12 +14,13 @@ kotlin {
             implementation(projects.libs.apiClient)
             implementation(projects.libs.coroutines)
             implementation(projects.libs.logging)
-            implementation(projects.libs.parental)
+            implementation(projects.features.profiles.domain)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.ktor.client.mock)
+            implementation(projects.libs.parental)
         }
     }
 }
