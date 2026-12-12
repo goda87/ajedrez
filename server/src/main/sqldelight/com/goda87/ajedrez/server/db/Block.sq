@@ -1,0 +1,11 @@
+insertBlock:
+INSERT OR IGNORE INTO block(blocker_profile_id, blocked_profile_id, created_at) VALUES (?, ?, ?);
+
+deleteBlock:
+DELETE FROM block WHERE blocker_profile_id = :blocker AND blocked_profile_id = :blocked;
+
+blockedBy:
+SELECT p.id, p.nickname, p.avatar_id
+FROM block k JOIN profile p ON p.id = k.blocked_profile_id
+WHERE k.blocker_profile_id = ? AND p.deleted_at IS NULL
+ORDER BY k.created_at;

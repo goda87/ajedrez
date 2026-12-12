@@ -1,0 +1,78 @@
+-- Phase 5.3: blocks, challenges, games and reactions. Moves are validated with libs/chess before they get here.
+
+-- Unilateral and immediate (docs/SAFETY_PRIVACY.md, "Moderación"): no challenges or reactions either way.
+CREATE TABLE block (
+    blocker_profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    blocked_profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (blocker_profile_id, blocked_profile_id)
+);
+
+CREATE INDEX block_blocked ON block(blocked_profile_id);
+
+CREATE TABLE challenge (
+    id TEXT NOT NULL PRIMARY KEY,
+    from_profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    to_profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL CHECK (mode IN ('TURN', 'LIVE')),
+    -- The colour the challenger asked for.
+    color TEXT NOT NULL CHECK (color IN ('WHITE', 'BLACK', 'RANDOM')),
+    -- Turn-based games only: how long each side has per move; NULL is no limit.
+    days_per_move INTEGER,
+    status TEXT NOT NULL CHECK (status IN ('PENDING', 'ACCEPTED', 'DECLINED', 'CANCELLED')),
+    created_at INTEGER NOT NULL,
+    -- A pending challenge older than this has expired; nothing needs to update it.
+    expires_at INTEGER NOT NULL,
+    game_id TEXT
+);
+
+CREATE INDEX challenge_from ON challenge(from_profile_id, status);
+CREATE INDEX challenge_to ON challenge(to_profile_id, status);
+
+CREATE TABLE game (
+    id TEXT NOT NULL PRIMARY KEY,
+    white_profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    black_profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL CHECK (mode IN ('TURN', 'LIVE')),
+    days_per_move INTEGER,
+    status TEXT NOT NULL CHECK (status IN ('ACTIVE', 'FINISHED')),
+    -- PGN token (1-0, 0-1, 1/2-1/2) and why, once finished.
+    result TEXT,
+    result_reason TEXT,
+    -- The current position, so lists need not replay the moves.
+    fen TEXT NOT NULL,
+    -- WHITE or BLACK while one side's draw offer stands.
+    draw_offered_by TEXT,
+    created_at INTEGER NOT NULL,
+    -- When the side to move got the turn: the start of their time per move.
+    turn_started_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX game_white ON game(white_profile_id, status);
+CREATE INDEX game_black ON game(black_profile_id, status);
+
+-- A game with its players' cards: what every game query returns.
+CREATE VIEW game_card AS
+SELECT g.*, w.nickname AS white_nickname, w.avatar_id AS white_avatar,
+       b.nickname AS black_nickname, b.avatar_id AS black_avatar
+FROM game g JOIN profile w ON w.id = g.white_profile_id JOIN profile b ON b.id = g.black_profile_id;
+
+-- ply counts from 0: the first move is ply 0. The primary key makes a ply impossible to play twice.
+CREATE TABLE game_move (
+    game_id TEXT NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+    ply INTEGER NOT NULL,
+    uci TEXT NOT NULL,
+    san TEXT NOT NULL,
+    played_at INTEGER NOT NULL,
+    PRIMARY KEY (game_id, ply)
+);
+
+CREATE TABLE reaction (
+    game_id TEXT NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+    profile_id TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
+    reaction_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX reaction_game ON reaction(game_id, profile_id, created_at);

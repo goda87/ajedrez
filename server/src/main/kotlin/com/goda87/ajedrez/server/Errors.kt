@@ -40,6 +40,16 @@ object ErrorCodes {
     const val NICKNAME_BLOCKED = "nickname_blocked"
     const val NICKNAME_TAKEN = "nickname_taken"
     const val AVATAR_INVALID = "avatar_invalid"
+    const val CHALLENGE_EXISTS = "challenge_exists"
+    const val TOO_MANY_CHALLENGES = "too_many_challenges"
+    const val ILLEGAL_MOVE = "illegal_move"
+    const val NOT_YOUR_TURN = "not_your_turn"
+
+    /** The ply sent is not the next one, or a different move was already played at it. */
+    const val PLY_CONFLICT = "ply_conflict"
+    const val GAME_OVER = "game_over"
+    const val NO_DRAW_OFFER = "no_draw_offer"
+    const val UNKNOWN_REACTION = "unknown_reaction"
 }
 
 /** Refuses with [problem] unless [condition] holds: validation that reads as a list of rules. */
@@ -59,6 +69,8 @@ class ApiProblem(val status: HttpStatusCode, val code: String) : RuntimeExceptio
         fun notFound(code: String = ErrorCodes.NOT_FOUND) = ApiProblem(HttpStatusCode.NotFound, code)
 
         fun forbidden() = ApiProblem(HttpStatusCode.Forbidden, ErrorCodes.FORBIDDEN)
+
+        fun conflict(code: String) = ApiProblem(HttpStatusCode.Conflict, code)
     }
 }
 

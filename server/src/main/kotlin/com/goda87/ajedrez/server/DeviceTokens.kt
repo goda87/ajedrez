@@ -49,6 +49,10 @@ class DeviceTokens(private val database: ServerDatabase, private val clock: Cloc
         return DevicePrincipal(session.id, session.profile_id, session.account_id, role)
     }
 
+    fun isActive(sessionId: String): Boolean = database.deviceSessionQueries
+        .sessionActive(sessionId, unusedSince = (clock.now() - UNUSED_FOR).toEpochMilliseconds())
+        .executeAsOne() > 0
+
     fun revoke(sessionId: String) {
         database.deviceSessionQueries.revokeSession(now = clock.now().toEpochMilliseconds(), id = sessionId)
     }

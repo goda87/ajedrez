@@ -28,6 +28,11 @@ class ServerDependencies(val database: ServerDatabase, val clock: Clock, val con
     val tokens = DeviceTokens(database, clock)
     val invites = Invites(database, clock, tokens)
     val deviceLinks = DeviceLinks(database, clock, tokens)
+    val hub = EventHub()
+    val tickets = EventTickets(clock)
+    val games = Games(database, clock, hub)
+    val challenges = Challenges(database, clock, games, hub)
+    val blocks = Blocks(database, clock)
 
     /**
      * The profile's role in [clubId], or `null` when they are not in it (or it does not exist). An adult who runs
@@ -91,6 +96,9 @@ fun Application.module(dependencies: ServerDependencies) {
         inviteRoutes(dependencies)
         clubRoutes(dependencies)
         deviceRoutes(dependencies)
+        challengeRoutes(dependencies)
+        gameRoutes(dependencies)
+        eventRoutes(dependencies)
     }
 }
 
