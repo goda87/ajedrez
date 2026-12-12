@@ -24,6 +24,7 @@
     <string name="online_send">Send challenge</string>
     <string name="online_more">More options</string>
     <string name="online_block">Block</string>
+    <string name="online_blocked">You blocked %1$s: you will not see each other’s challenges any more. Nobody is told.</string>
     <string name="online_block_confirm">You will not see each other’s challenges any more, and %1$s will not be told. Block?</string>
     <string name="online_report">Tell a grown-up</string>
     <string name="online_report_title">What happened?</string>

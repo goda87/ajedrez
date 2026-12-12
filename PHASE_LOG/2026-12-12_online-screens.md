@@ -9,7 +9,8 @@ title: Online screens — the active player's session plays, the server's answer
 
 **Constraints introduced:**
 - **The active player ("¿Quién juega?") is who plays online.** `ServerOnlinePlay` uses the session linked to the
-  active local profile; switching player switches lists, games and event stream. A player without a linked session
+  active local profile; switching player switches lists, games and event stream. An open game closes when the
+  player changes or the session ends, and anything fetched for the previous player is dropped. A player without a linked session
   sees why and the screen asks the server nothing.
 - **The tab is `requiresOnline`**: it disappears with "solo offline", like the account link.
 - **The board shows the server's game, not a local one.** A move is sent as `{ply, uci}` and the board stays still
@@ -22,3 +23,5 @@ title: Online screens — the active player's session plays, the server's answer
   clock is running, so nothing ticks on a turn-based or finished game.
 - **Reactions are words, not emoji** (localized strings per id): emoji need fonts the web build does not ship.
 - **Blocking and reporting are offered from the mates list and from a game**; a report from a game carries it.
+  Each has its own feedback (a block tells nobody; a report reaches an adult) and neither hides the other.
+- **The board never steps back**: an answer with fewer moves than the one shown (out of order) is ignored.
