@@ -138,7 +138,9 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
       similar gratuito). **Preparado** en `server/deploy/` (cloudflared, Litestream con restauración automática,
       journald 14 días); falta ejecutarlo con las cuentas de Oracle y Cloudflare del propietario.
 - [x] `docs/runbooks/backend.md`: desplegar, restaurar backup, rotar secretos, crear club, borrado por email.
-- [ ] `/security-review` antes de invitar a la primera familia ajena.
+- [x] `/security-review` antes de invitar a la primera familia ajena: hecho el 2026-12-12 sobre todo el online
+      (5.3–5.5), sin vulnerabilidades de confianza alta; arreglado que un admin de club pudiera sacar a adultos.
+      Repetirlo si el código online cambia antes de invitar a otra familia.
 
 ## Criterios de aceptación
 - Instalación nueva: ninguna pestaña online visible y cero peticiones de red al backend hasta introducir el PIN.

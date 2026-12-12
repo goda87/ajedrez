@@ -82,4 +82,4 @@ Las partidas offline y contra bots **no salen del dispositivo**.
 - [x] Pantalla de consentimiento parental al canjear la invitación (Ajustes › Cuenta online).
 - [x] Procedimiento de borrado de cuenta: desde la app y por email al admin (`docs/runbooks/backend.md`, sección 6).
 - [ ] Confirmar región UE del hosting y del backup.
-- [ ] Revisión de seguridad del servidor (`/security-review`) antes del primer despliegue público.
+- [x] Revisión de seguridad del servidor (`/security-review`) antes del primer despliegue público (2026-12-12).
