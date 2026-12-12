@@ -28,6 +28,8 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
             listOf("invite", "revoke") -> revokeInvite(args.getOrNull(2))
             listOf("report", "list") -> listReports()
             listOf("report", "resolve") -> resolveReport(args.getOrNull(2))
+            listOf("profile", "find") -> findProfiles(args.drop(2).joinToString(" ").trim())
+            listOf("family", "erase") -> eraseFamily(args.getOrNull(2))
             else -> usage()
         }
     } catch (problem: ApiProblem) {
@@ -131,6 +133,31 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
         return 0
     }
 
+    /** Finds who a request by email is about: profiles by nickname, with their family (account) and clubs. */
+    private fun findProfiles(text: String): Int {
+        if (text.isEmpty()) return usage()
+        val found = database.profileQueries.findProfiles(text).executeAsList()
+        if (found.isEmpty()) out("No profile with \"$text\"")
+        found.forEach {
+            val name = it.nickname.ifEmpty { "(adult)" }
+            out("${it.id}  $name  ${it.role}  family ${it.account_id}  clubs: ${it.clubs ?: "-"}")
+        }
+        return 0
+    }
+
+    /**
+     * The right to erasure on request (docs/SAFETY_PRIVACY.md): erases the whole family of [profileId] — every
+     * profile, session, game, challenge and report — as `DELETE /v1/family` does from the app.
+     */
+    private fun eraseFamily(profileId: String?): Int {
+        profileId ?: return usage()
+        val profile = database.profileQueries.activeProfile(profileId).executeAsOneOrNull()
+            ?: return notFound("profile", profileId)
+        database.profileQueries.eraseAccount(profile.account_id)
+        out("Erased the family ${profile.account_id}")
+        return 0
+    }
+
     private fun notFound(what: String, id: String): Int {
         out("No $what $id")
         return 1
@@ -147,6 +174,8 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
             |  invite revoke <inviteId>
             |  report list
             |  report resolve <reportId>
+            |  profile find <nickname>
+            |  family erase <profileId>
             """.trimMargin(),
         )
         return 2
