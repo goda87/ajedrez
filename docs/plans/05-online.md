@@ -135,8 +135,9 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
 
 ### 5.5 Despliegue
 - [ ] Desplegar en el host elegido (ADR-0007), TLS, Litestream → R2, healthcheck, alertas mínimas (UptimeRobot o
-      similar gratuito).
-- [ ] `docs/runbooks/backend.md`: desplegar, restaurar backup, rotar secretos, crear club.
+      similar gratuito). **Preparado** en `server/deploy/` (cloudflared, Litestream con restauración automática,
+      journald 14 días); falta ejecutarlo con las cuentas de Oracle y Cloudflare del propietario.
+- [x] `docs/runbooks/backend.md`: desplegar, restaurar backup, rotar secretos, crear club, borrado por email.
 - [ ] `/security-review` antes de invitar a la primera familia ajena.
 
 ## Criterios de aceptación

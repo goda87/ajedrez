@@ -72,13 +72,14 @@ externo entrante** a las cuentas de alumnos → **probar con una cuenta real ant
 | Partidas (PGN, fechas, jugadores) | Historial, revisión | Mientras exista el perfil; borrables |
 | Tokens de dispositivo (hash) | Sesión | Hasta revocación / 180 días sin uso |
 | Logs de servidor | Depuración | 14 días, sin IPs completas |
+| Copias de seguridad (R2, UE) | Restaurar si se pierde el servidor | 7 días: lo borrado sale de ellas en ese plazo |
 
 Las partidas offline y contra bots **no salen del dispositivo**.
 
 ## Pendiente antes de abrir a otras familias
 
 - [ ] Texto de **política de privacidad** y **términos** en lenguaje sencillo (página estática en la web).
-- [ ] Pantalla de consentimiento parental al canjear la invitación.
-- [ ] Procedimiento de borrado de cuenta (desde la app y por email al admin).
+- [x] Pantalla de consentimiento parental al canjear la invitación (Ajustes › Cuenta online).
+- [x] Procedimiento de borrado de cuenta: desde la app y por email al admin (`docs/runbooks/backend.md`, sección 6).
 - [ ] Confirmar región UE del hosting y del backup.
 - [ ] Revisión de seguridad del servidor (`/security-review`) antes del primer despliegue público.
