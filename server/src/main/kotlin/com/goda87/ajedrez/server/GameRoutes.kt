@@ -115,7 +115,8 @@ internal fun Route.eventRoutes(dependencies: ServerDependencies) {
     }
     webSocket("/v1/events") {
         val principal = call.request.queryParameters["ticket"]?.let(dependencies.tickets::redeem)
-        if (principal == null) {
+        // The ticket holds the session as it was when issued: a device revoked since then gets nothing.
+        if (principal == null || !io { dependencies.tokens.isActive(principal.sessionId) }) {
             close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, ErrorCodes.UNAUTHORIZED))
             return@webSocket
         }

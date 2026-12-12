@@ -64,7 +64,7 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
     }
 
     fun get(gameId: String, profileId: String): GameView {
-        settleOverdue(gameId)
+        settleIfOverdue(gameId, profileId)
         return database.transactionWithResult { load(gameId, profileId).let { view(it.row, profileId, it.moves) } }
     }
 
@@ -74,6 +74,7 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
      */
     fun move(gameId: String, profileId: String, ply: Int, uci: String): GameView = act(gameId, profileId) { game ->
         val played = game.moves
+        ensure(ply >= 0) { ApiProblem.badRequest() }
         if (ply < played.size) {
             val mine = (ply % 2 == 0) == (game.color == PlayerColor.WHITE)
             ensure(played[ply].uci == uci && mine) { ApiProblem.conflict(ErrorCodes.PLY_CONFLICT) }
@@ -151,7 +152,20 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
         hub.publish(events)
     }
 
-    /** Ends a turn-based game whose side to move ran out of time, in its own transaction. */
+    /**
+     * Before acting on or showing a game: only its players get past this (404), and only an overdue game costs a
+     * write — a plain read never takes the write lock.
+     */
+    private fun settleIfOverdue(gameId: String, profileId: String) {
+        val row = database.gameQueries.gameOfPlayer(gameId, profileId).executeAsOneOrNull()
+        ensure(row != null) { ApiProblem.notFound() }
+        val deadline = row.deadline
+        if (row.status == GameStatus.ACTIVE.name && deadline != null && deadline <= clock.now().toEpochMilliseconds()) {
+            settleOverdue(gameId)
+        }
+    }
+
+    /** Ends a turn-based game whose side to move ran out of time, in its own transaction (checked again in it). */
     private fun settleOverdue(gameId: String) {
         val events = database.writeTransaction {
             val row = database.gameQueries.gameById(gameId).executeAsOneOrNull()
@@ -167,7 +181,7 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
     }
 
     private fun act(gameId: String, profileId: String, block: (Loaded) -> List<Pair<String, ServerEvent>>): GameView {
-        settleOverdue(gameId)
+        settleIfOverdue(gameId, profileId)
         val (view, events) = database.writeTransaction {
             val events = block(load(gameId, profileId))
             val after = load(gameId, profileId)

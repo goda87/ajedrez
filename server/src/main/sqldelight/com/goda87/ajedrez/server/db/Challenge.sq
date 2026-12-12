@@ -5,7 +5,8 @@ VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?);
 challenge:
 SELECT * FROM challenge WHERE id = ?;
 
--- Pending and not expired, sent or received by the profile, with both players' cards.
+-- Pending and not expired, sent or received by the profile, with both players' cards. Only while the two still
+-- share a club or a family: one who left the club takes their challenges along (blocks cancel them outright).
 pendingOf:
 SELECT c.id, c.from_profile_id, c.to_profile_id, c.mode, c.color, c.days_per_move, c.created_at, c.expires_at,
        f.nickname AS from_nickname, f.avatar_id AS from_avatar, t.nickname AS to_nickname, t.avatar_id AS to_avatar
@@ -13,10 +14,25 @@ FROM challenge c JOIN profile f ON f.id = c.from_profile_id JOIN profile t ON t.
 WHERE (c.from_profile_id = :profileId OR c.to_profile_id = :profileId)
   AND c.status = 'PENDING' AND c.expires_at > :now
   AND f.deleted_at IS NULL AND t.deleted_at IS NULL
+  AND (
+    f.account_id = t.account_id
+    OR EXISTS (
+      SELECT 1 FROM club_member mf JOIN club_member mt ON mt.club_id = mf.club_id
+      WHERE mf.profile_id = f.id AND mt.profile_id = t.id
+    )
+  )
 ORDER BY c.created_at DESC;
 
 countPendingFrom:
-SELECT count(*) FROM challenge WHERE from_profile_id = ? AND status = 'PENDING' AND expires_at > ?;
+SELECT count(*) FROM challenge c JOIN profile f ON f.id = c.from_profile_id JOIN profile t ON t.id = c.to_profile_id
+WHERE c.from_profile_id = ? AND c.status = 'PENDING' AND c.expires_at > ? AND t.deleted_at IS NULL
+  AND (
+    f.account_id = t.account_id
+    OR EXISTS (
+      SELECT 1 FROM club_member mf JOIN club_member mt ON mt.club_id = mf.club_id
+      WHERE mf.profile_id = f.id AND mt.profile_id = t.id
+    )
+  );
 
 pendingBetween:
 SELECT id FROM challenge
