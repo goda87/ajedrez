@@ -13,4 +13,6 @@ public data class SettingsLink(
     val label: StringResource,
     val icon: ImageVector,
     val order: Int,
+    /** Shown only while the device is not "solo offline" (ADR-0008), like online tabs. */
+    val requiresOnline: Boolean = false,
 )

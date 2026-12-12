@@ -122,10 +122,10 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
 ### 5.4 Cliente
 - [x] `libs/api-contract`, `libs/api-client` (`AccountApi`, `GamesApi`…, `OnlineSessions`, `OnlineEvents` con reconexión y
       backoff); `APP_API_BASE_URL` en `gradle.properties` (servidor local por defecto; el resto, con `-P`).
-- [ ] `features/account`: canjear invitación (escaneo QR en móvil = fase posterior; tecleo de código en MVP),
+- [x] `features/account`: canjear invitación (escaneo QR en móvil = fase posterior; tecleo de código en MVP),
       dispositivos, cerrar sesión.
-- [ ] **Gestión de perfiles online** (detrás de `ParentalGate`; servidor y `ProfilesApi` hechos, falta la pantalla): añadir hijo, renombrar, cambiar avatar, ver y
-      cambiar sus clubs, borrar perfil con sus partidas del servidor (derecho de supresión). Vincular cada perfil
+- [x] **Gestión de perfiles online** (detrás de `ParentalGate`, en Ajustes › Cuenta online): añadir hijo,
+      renombrar, cambiar avatar, ver y cambiar sus clubs, borrar perfil con sus partidas del servidor (derecho de supresión). Vincular cada perfil
       local (fase 2.6) con su perfil online; un dispositivo puede tener varios perfiles vinculados y la app usa el
       del perfil activo ("¿Quién juega?").
 - [ ] `features/online`: lista de compañeros del club, retar, "Te toca", partida online (reutiliza
