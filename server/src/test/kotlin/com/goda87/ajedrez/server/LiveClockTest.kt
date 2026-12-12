@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -118,10 +119,13 @@ class LiveClockTest {
                 val turnBased = client.game(black)
                 assertEquals(GameMode.TURN to GameStatus.ACTIVE, turnBased.mode to turnBased.status)
                 assertEquals(null to null, turnBased.clocks())
-                assertNull(turnBased.daysPerMove, "no time limit: nobody loses for having left")
+                assertEquals(3, turnBased.daysPerMove, "time to come back, not for ever")
 
-                pass(1.minutes * 60)
+                pass(2.days)
                 assertEquals(HttpStatusCode.OK, client.move(black, 1, "e7e5").status, "it simply goes on")
+                pass(3.days)
+                val over = client.game(black)
+                assertEquals("0-1" to "TIMEOUT", over.result to over.reason, "Alba left it hanging")
             }
         }
     }
