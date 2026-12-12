@@ -31,6 +31,11 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.content.negotiation)
+    // End-to-end: the app's own client (libs/api-client) against this server.
+    testImplementation(projects.libs.apiClient)
+    testImplementation(projects.libs.logging)
+    testImplementation(projects.libs.parental)
+    testImplementation(projects.libs.storage)
 }
 
 sqldelight {
