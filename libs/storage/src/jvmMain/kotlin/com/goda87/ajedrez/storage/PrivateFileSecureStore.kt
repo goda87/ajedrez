@@ -10,7 +10,7 @@ import java.nio.file.attribute.PosixFilePermissions
  * keychain without native libraries.
  */
 public class PrivateFileSecureStore(file: File) : SecureStore {
-    private val store = PropertiesFileStore(file, onWrite = ::restrict)
+    private val store = PropertiesFileStore(file, createTemp = ::createPrivate)
 
     override fun getString(key: String): String? = store.getString(key)
 
@@ -18,8 +18,17 @@ public class PrivateFileSecureStore(file: File) : SecureStore {
 
     override fun remove(key: String): Unit = store.remove(key)
 
-    private fun restrict(file: File) {
-        runCatching { Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-------")) }
+    /** Owner-only from its first byte: no window where the tokens sit in a file others can read. */
+    private fun createPrivate(file: File) {
+        try {
+            Files.createFile(
+                file.toPath(),
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")),
+            )
+        } catch (_: UnsupportedOperationException) {
+            // Windows: no POSIX permissions; the user's profile folder is private already.
+            file.createNewFile()
+        }
     }
 
     public companion object {

@@ -27,6 +27,8 @@ import platform.Foundation.dataUsingEncoding
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
+import platform.Security.SecItemUpdate
+import platform.Security.errSecItemNotFound
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -41,13 +43,14 @@ import platform.Security.kSecValueData
 
 /**
  * iOS: generic passwords in the Keychain, readable only on this device once it has been unlocked after a reboot
- * (`AfterFirstUnlockThisDeviceOnly`: never in backups, never on another device).
+ * (`AfterFirstUnlockThisDeviceOnly`: never in backups, never on another device). Create it with [forThisInstall]:
+ * Keychain items outlive the app, the PIN does not.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-public class KeychainStore(private val service: String = "com.goda87.ajedrez.secure") : SecureStore {
+public class KeychainStore(private val service: String = DEFAULT_SERVICE) : SecureStore {
     override fun getString(key: String): String? = memScoped {
         val result = alloc<CFTypeRefVar>()
-        val status = query(key, kSecReturnData to kCFBooleanTrue, kSecMatchLimit to kSecMatchLimitOne) {
+        val status = withQuery(key, kSecReturnData to kCFBooleanTrue, kSecMatchLimit to kSecMatchLimitOne) {
             SecItemCopyMatching(it, result.ptr)
         }
         if (status != errSecSuccess) return null
@@ -55,42 +58,70 @@ public class KeychainStore(private val service: String = "com.goda87.ajedrez.sec
         NSString.create(data = data, encoding = NSUTF8StringEncoding)?.toString()
     }
 
+    /** Updates the item in place (or adds it); fails rather than leaving the old value gone and the new one unsaved. */
     override fun putString(key: String, value: String) {
-        remove(key)
-        val data = NSString.create(string = value).dataUsingEncoding(NSUTF8StringEncoding) ?: return
+        val data = checkNotNull(NSString.create(string = value).dataUsingEncoding(NSUTF8StringEncoding))
         val bridged = CFBridgingRetain(data)
         try {
-            query(
-                key,
-                kSecValueData to bridged,
-                kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-            ) {
-                SecItemAdd(it, null)
+            val updated = withQuery(key) { query ->
+                withDictionary(listOf(kSecValueData to bridged)) { SecItemUpdate(query, it) }
             }
+            val status = if (updated == errSecItemNotFound) {
+                withQuery(
+                    key,
+                    kSecValueData to bridged,
+                    kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+                ) { SecItemAdd(it, null) }
+            } else {
+                updated
+            }
+            check(status == errSecSuccess) { "Keychain write failed: $status" }
         } finally {
             CFRelease(bridged)
         }
     }
 
     override fun remove(key: String) {
-        query(key) { SecItemDelete(it) }
+        withQuery(key) { SecItemDelete(it) }
     }
 
-    /** Runs [block] with a query for [key]'s item plus [extra] entries; every Core Foundation object is released. */
-    private inline fun <T> query(
+    /** Removes every item of this store's service. */
+    public fun clear() {
+        val serviceRef = CFBridgingRetain(NSString.create(string = service))
+        try {
+            withDictionary(listOf(kSecClass to kSecClassGenericPassword, kSecAttrService to serviceRef)) {
+                SecItemDelete(it)
+            }
+        } finally {
+            CFRelease(serviceRef)
+        }
+    }
+
+    /** Runs [block] with a query for [key]'s item plus [extra] entries. */
+    private inline fun <T> withQuery(
         key: String,
         vararg extra: Pair<CFStringRef?, CFTypeRef?>,
         block: (CFDictionaryRef?) -> T,
     ): T {
         val serviceRef = CFBridgingRetain(NSString.create(string = service))
         val accountRef = CFBridgingRetain(NSString.create(string = key))
-        val entries =
-            listOf(
+        try {
+            val entries = listOf(
                 kSecClass to kSecClassGenericPassword,
                 kSecAttrService to serviceRef,
                 kSecAttrAccount to accountRef,
-            ) +
-                extra
+            ) + extra
+            return withDictionary(entries, block)
+        } finally {
+            CFRelease(serviceRef)
+            CFRelease(accountRef)
+        }
+    }
+
+    private inline fun <T> withDictionary(
+        entries: List<Pair<CFStringRef?, CFTypeRef?>>,
+        block: (CFDictionaryRef?) -> T,
+    ): T {
         val dictionary = CFDictionaryCreateMutable(
             null,
             entries.size.convert(),
@@ -102,8 +133,23 @@ public class KeychainStore(private val service: String = "com.goda87.ajedrez.sec
             return block(dictionary)
         } finally {
             CFRelease(dictionary)
-            CFRelease(serviceRef)
-            CFRelease(accountRef)
+        }
+    }
+
+    public companion object {
+        private const val DEFAULT_SERVICE = "com.goda87.ajedrez.secure"
+        private const val INSTALLED = "secure.installed"
+
+        /**
+         * The store for this installation of the app. Keychain items survive uninstalling the app while
+         * [installMarker] (`UserDefaults`, where the PIN lives) does not: on a reinstall the old tokens are wiped,
+         * so deleting the app cannot trade the adult's PIN for a fresh one and keep the family's sessions.
+         */
+        public fun forThisInstall(installMarker: KeyValueStore): KeychainStore = KeychainStore().also { store ->
+            if (installMarker.getString(INSTALLED) == null) {
+                store.clear()
+                installMarker.putString(INSTALLED, "true")
+            }
         }
     }
 }

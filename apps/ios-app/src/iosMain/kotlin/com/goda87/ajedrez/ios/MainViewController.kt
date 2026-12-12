@@ -17,7 +17,7 @@ private val graph: IosAppGraph by lazy {
         engineFactory = Darwin,
         isDebug = Platform.isDebugBinary,
         store = UserDefaultsStore(),
-        secureStore = KeychainStore(),
+        secureStore = KeychainStore.forThisInstall(UserDefaultsStore()),
     )
 }
 

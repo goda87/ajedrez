@@ -37,10 +37,22 @@ public class KeystoreSecureStore(context: Context) : SecureStore {
     }
 
     override fun putString(key: String, value: String): Unit = synchronized(lock) {
+        val sealed = try {
+            seal(value)
+        } catch (_: GeneralSecurityException) {
+            // The key is broken or was invalidated: start over with a new one. Whatever it encrypted is unreadable
+            // anyway; the device is linked again.
+            KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
+            prefs.edit().clear().apply()
+            seal(value)
+        }
+        prefs.edit().putString(key, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
+    }
+
+    private fun seal(value: String): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val sealed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(key, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
+        return cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
     }
 
     override fun remove(key: String): Unit = synchronized(lock) { prefs.edit().remove(key).apply() }
