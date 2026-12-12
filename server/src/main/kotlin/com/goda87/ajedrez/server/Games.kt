@@ -11,6 +11,7 @@ import io.ktor.http.HttpStatusCode
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import migrations.Game_card
 
@@ -38,10 +39,16 @@ object Reactions {
  * the moves stored so far, and the game ends here — mate, draw rules, resignation, agreement, time per move.
  * Only its two players can load or act on a game; to anyone else it does not exist (404).
  */
-class Games(private val database: ServerDatabase, private val clock: Clock, private val hub: EventHub) {
+class Games(
+    private val database: ServerDatabase,
+    private val clock: Clock,
+    private val hub: EventHub,
+    private val presence: Presence,
+) {
     /** Within the caller's transaction (accepting a challenge). */
     internal fun create(white: String, black: String, mode: GameMode, daysPerMove: Int?, now: Long): String {
         val id = UUID.randomUUID().toString()
+        val clockMs = LIVE_CLOCK.inWholeMilliseconds.takeIf { mode == GameMode.LIVE }
         database.gameQueries.insertGame(
             id,
             white,
@@ -52,19 +59,23 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
             now,
             now,
             now,
+            clockMs,
+            clockMs,
         )
         return id
     }
 
     fun list(profileId: String, status: GameStatus): List<GameView> {
         val now = clock.now().toEpochMilliseconds()
-        database.gameQueries.overdueOf(profileId, now).executeAsList().forEach(::settleOverdue)
+        database.gameQueries.dueCandidatesOf(profileId, now).executeAsList()
+            .filter { due(it, now) != null }
+            .forEach { settle(it.id) }
         return database.gameQueries.gamesOfPlayer(profileId, status.name, LIST_LIMIT).executeAsList()
             .map { row -> view(row, profileId, moves = emptyList()) }
     }
 
     fun get(gameId: String, profileId: String): GameView {
-        settleIfOverdue(gameId, profileId)
+        settleIfDue(gameId, profileId)
         return database.transactionWithResult { load(gameId, profileId).let { view(it.row, profileId, it.moves) } }
     }
 
@@ -85,13 +96,28 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
         ensure(game.chess.position.sideToMove == game.color.side) { ApiProblem.conflict(ErrorCodes.NOT_YOUR_TURN) }
         val move = Move.parseUci(uci)
         ensure(move != null && game.chess.position.isLegal(move)) { ApiProblem.invalid(ErrorCodes.ILLEGAL_MOVE) }
+        val now = clock.now().toEpochMilliseconds()
+        val left = game.row.clockOf(game.color)?.let { it - (now - game.row.turn_started_at) }
+        // The flag fell between the check before this transaction and now: the move came too late.
+        if (left != null && left <= 0) {
+            return@act finish(game, GameResult.Timeout(game.color.side.opposite), game.row.turn_started_at + left)
+        }
         val san = game.chess.position.san(move)
         val next = game.chess.play(move)
-        val now = clock.now().toEpochMilliseconds()
+        val mine = left?.let { it + INCREMENT.inWholeMilliseconds }
+        val white = if (game.color == PlayerColor.WHITE) mine else game.row.white_clock_ms
+        val black = if (game.color == PlayerColor.BLACK) mine else game.row.black_clock_ms
         database.gameQueries.insertMove(gameId, ply.toLong(), move.uci, san, now)
-        database.gameQueries.afterMove(fen = next.position.fen, now = now, mover = game.color.name, id = gameId)
-        val events = game.toBoth(ServerEvent.MovePlayed(gameId, PlayedMove(ply, move.uci, san), next.position.fen))
-        events + (next.result?.let { finish(game, it, now) }.orEmpty())
+        database.gameQueries.afterMove(
+            fen = next.position.fen,
+            now = now,
+            whiteClock = white,
+            blackClock = black,
+            mover = game.color.name,
+            id = gameId,
+        )
+        val event = ServerEvent.MovePlayed(gameId, PlayedMove(ply, move.uci, san), next.position.fen, white, black)
+        game.toBoth(event) + (next.result?.let { finish(game, it, now) }.orEmpty())
     }
 
     fun resign(gameId: String, profileId: String): GameView = act(gameId, profileId) { game ->
@@ -153,35 +179,80 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
     }
 
     /**
-     * Before acting on or showing a game: only its players get past this (404), and only an overdue game costs a
-     * write — a plain read never takes the write lock.
+     * Ends live games whose side to move ran out of clock, and turns to turn-based the ones a player left, even when
+     * nobody looks at them. Run every `ServerConfig.liveClockTick`; only a game that is due costs a write.
      */
-    private fun settleIfOverdue(gameId: String, profileId: String) {
-        val row = database.gameQueries.gameOfPlayer(gameId, profileId).executeAsOneOrNull()
-        ensure(row != null) { ApiProblem.notFound() }
-        val deadline = row.deadline
-        if (row.status == GameStatus.ACTIVE.name && deadline != null && deadline <= clock.now().toEpochMilliseconds()) {
-            settleOverdue(gameId)
-        }
+    fun sweepLive() {
+        val now = clock.now().toEpochMilliseconds()
+        database.gameQueries.liveGames().executeAsList()
+            .filter { due(it, now) != null }
+            .forEach { settle(it.id) }
     }
 
-    /** Ends a turn-based game whose side to move ran out of time, in its own transaction (checked again in it). */
-    private fun settleOverdue(gameId: String) {
+    /**
+     * Before acting on or showing a game: only its players get past this (404), and only a game that is due costs
+     * a write — a plain read never takes the write lock.
+     */
+    private fun settleIfDue(gameId: String, profileId: String) {
+        val row = database.gameQueries.gameOfPlayer(gameId, profileId).executeAsOneOrNull()
+        ensure(row != null) { ApiProblem.notFound() }
+        if (due(row, clock.now().toEpochMilliseconds()) != null) settle(gameId)
+    }
+
+    /** What has to happen to an active game by [now], if anything: whichever came first. */
+    private fun due(row: Game_card, now: Long): Due? {
+        if (row.status != GameStatus.ACTIVE.name) return null
+        val toMove = row.turn()
+        val flagAt = row.deadline ?: row.clockOf(toMove)?.let { row.turn_started_at + it }
+        val leftAt = if (row.mode == GameMode.LIVE.name) {
+            listOf(row.white_profile_id, row.black_profile_id)
+                .mapNotNull(presence::absentSince)
+                .minOrNull()
+                ?.let { maxOf(it, row.created_at) + DISCONNECT_GRACE.inWholeMilliseconds }
+        } else {
+            null
+        }
+        return listOfNotNull(flagAt?.let { Due.Flag(it, toMove) }, leftAt?.let(Due::ToTurn))
+            .filter { it.at <= now }
+            .minByOrNull { it.at }
+    }
+
+    /** Applies what [due] says, in its own transaction (checked again in it). */
+    private fun settle(gameId: String) {
         val events = database.writeTransaction {
             val row = database.gameQueries.gameById(gameId).executeAsOneOrNull()
-                ?.takeIf { it.status == GameStatus.ACTIVE.name }
-            val deadline = row?.deadline
-            if (row == null || deadline == null || deadline > clock.now().toEpochMilliseconds()) {
-                return@writeTransaction emptyList()
+            val due = row?.let { due(it, clock.now().toEpochMilliseconds()) }
+            when (due) {
+                null -> {
+                    emptyList()
+                }
+
+                is Due.Flag -> {
+                    finish(loaded(row, row.white_profile_id), GameResult.Timeout(due.side.side.opposite), due.at)
+                }
+
+                is Due.ToTurn -> {
+                    database.gameQueries.toTurnBased(now = due.at, id = gameId)
+                    val changed = ServerEvent.GameModeChanged(gameId, GameMode.TURN)
+                    listOf(row.white_profile_id to changed, row.black_profile_id to changed)
+                }
             }
-            val game = loaded(row, row.white_profile_id)
-            finish(game, GameResult.Timeout(game.chess.position.sideToMove.opposite), deadline)
         }
         hub.publish(events)
     }
 
+    private sealed interface Due {
+        val at: Long
+
+        /** [side] ran out of time (per move, or their live clock) [at]. */
+        data class Flag(override val at: Long, val side: PlayerColor) : Due
+
+        /** A player of a live game had been away for [DISCONNECT_GRACE] [at]. */
+        data class ToTurn(override val at: Long) : Due
+    }
+
     private fun act(gameId: String, profileId: String, block: (Loaded) -> List<Pair<String, ServerEvent>>): GameView {
-        settleIfOverdue(gameId, profileId)
+        settleIfDue(gameId, profileId)
         val (view, events) = database.writeTransaction {
             val events = block(load(gameId, profileId))
             val after = load(gameId, profileId)
@@ -212,7 +283,8 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
     }
 
     private fun view(row: Game_card, profileId: String, moves: List<PlayedMove>): GameView {
-        val turn = if (Position.fromFen(row.fen).sideToMove == Side.WHITE) PlayerColor.WHITE else PlayerColor.BLACK
+        val turn = row.turn()
+        val live = row.white_clock_ms != null
         val active = row.status == GameStatus.ACTIVE.name
         val yourColor = if (row.white_profile_id == profileId) PlayerColor.WHITE else PlayerColor.BLACK
         return GameView(
@@ -229,6 +301,10 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
             yourColor = yourColor,
             drawOfferedBy = row.draw_offered_by?.let(PlayerColor::valueOf),
             moveDeadline = if (active) row.deadline else null,
+            whiteClockMs = row.white_clock_ms,
+            blackClockMs = row.black_clock_ms,
+            clockStartedAt = row.turn_started_at.takeIf { live && active },
+            serverNow = clock.now().toEpochMilliseconds().takeIf { live },
             updatedAt = row.updated_at,
             yourTurn = active && turn == yourColor,
             moves = moves,
@@ -249,6 +325,13 @@ class Games(private val database: ServerDatabase, private val clock: Clock, priv
     companion object {
         const val MAX_DAYS_PER_MOVE = 7
         const val MAX_REACTIONS = 30L
+
+        /** Live games: 10 minutes each plus 5 seconds a move (docs/plans/05-online.md). */
+        val LIVE_CLOCK = 10.minutes
+        val INCREMENT = 5.seconds
+
+        /** A live game whose player has been away this long goes on turn-based. */
+        val DISCONNECT_GRACE = 2.minutes
         val REACTION_GAP = 2.seconds
         private const val LIST_LIMIT = 100L
     }
@@ -264,3 +347,9 @@ private val PlayerColor.opposite: PlayerColor get() = if (this ==
 }
 
 private val Game_card.deadline: Long? get() = days_per_move?.let { turn_started_at + it.days.inWholeMilliseconds }
+
+private fun Game_card.turn(): PlayerColor =
+    if (Position.fromFen(fen).sideToMove == Side.WHITE) PlayerColor.WHITE else PlayerColor.BLACK
+
+private fun Game_card.clockOf(color: PlayerColor): Long? =
+    if (color == PlayerColor.WHITE) white_clock_ms else black_clock_ms

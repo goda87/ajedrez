@@ -26,7 +26,10 @@ class MutableClock(var instant: Instant = Instant.fromEpochSeconds(1_800_000_000
 /** A server on an in-memory database, plus helpers to put people and clubs in it. */
 class TestServer(config: ServerConfig = ServerConfig()) {
     val clock = MutableClock()
-    val dependencies = Databases.inMemory().first.let { ServerDependencies(it, clock, config) }
+
+    // The live clock's background sweep is off: tests run it themselves (`games.sweepLive()`) on their own clock.
+    val dependencies = Databases.inMemory().first
+        .let { ServerDependencies(it, clock, config.copy(liveClockTick = null)) }
     private val db = dependencies.database
 
     /** A profile in a new account, or in the account of [familyOf] (a sibling, or their adult). */
