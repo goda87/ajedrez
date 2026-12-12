@@ -12,6 +12,7 @@ import com.goda87.ajedrez.api.NewChild
 import com.goda87.ajedrez.api.RedeemInviteRequest
 import com.goda87.ajedrez.api.RedeemInviteResponse
 import com.goda87.ajedrez.api.Role
+import com.goda87.ajedrez.api.Terms
 import io.ktor.client.call.body
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test

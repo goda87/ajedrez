@@ -43,7 +43,7 @@ class ServerDependencies(val database: ServerDatabase, val clock: Clock, val con
     val games = Games(database, clock, hub, presence)
     val challenges = Challenges(database, clock, games, hub)
     val blocks = Blocks(database, clock)
-    val profiles = Profiles(database, clock)
+    val profiles = Profiles(database, clock, tokens)
 
     /**
      * The profile's role in [clubId], or `null` when they are not in it (or it does not exist). An adult who runs

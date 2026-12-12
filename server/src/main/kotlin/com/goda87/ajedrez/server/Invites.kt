@@ -11,6 +11,7 @@ import com.goda87.ajedrez.api.RedeemInviteRequest
 import com.goda87.ajedrez.api.RedeemInviteResponse
 import com.goda87.ajedrez.api.Role
 import com.goda87.ajedrez.api.SessionGrant
+import com.goda87.ajedrez.api.Terms
 import com.goda87.ajedrez.server.db.ServerDatabase
 import java.security.SecureRandom
 import java.text.Normalizer
