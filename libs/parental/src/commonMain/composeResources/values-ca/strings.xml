@@ -3,6 +3,7 @@
     <string name="parental_title_link">Enllaç extern</string>
     <string name="parental_title_change">Canviar el PIN</string>
     <string name="parental_reason_online">Per canviar «Només fora de línia» cal el PIN d’una persona adulta.</string>
+    <string name="parental_reason_account">El compte en línia de la família és cosa d’una persona adulta: cal el seu PIN.</string>
     <string name="parental_reason_link">Aquest enllaç surt de l’app. Cal el PIN d’una persona adulta.</string>
     <string name="parental_reason_change">Escriu el PIN actual i després el nou.</string>
     <string name="parental_create">Crea un PIN o una contrasenya d’almenys 4 caràcters. Només l’ha de saber la persona adulta.</string>

@@ -15,6 +15,9 @@ public data class PlayerProfile(
     val kind: ProfileKind,
 ) {
     val draft: ProfileDraft get() = ProfileDraft(nickname, avatar, color, kind)
+
+    /** The picture as the server and the avatar catalogue name it: `knight-red`. */
+    val avatarId: String get() = "${avatar.name.lowercase()}-${color.name.lowercase()}"
 }
 
 /** A profile being created or edited. */

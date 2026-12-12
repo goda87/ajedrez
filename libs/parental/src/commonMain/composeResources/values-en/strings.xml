@@ -3,6 +3,7 @@
     <string name="parental_title_link">External link</string>
     <string name="parental_title_change">Change the PIN</string>
     <string name="parental_reason_online">Changing “Offline only” needs a grown-up’s PIN.</string>
+    <string name="parental_reason_account">The family’s online account is for grown-ups: it needs a grown-up’s PIN.</string>
     <string name="parental_reason_link">This link leaves the app. It needs a grown-up’s PIN.</string>
     <string name="parental_reason_change">Type the current PIN, then the new one.</string>
     <string name="parental_create">Create a PIN or password of at least 4 characters. Only the grown-up should know it.</string>

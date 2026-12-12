@@ -75,7 +75,7 @@ internal class SettingsViewModel(
         appName = appInfo.name,
         versionName = appInfo.versionName,
         versionCode = appInfo.versionCode,
-        links = links,
+        links = links.filter { onlineOpen || !it.requiresOnline },
         offlineOnly = !onlineOpen,
         pinSet = pinSet,
     )

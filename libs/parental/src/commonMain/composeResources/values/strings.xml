@@ -3,6 +3,7 @@
     <string name="parental_title_link">Enlace externo</string>
     <string name="parental_title_change">Cambiar el PIN</string>
     <string name="parental_reason_online">Para cambiar «Solo offline» hace falta el PIN de una persona adulta.</string>
+    <string name="parental_reason_account">La cuenta online de la familia es cosa de una persona adulta: hace falta su PIN.</string>
     <string name="parental_reason_link">Este enlace sale de la app. Hace falta el PIN de una persona adulta.</string>
     <string name="parental_reason_change">Escribe el PIN actual y después el nuevo.</string>
     <string name="parental_create">Crea un PIN o contraseña de al menos 4 caracteres. Solo lo debe saber la persona adulta.</string>
