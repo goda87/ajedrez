@@ -66,6 +66,7 @@ class GamesTest {
                 assertEquals(ApiError(ErrorCodes.ILLEGAL_MOVE), client.move(white, 0, "zz").body())
                 assertEquals(ApiError(ErrorCodes.NOT_YOUR_TURN), client.move(black, 0, "e7e5").body())
                 assertEquals(ApiError(ErrorCodes.PLY_CONFLICT), client.move(white, 3, "e2e4").body())
+                assertEquals(HttpStatusCode.BadRequest, client.move(white, -1, "e2e4").status, "not a 500")
 
                 assertEquals(HttpStatusCode.OK, client.move(white, 0, "e2e4").status)
                 val retry = client.move(white, 0, "e2e4")
@@ -87,6 +88,19 @@ class GamesTest {
             val move = client.postAs("/v1/games/${t.gameId}/moves", MoveRequest(0, "e2e4"), t.server.token(t.bruno))
             assertEquals(HttpStatusCode.NotFound, move.status)
             assertEquals(emptyList(), client.getAs("/v1/games", t.server.token(t.bruno)).body<List<GameView>>())
+        }
+    }
+
+    @Test
+    fun anOutsiderLookingAtAnOverdueGameChangesNothing() {
+        val t = Table(daysPerMove = 1)
+        t.server.run { client ->
+            t.server.clock.instant += 2.days
+            assertEquals(HttpStatusCode.NotFound, client.getAs("/v1/games/${t.gameId}", t.server.token(t.bruno)).status)
+            val row = t.server.dependencies.database.gameQueries.gameById(t.gameId).executeAsOne()
+            assertEquals(GameStatus.ACTIVE.name, row.status, "settled only for its players")
+            val lost = client.getAs("/v1/games/${t.gameId}", t.black).body<GameView>()
+            assertEquals("0-1" to "TIMEOUT", lost.result to lost.reason, "white never moved")
         }
     }
 

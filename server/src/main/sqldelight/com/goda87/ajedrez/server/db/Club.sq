@@ -10,6 +10,9 @@ SELECT role FROM club_member WHERE club_id = :clubId AND profile_id = :profileId
 clubExists:
 SELECT id FROM club WHERE id = ?;
 
+removeMember:
+DELETE FROM club_member WHERE club_id = :clubId AND profile_id = :profileId;
+
 insertMemberIfAbsent:
 INSERT OR IGNORE INTO club_member(club_id, profile_id, role, joined_at) VALUES (?, ?, ?, ?);
 

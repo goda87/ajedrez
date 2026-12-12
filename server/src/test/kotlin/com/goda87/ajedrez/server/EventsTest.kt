@@ -133,6 +133,19 @@ class EventsTest {
     }
 
     @Test
+    fun aTicketDoesNotOutliveItsSession() {
+        val p = Pair2()
+        p.server.run { client ->
+            val ticket = client.postAs("/v1/events/ticket", Unit, p.albaToken).body<EventTicket>().ticket
+            client.deleteAs("/v1/me/session", p.albaToken)
+            createClient { install(WebSockets) }.webSocket("/v1/events?ticket=$ticket") {
+                assertEquals(null, incoming.receiveCatching().getOrNull(), "not even `ready`: signed out since")
+                assertEquals(CloseReason.Codes.VIOLATED_POLICY.code, closeReason.await()?.code)
+            }
+        }
+    }
+
+    @Test
     fun revokingTheDeviceClosesItsStream() {
         val p = Pair2()
         p.server.run { client ->

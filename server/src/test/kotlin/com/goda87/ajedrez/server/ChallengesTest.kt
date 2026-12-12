@@ -112,6 +112,18 @@ class ChallengesTest {
     }
 
     @Test
+    fun leavingTheClubTakesPendingChallengesAlong() {
+        val w = World()
+        w.server.run { client ->
+            client.postAs("/v1/challenges", ChallengeRequest(w.carla), w.token(w.alba))
+            w.server.dependencies.database.clubQueries.removeMember(w.classA, w.carla)
+            assertEquals(emptyList(), client.getAs("/v1/challenges", w.token(w.alba)).body<List<ChallengeView>>())
+            assertEquals(emptyList(), client.getAs("/v1/challenges", w.token(w.carla)).body<List<ChallengeView>>())
+            assertEquals(0, w.server.dependencies.database.challengeQueries.countPendingFrom(w.alba, 0).executeAsOne())
+        }
+    }
+
+    @Test
     fun oneChallengeAtATimeBetweenTwoAndTenPendingAtMost() {
         val w = World()
         w.server.run { client ->
