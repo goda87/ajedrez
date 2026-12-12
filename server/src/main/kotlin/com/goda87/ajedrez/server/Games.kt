@@ -1,5 +1,13 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ErrorCodes
+import com.goda87.ajedrez.api.GameMode
+import com.goda87.ajedrez.api.GameStatus
+import com.goda87.ajedrez.api.GameView
+import com.goda87.ajedrez.api.PlayedMove
+import com.goda87.ajedrez.api.PlayerColor
+import com.goda87.ajedrez.api.ProfileCard
+import com.goda87.ajedrez.api.ServerEvent
 import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.GameResult
 import com.goda87.ajedrez.chess.Move

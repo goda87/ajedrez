@@ -1,5 +1,7 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ApiError
+import com.goda87.ajedrez.api.ErrorCodes
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -12,45 +14,6 @@ import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
-
-/** Every error body: a stable code for the app, never a message or a stack trace. */
-@Serializable
-data class ApiError(val error: String)
-
-object ErrorCodes {
-    const val BAD_REQUEST = "bad_request"
-    const val UNAUTHORIZED = "unauthorized"
-    const val FORBIDDEN = "forbidden"
-    const val NOT_FOUND = "not_found"
-    const val TOO_MANY_REQUESTS = "too_many_requests"
-    const val INTERNAL = "internal"
-
-    /** An invitation that does not exist, expired, was revoked or ran out of uses: the app cannot tell which. */
-    const val INVITE_INVALID = "invite_invalid"
-
-    /** A link code that does not exist, expired or was already used. */
-    const val LINK_CODE_INVALID = "link_code_invalid"
-    const val TERMS_NOT_ACCEPTED = "terms_not_accepted"
-    const val NO_CHILDREN = "no_children"
-    const val TOO_MANY_CHILDREN = "too_many_children"
-    const val UNKNOWN_PROFILE = "unknown_profile"
-    const val NICKNAME_LENGTH = "nickname_length"
-    const val NICKNAME_CHARACTERS = "nickname_characters"
-    const val NICKNAME_DIGITS = "nickname_digits"
-    const val NICKNAME_BLOCKED = "nickname_blocked"
-    const val NICKNAME_TAKEN = "nickname_taken"
-    const val AVATAR_INVALID = "avatar_invalid"
-    const val CHALLENGE_EXISTS = "challenge_exists"
-    const val TOO_MANY_CHALLENGES = "too_many_challenges"
-    const val ILLEGAL_MOVE = "illegal_move"
-    const val NOT_YOUR_TURN = "not_your_turn"
-
-    /** The ply sent is not the next one, or a different move was already played at it. */
-    const val PLY_CONFLICT = "ply_conflict"
-    const val GAME_OVER = "game_over"
-    const val NO_DRAW_OFFER = "no_draw_offer"
-    const val UNKNOWN_REACTION = "unknown_reaction"
-}
 
 /** Refuses with [problem] unless [condition] holds: validation that reads as a list of rules. */
 @OptIn(ExperimentalContracts::class)

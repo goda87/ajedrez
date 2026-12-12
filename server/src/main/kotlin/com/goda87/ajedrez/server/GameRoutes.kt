@@ -1,5 +1,13 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.BlockRequest
+import com.goda87.ajedrez.api.ChallengeRequest
+import com.goda87.ajedrez.api.ErrorCodes
+import com.goda87.ajedrez.api.GameStatus
+import com.goda87.ajedrez.api.MoveRequest
+import com.goda87.ajedrez.api.ReactionRequest
+import com.goda87.ajedrez.api.Role
+import com.goda87.ajedrez.api.ServerEvent
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond

@@ -1,5 +1,9 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.ClubRole
+import com.goda87.ajedrez.api.NewChild
+import com.goda87.ajedrez.api.RedeemInviteRequest
+import com.goda87.ajedrez.api.Role
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

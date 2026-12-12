@@ -7,7 +7,11 @@ import java.util.Properties
  * Desktop: a `.properties` file, rewritten atomically on every change. `java.util.prefs` is avoided because it
  * caps values at 8 KB, too little for a saved game list.
  */
-public class PropertiesFileStore(private val file: File) : KeyValueStore {
+public class PropertiesFileStore(
+    private val file: File,
+    /** Runs on the temporary file before it replaces [file] (e.g. to restrict its permissions). */
+    private val onWrite: (File) -> Unit = {},
+) : KeyValueStore {
     private val lock = Any()
     private val properties = Properties().apply {
         if (file.isFile) file.inputStream().use(::load)
@@ -24,6 +28,7 @@ public class PropertiesFileStore(private val file: File) : KeyValueStore {
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.outputStream().use { properties.store(it, null) }
+        onWrite(tmp)
         if (!tmp.renameTo(file)) {
             file.delete()
             tmp.renameTo(file)

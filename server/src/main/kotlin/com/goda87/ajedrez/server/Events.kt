@@ -1,5 +1,7 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.EventTicket
+import com.goda87.ajedrez.api.ServerEvent
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap

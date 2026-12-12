@@ -15,6 +15,7 @@ import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
@@ -67,7 +68,9 @@ private fun HttpClientConfig<*>.configure(config: NetworkConfig, logger: Logger,
     }
 
     install(Logging) {
-        level = if (logBodies) LogLevel.BODY else LogLevel.INFO
+        // Never bodies: the backend's responses carry session tokens. Headers are fine once Authorization is hidden.
+        level = if (logBodies) LogLevel.HEADERS else LogLevel.INFO
+        sanitizeHeader { header -> header == HttpHeaders.Authorization }
         this.logger = object : io.ktor.client.plugins.logging.Logger {
             override fun log(message: String) = logger.debug(tag = "Http", message = message)
         }

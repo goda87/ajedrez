@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.api.createClientPlugin
+import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -29,7 +30,10 @@ internal fun onlineGatePlugin(gate: OnlineAccessGate) = createClientPlugin("Onli
 @Inject
 @SingleIn(AppScope::class)
 public class ApiClient(client: HttpClient, private val gate: OnlineAccessGate) {
-    public val http: HttpClient = client.config { install(onlineGatePlugin(gate)) }
+    public val http: HttpClient = client.config {
+        install(onlineGatePlugin(gate))
+        install(WebSockets) { pingIntervalMillis = PING_INTERVAL_MS }
+    }
 
     /**
      * Runs [block] while the gate stays open and cancels it the moment an adult closes it (or resets the PIN),
@@ -49,5 +53,10 @@ public class ApiClient(client: HttpClient, private val gate: OnlineAccessGate) {
                 watcher.cancel()
             }
         }
+    }
+
+    private companion object {
+        /** Under the server's own ping period, so idle proxies keep the event stream open. */
+        const val PING_INTERVAL_MS = 20_000L
     }
 }

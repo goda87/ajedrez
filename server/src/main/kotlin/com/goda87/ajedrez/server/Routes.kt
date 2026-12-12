@@ -1,5 +1,7 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.MeResponse
+import com.goda87.ajedrez.api.Role
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
 import io.ktor.server.response.respond
@@ -15,10 +17,6 @@ internal object Paths {
 
 @Serializable
 data class Health(val status: String)
-
-/** The signed-in profile, as the app shows it. Moves to libs/api-contract with the client (plan 5.4). */
-@Serializable
-data class MeResponse(val profileId: String, val nickname: String, val avatarId: String, val role: Role)
 
 /** For the Docker healthcheck and uptime alerts: up only if the database answers. */
 internal fun Route.healthRoutes(dependencies: ServerDependencies) {

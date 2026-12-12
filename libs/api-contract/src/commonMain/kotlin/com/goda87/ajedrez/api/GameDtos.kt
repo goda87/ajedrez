@@ -1,22 +1,21 @@
-package com.goda87.ajedrez.server
+package com.goda87.ajedrez.api
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-// Challenges, games, blocks, reactions and events (plan 5.3). They move to libs/api-contract with the client
-// (plan 5.4).
+// Challenges, games, blocks, reactions and events (plan 5.3).
 
-/** Turn-based by default: children play a move now and then. Live: both are watching (no clock yet). */
-enum class GameMode { TURN, LIVE }
+/** Turn-based by default: children play a move now and then. Live: both are watching, with a clock (10+5). */
+public enum class GameMode { TURN, LIVE }
 
-enum class PlayerColor { WHITE, BLACK }
+public enum class PlayerColor { WHITE, BLACK }
 
-enum class ColorChoice { WHITE, BLACK, RANDOM }
+public enum class ColorChoice { WHITE, BLACK, RANDOM }
 
-enum class GameStatus { ACTIVE, FINISHED }
+public enum class GameStatus { ACTIVE, FINISHED }
 
 @Serializable
-data class ChallengeRequest(
+public data class ChallengeRequest(
     val toProfileId: String,
     val mode: GameMode = GameMode.TURN,
     val color: ColorChoice = ColorChoice.RANDOM,
@@ -25,7 +24,7 @@ data class ChallengeRequest(
 )
 
 @Serializable
-data class ChallengeView(
+public data class ChallengeView(
     val id: String,
     val from: ProfileCard,
     val to: ProfileCard,
@@ -37,10 +36,10 @@ data class ChallengeView(
 )
 
 @Serializable
-data class PlayedMove(val ply: Int, val uci: String, val san: String)
+public data class PlayedMove(val ply: Int, val uci: String, val san: String)
 
 @Serializable
-data class GameView(
+public data class GameView(
     val id: String,
     val white: ProfileCard,
     val black: ProfileCard,
@@ -72,44 +71,44 @@ data class GameView(
 )
 
 @Serializable
-data class MoveRequest(val ply: Int, val uci: String)
+public data class MoveRequest(val ply: Int, val uci: String)
 
 @Serializable
-data class ReactionRequest(val reactionId: String)
+public data class ReactionRequest(val reactionId: String)
 
 @Serializable
-data class BlockRequest(val profileId: String)
+public data class BlockRequest(val profileId: String)
 
 @Serializable
-data class EventTicket(val ticket: String, val expiresAt: Long)
+public data class EventTicket(val ticket: String, val expiresAt: Long)
 
 /** What the event stream sends (`WS /v1/events`), as JSON with a `type`. */
 @Serializable
-sealed interface ServerEvent {
+public sealed interface ServerEvent {
     /** Subscribed: anything that happened before this is in the REST state, so the app reloads it now. */
     @Serializable
     @SerialName("ready")
-    data object Ready : ServerEvent
+    public data object Ready : ServerEvent
 
     @Serializable
     @SerialName("challenge_received")
-    data class ChallengeReceived(val challenge: ChallengeView) : ServerEvent
+    public data class ChallengeReceived(val challenge: ChallengeView) : ServerEvent
 
     @Serializable
     @SerialName("challenge_accepted")
-    data class ChallengeAccepted(val challengeId: String, val gameId: String) : ServerEvent
+    public data class ChallengeAccepted(val challengeId: String, val gameId: String) : ServerEvent
 
     @Serializable
     @SerialName("challenge_declined")
-    data class ChallengeDeclined(val challengeId: String) : ServerEvent
+    public data class ChallengeDeclined(val challengeId: String) : ServerEvent
 
     @Serializable
     @SerialName("challenge_cancelled")
-    data class ChallengeCancelled(val challengeId: String) : ServerEvent
+    public data class ChallengeCancelled(val challengeId: String) : ServerEvent
 
     @Serializable
     @SerialName("move_played")
-    data class MovePlayed(
+    public data class MovePlayed(
         val gameId: String,
         val move: PlayedMove,
         val fen: String,
@@ -120,22 +119,22 @@ sealed interface ServerEvent {
 
     @Serializable
     @SerialName("draw_offered")
-    data class DrawOffered(val gameId: String, val by: PlayerColor) : ServerEvent
+    public data class DrawOffered(val gameId: String, val by: PlayerColor) : ServerEvent
 
     @Serializable
     @SerialName("draw_declined")
-    data class DrawDeclined(val gameId: String) : ServerEvent
+    public data class DrawDeclined(val gameId: String) : ServerEvent
 
     @Serializable
     @SerialName("game_finished")
-    data class GameFinished(val gameId: String, val result: String, val reason: String) : ServerEvent
+    public data class GameFinished(val gameId: String, val result: String, val reason: String) : ServerEvent
 
     /** A live game went on turn-based because a player was away too long. */
     @Serializable
     @SerialName("game_mode_changed")
-    data class GameModeChanged(val gameId: String, val mode: GameMode) : ServerEvent
+    public data class GameModeChanged(val gameId: String, val mode: GameMode) : ServerEvent
 
     @Serializable
     @SerialName("reaction")
-    data class Reaction(val gameId: String, val from: PlayerColor, val reactionId: String) : ServerEvent
+    public data class Reaction(val gameId: String, val from: PlayerColor, val reactionId: String) : ServerEvent
 }

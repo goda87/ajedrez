@@ -1,5 +1,17 @@
 package com.goda87.ajedrez.server
 
+import com.goda87.ajedrez.api.BlockRequest
+import com.goda87.ajedrez.api.ChallengeRequest
+import com.goda87.ajedrez.api.ChallengeView
+import com.goda87.ajedrez.api.ColorChoice
+import com.goda87.ajedrez.api.EventTicket
+import com.goda87.ajedrez.api.GameView
+import com.goda87.ajedrez.api.MoveRequest
+import com.goda87.ajedrez.api.PlayedMove
+import com.goda87.ajedrez.api.PlayerColor
+import com.goda87.ajedrez.api.ReactionRequest
+import com.goda87.ajedrez.api.Role
+import com.goda87.ajedrez.api.ServerEvent
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
