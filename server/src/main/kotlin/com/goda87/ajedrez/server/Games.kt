@@ -232,7 +232,7 @@ class Games(
                 }
 
                 is Due.ToTurn -> {
-                    database.gameQueries.toTurnBased(now = due.at, id = gameId)
+                    database.gameQueries.toTurnBased(daysPerMove = FALLBACK_DAYS_PER_MOVE, now = due.at, id = gameId)
                     val changed = ServerEvent.GameModeChanged(gameId, GameMode.TURN)
                     listOf(row.white_profile_id to changed, row.black_profile_id to changed)
                 }
@@ -332,6 +332,12 @@ class Games(
 
         /** A live game whose player has been away this long goes on turn-based. */
         val DISCONNECT_GRACE = 2.minutes
+
+        /**
+         * Days per move once a live game went turn-based: enough that a dropped connection never loses a game,
+         * short enough that whoever is losing cannot leave it hanging for ever (owner's decision, 2026-12-12).
+         */
+        const val FALLBACK_DAYS_PER_MOVE = 3L
         val REACTION_GAP = 2.seconds
         private const val LIST_LIMIT = 100L
     }

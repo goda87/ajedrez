@@ -28,9 +28,9 @@ WHERE (white_profile_id = :profileId OR black_profile_id = :profileId)
 liveGames:
 SELECT * FROM game_card WHERE status = 'ACTIVE' AND mode = 'LIVE';
 
--- A live game whose player went away goes on turn-based, without a time limit.
+-- A live game whose player went away goes on turn-based, with :daysPerMove per move.
 toTurnBased:
-UPDATE game SET mode = 'TURN', days_per_move = NULL, white_clock_ms = NULL, black_clock_ms = NULL,
+UPDATE game SET mode = 'TURN', days_per_move = :daysPerMove, white_clock_ms = NULL, black_clock_ms = NULL,
     turn_started_at = :now, updated_at = :now
 WHERE id = :id AND status = 'ACTIVE' AND mode = 'LIVE';
 

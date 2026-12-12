@@ -117,7 +117,7 @@ Toda respuesta que lista perfiles se filtra por **clubs compartidos** en la cons
 - [x] Reacciones predefinidas (lista cerrada, limitadas por tiempo y por partida).
 - [x] Bloquear (servidor): silencioso, cancela retos pendientes, `mayPlay` lo tiene en cuenta. Reportar queda en
       5.4 con su pantalla.
-- [x] Reloj en vivo (10+5) y paso a "por turnos" (sin límite de tiempo) si alguien se desconecta > 2 min.
+- [x] Reloj en vivo (10+5) y paso a "por turnos" (3 días por jugada) si alguien se desconecta > 2 min.
 
 ### 5.4 Cliente
 - [ ] `libs/api-contract`, `libs/api-client`; `APP_API_BASE_URL` en `gradle.properties` por entorno.

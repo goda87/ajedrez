@@ -54,7 +54,7 @@ paste a real one into this public repo.
 | WS | `/v1/events?ticket=…` | with a ticket (30 s, one use) |
 
 Live games run a clock of 10 minutes plus 5 seconds a move (`whiteClockMs`, `blackClockMs` and `clockStartedAt`
-in the game). A player away from the event stream for 2 minutes turns the game turn-based, with no time limit
+in the game). A player away from the event stream for 2 minutes turns the game turn-based, with 3 days per move
 (`game_mode_changed`).
 
 Errors are `{"error": "<code>"}` (`ErrorCodes` in `Errors.kt`); validation problems are 422.

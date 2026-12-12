@@ -20,8 +20,9 @@ go on turn-based when a player is away for more than 2 minutes. Migration `4.sqm
 - **Presence is the event stream, in memory.** A player counts as away while none of their devices has
   `/v1/events` open. After a restart everyone counts as away since the start; apps reconnect well within the grace.
   Being away also covers the side not to move: the plan says "si alguien se desconecta".
-- **Falling back to turn-based removes every time limit** (`days_per_move` NULL, clocks NULL): a child whose
-  connection dropped must not lose a game for it.
+- **Falling back to turn-based gives 3 days per move** (`Games.FALLBACK_DAYS_PER_MOVE`, clocks NULL): a child
+  whose connection dropped does not lose for it, and whoever is losing cannot escape the clock by closing the app
+  and leaving the game hanging (owner's decision).
 - **Flag and absence: whichever came first counts.** The side to move whose clock runs out before their 2 minutes
   of absence are up loses on time.
 - **Tests turn the sweep off** (`TestServer` sets `liveClockTick = null`) and call `games.sweepLive()` on their own
