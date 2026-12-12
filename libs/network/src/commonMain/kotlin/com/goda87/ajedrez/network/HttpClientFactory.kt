@@ -70,9 +70,9 @@ private fun HttpClientConfig<*>.configure(config: NetworkConfig, logger: Logger,
     install(Logging) {
         // Never bodies: the backend's responses carry session tokens. Headers are fine once Authorization is hidden.
         level = if (logBodies) LogLevel.HEADERS else LogLevel.INFO
-        sanitizeHeader { header -> header == HttpHeaders.Authorization }
+        sanitizeHeader { header -> header.equals(HttpHeaders.Authorization, ignoreCase = true) }
         this.logger = object : io.ktor.client.plugins.logging.Logger {
-            override fun log(message: String) = logger.debug(tag = "Http", message = message)
+            override fun log(message: String) = logger.debug(tag = "Http", message = redactTickets(message))
         }
     }
 
@@ -82,8 +82,14 @@ private fun HttpClientConfig<*>.configure(config: NetworkConfig, logger: Logger,
             throw HttpError(
                 code = response.status.value,
                 body = response.bodyAsText(),
-                endpoint = "${request.method.value} ${request.url}",
+                // The path only: query strings can carry one-use tickets.
+                endpoint = "${request.method.value} ${request.url.encodedPath}",
             )
         }
     }
 }
+
+/** Event-stream tickets travel in a query string (`?ticket=…`): logs keep the URL, never the ticket. */
+internal fun redactTickets(message: String): String = TICKET.replace(message, "ticket=***")
+
+private val TICKET = Regex("ticket=[^&\\s]+")

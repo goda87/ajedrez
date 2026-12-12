@@ -24,6 +24,15 @@ one API class per area (`AccountApi`, `FamilyAdminApi`, `ChallengesApi`, `GamesA
 - **The event stream reconnects by itself**: 1 s doubling to 30 s, ±20 % jitter, reset once a connection reaches
   `ready`. A 401 ends it with `OnlineSignal.SessionEnded`; closing the online gate ends it quietly. Unknown event
   types are skipped, so an older app keeps working against a newer server.
-- **HTTP logging never prints bodies** (they carry tokens) and hides `Authorization`.
+- **iOS wipes the Keychain store on a fresh install** (`KeychainStore.forThisInstall`): Keychain items outlive the
+  app and the PIN does not, so reinstalling must not keep the family's sessions behind a new PIN.
+- **Secure stores never half-write**: the Keychain updates in place and fails loudly; the desktop file is
+  owner-only from its creation and replaced atomically; a broken Android Keystore key is replaced.
+- **A PIN reset forgets the sessions from `libs/api-client` itself** (`ForgetSessionsOnParentalReset`), whatever
+  screens exist.
+- **The event stream lives inside the online gate**, waits included: closing the gate ends it at once. A 1008 close
+  (session revoked) ends it like a 401.
+- **HTTP logging never prints bodies** (they carry tokens), hides `Authorization` in any case, and masks
+  `ticket=` in URLs; error messages keep the path only.
 - **`APP_API_BASE_URL` defaults to a local server.** Real environments pass it with `-P` or
   `~/.gradle/gradle.properties`, never in the repo. Debug Android builds may use plain HTTP to localhost only.

@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.apiclient
 
+import com.goda87.ajedrez.api.ErrorCodes
 import com.goda87.ajedrez.api.ServerEvent
 import com.goda87.ajedrez.logging.Logger
 import com.goda87.ajedrez.network.AppJson
@@ -9,6 +10,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.http.encodeURLParameter
+import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlin.coroutines.cancellation.CancellationException
@@ -44,13 +46,29 @@ public class OnlineEvents(
     private val config: NetworkConfig,
     private val logger: Logger,
 ) {
-    public fun events(token: String): Flow<OnlineSignal> = reconnecting(Backoff(), logger) { onEvent ->
+    /**
+     * The whole loop — ticket requests, sockets and the waits between them — runs inside [ApiClient.whileOnline]:
+     * closing the online gate stops it at once, even mid-wait, and the flow completes.
+     */
+    public fun events(token: String): Flow<OnlineSignal> = channelFlow {
+        try {
+            client.whileOnline {
+                reconnecting(Backoff(), logger) { onEvent -> connect(token, onEvent) }.collect { send(it) }
+            }
+        } catch (_: OnlineDisabledException) {
+            // The adult closed the gate: the stream simply ends.
+        }
+    }
+
+    private suspend fun connect(token: String, onEvent: suspend (ServerEvent) -> Unit) {
         val ticket = api.eventTicket(token)
-        client.whileOnline {
-            client.http.webSocket(eventsUrl(config.baseUrl, ticket.ticket)) {
-                for (frame in incoming) {
-                    decodeEvent(frame)?.let { onEvent(it) }
-                }
+        client.http.webSocket(eventsUrl(config.baseUrl, ticket.ticket)) {
+            for (frame in incoming) {
+                decodeEvent(frame)?.let { onEvent(it) }
+            }
+            // The server closes with 1008 when the session is revoked: that is the end, not a dropped line.
+            if (closeReason.await()?.code == CloseReason.Codes.VIOLATED_POLICY.code) {
+                throw ApiException(UNAUTHORIZED, ErrorCodes.UNAUTHORIZED)
             }
         }
     }
@@ -131,3 +149,4 @@ internal fun reconnecting(
 }
 
 private const val TAG = "OnlineEvents"
+private const val UNAUTHORIZED = 401
