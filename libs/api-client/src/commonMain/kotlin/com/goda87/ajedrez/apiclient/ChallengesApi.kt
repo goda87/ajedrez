@@ -5,6 +5,7 @@ import com.goda87.ajedrez.api.ChallengeRequest
 import com.goda87.ajedrez.api.ChallengeView
 import com.goda87.ajedrez.api.GameView
 import com.goda87.ajedrez.api.ProfileCard
+import com.goda87.ajedrez.api.ReportRequest
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -45,4 +46,8 @@ public class ChallengesApi(private val client: ApiClient) {
 
     public suspend fun unblock(token: String, profileId: String): Unit =
         client.deleteAs(token, "v1/blocks/${profileId.encodeURLPathPart()}")
+
+    /** Flags a profile the caller can see, with one of `ReportReasons`; [gameId] gives context. */
+    public suspend fun report(token: String, profileId: String, reason: String, gameId: String? = null): Unit =
+        client.postAs(token, "v1/reports", ReportRequest(profileId, reason, gameId))
 }

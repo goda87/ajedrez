@@ -43,6 +43,7 @@ class ServerDependencies(val database: ServerDatabase, val clock: Clock, val con
     val games = Games(database, clock, hub, presence)
     val challenges = Challenges(database, clock, games, hub)
     val blocks = Blocks(database, clock)
+    val profiles = Profiles(database, clock)
 
     /**
      * The profile's role in [clubId], or `null` when they are not in it (or it does not exist). An adult who runs
@@ -83,6 +84,7 @@ fun Application.module(dependencies: ServerDependencies) {
         allowHeader(HttpHeaders.Authorization)
         allowHeader(HttpHeaders.ContentType)
         allowMethod(HttpMethod.Delete)
+        allowMethod(HttpMethod.Patch)
     }
     install(RateLimit) {
         global {
@@ -109,6 +111,7 @@ fun Application.module(dependencies: ServerDependencies) {
         challengeRoutes(dependencies)
         gameRoutes(dependencies)
         eventRoutes(dependencies)
+        profileRoutes(dependencies)
     }
     config.liveClockTick?.let { tick -> launchLiveClock(dependencies, tick) }
 }

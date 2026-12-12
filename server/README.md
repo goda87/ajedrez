@@ -23,6 +23,8 @@ The same binary, with arguments, works on the database instead of serving it (no
 ./gradlew :server:run --args="invite list <clubId>"
 ./gradlew :server:run --args="invite revoke <inviteId>"
 ./gradlew :server:run --args="club list"
+./gradlew :server:run --args="report list"                         # open reports, oldest first
+./gradlew :server:run --args="report resolve <reportId>"
 
 docker exec ajedrez /app/bin/server invite create <clubId>           # in the container
 ```
@@ -50,6 +52,11 @@ paste a real one into this public repo.
 | GET | `/v1/games?status=active\|finished` · `/v1/games/{id}` | the game's players |
 | POST | `/v1/games/{id}/moves` (`{ply, uci}`, idempotent per ply) · `/resign` · `/draw-offer` · `/draw-decline` · `/reactions` | the game's players |
 | POST · GET · DELETE | `/v1/blocks` · `/v1/blocks/{profileId}` | child |
+| POST · DELETE | `/v1/family/children` · `/v1/family` (erases the whole family) | adult |
+| PATCH | `/v1/profiles/{id}` (`{nickname?, avatarId?}`) | the child's adult; a club admin renames only |
+| DELETE | `/v1/profiles/{id}` (erases the child and everything about them) | the child's adult |
+| POST · DELETE | `/v1/clubs/{clubId}/members` · `/v1/clubs/{clubId}/members/{profileId}` | the child's adult (a club the family is in) · or the club's admin |
+| POST | `/v1/reports` (`{profileId, reason, gameId?}`, closed reasons, 10 a day) | anyone, about a profile they can see |
 | POST | `/v1/events/ticket` | signed in |
 | WS | `/v1/events?ticket=…` | with a ticket (30 s, one use) |
 
@@ -78,7 +85,8 @@ Errors are `{"error": "<code>"}` (`ErrorCodes` in `Errors.kt`); validation probl
 | `Invites.kt` / `DeviceLinks.kt` | Invitations (create, redeem with consent) and 6-digit device link codes |
 | `Policies.kt` | Nickname filter (`resources/blocked-nicknames.txt`), avatar catalogue, terms version, platforms |
 | `AccountRoutes.kt` | Routes for invitations, clubs, family and devices |
-| `AdminCli.kt` | `server club …` / `server invite …` |
+| `AdminCli.kt` | `server club …` / `server invite …` / `server report …` |
+| `Profiles.kt` / `ProfileRoutes.kt` | Managing the family's profiles (add, rename, avatar, clubs, erase) and reports |
 | `Challenges.kt` / `Games.kt` | Challenges and blocks; games refereed with libs/chess, draws, resignation, time per move, reactions |
 | `Events.kt` / `GameRoutes.kt` | In-memory event hub and WebSocket tickets; challenge, game, block and event routes |
 | `Errors.kt` / `Logging.kt` | JSON error codes, no internals; one log line per request, no IPs, typed codes masked |
