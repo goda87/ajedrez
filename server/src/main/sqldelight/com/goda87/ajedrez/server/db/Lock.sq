@@ -1,0 +1,3 @@
+-- Writes nothing, but takes the write lock: the first statement of writeTransaction (Databases.kt).
+takeWriteLock:
+UPDATE account SET created_at = created_at WHERE 0;

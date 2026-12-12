@@ -16,6 +16,12 @@ SELECT id, nickname, avatar_id, role FROM profile
 WHERE account_id = ? AND deleted_at IS NULL
 ORDER BY CASE role WHEN 'CHILD' THEN 1 ELSE 0 END, created_at, rowid;
 
+-- The family as a child sees it, and the nicknames siblings must not repeat.
+childrenOfAccount:
+SELECT id, nickname, avatar_id FROM profile
+WHERE account_id = ? AND role = 'CHILD' AND deleted_at IS NULL
+ORDER BY created_at, rowid;
+
 childOfAccount:
 SELECT id FROM profile WHERE id = :profileId AND account_id = :accountId AND role = 'CHILD' AND deleted_at IS NULL;
 

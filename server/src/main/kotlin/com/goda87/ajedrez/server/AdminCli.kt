@@ -48,10 +48,10 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
 
     private fun createInvite(args: List<String>): Int {
         val clubId = args.firstOrNull()
-        val options = args.drop(1).chunked(2).associate { it.first() to it.getOrNull(1) }
+        val options = parseOptions(args.drop(1))
         val club = clubId?.let { database.clubQueries.clubName(it).executeAsOneOrNull() }
         return when {
-            clubId == null || options.keys.any { it !in setOf("--uses", "--days") } -> {
+            clubId == null || options == null -> {
                 usage()
             }
 
@@ -60,8 +60,8 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
             }
 
             else -> {
-                val uses = options["--uses"]?.toIntOrNull() ?: Invites.DEFAULT_USES
-                val days = options["--days"]?.toIntOrNull() ?: Invites.DEFAULT_DAYS
+                val uses = options["--uses"] ?: Invites.DEFAULT_USES
+                val days = options["--days"] ?: Invites.DEFAULT_DAYS
                 val invite = invites.create(clubId, createdBy = null, maxUses = uses, validForDays = days)
                 out("Invitation to \"$club\": ${invite.code}")
                 out("  $uses uses, until ${Instant.fromEpochMilliseconds(invite.expiresAt)} (id ${invite.id})")
@@ -69,6 +69,18 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
                 0
             }
         }
+    }
+
+    /**
+     * `--uses N --days N`, or `null` when anything is off: a typo must not quietly mint a 30-use, 14-day
+     * invitation.
+     */
+    private fun parseOptions(tokens: List<String>): Map<String, Int>? {
+        if (tokens.size % 2 != 0) return null
+        val pairs = tokens.chunked(2).map { (name, value) -> name to value.toIntOrNull() }
+        val valid = pairs.all { (name, value) -> name in INVITE_OPTIONS && value != null } &&
+            pairs.map { it.first }.toSet().size == pairs.size
+        return if (valid) pairs.associate { (name, value) -> name to (value ?: 0) } else null
     }
 
     private fun listInvites(clubId: String?): Int {
@@ -112,5 +124,9 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
             """.trimMargin(),
         )
         return 2
+    }
+
+    private companion object {
+        val INVITE_OPTIONS = setOf("--uses", "--days")
     }
 }

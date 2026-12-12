@@ -64,9 +64,13 @@ internal fun Route.clubRoutes(dependencies: ServerDependencies) {
         get("/v1/family") {
             val principal = call.devicePrincipal()
             val family = io {
-                db.profileQueries.profilesOfAccount(principal.accountId).executeAsList()
-                    .map { FamilyMember(it.id, it.nickname, it.avatar_id, Role.valueOf(it.role)) }
-                    .filter { principal.role != Role.CHILD || it.role == Role.CHILD }
+                if (principal.role == Role.CHILD) {
+                    db.profileQueries.childrenOfAccount(principal.accountId).executeAsList()
+                        .map { FamilyMember(it.id, it.nickname, it.avatar_id, Role.CHILD) }
+                } else {
+                    db.profileQueries.profilesOfAccount(principal.accountId).executeAsList()
+                        .map { FamilyMember(it.id, it.nickname, it.avatar_id, Role.valueOf(it.role)) }
+                }
             }
             call.respond(family)
         }
@@ -167,25 +171,17 @@ internal fun Route.deviceRoutes(dependencies: ServerDependencies) {
 
 /** The clubs [principal] may know about, with which of their family are in each. */
 private fun clubsOf(principal: DevicePrincipal, db: ServerDatabase): List<ClubSummary> {
+    // A child sees their own clubs, not their siblings'.
+    if (principal.role == Role.CHILD) {
+        return db.clubQueries.clubsOfProfile(principal.profileId).executeAsList()
+            .map { ClubSummary(it.id, it.name, listOf(principal.profileId)) }
+    }
     val ofFamily = db.clubQueries.clubsOfAccount(principal.accountId).executeAsList().map {
         ClubSummary(it.id, it.name, it.profile_ids.orEmpty().split(',').filter(String::isNotEmpty))
     }
-    return when (principal.role) {
-        Role.OWNER -> {
-            val profiles = ofFamily.associate { it.id to it.profileIds }
-            db.clubQueries.allClubs().executeAsList().map { ClubSummary(it.id, it.name, profiles[it.id].orEmpty()) }
-        }
-
-        Role.PARENT -> {
-            ofFamily
-        }
-
-        // A child sees their own clubs, not their siblings'.
-        Role.CHILD -> {
-            ofFamily.filter { principal.profileId in it.profileIds }
-                .map { it.copy(profileIds = listOf(principal.profileId)) }
-        }
-    }
+    if (principal.role != Role.OWNER) return ofFamily
+    val profiles = ofFamily.associate { it.id to it.profileIds }
+    return db.clubQueries.allClubs().executeAsList().map { ClubSummary(it.id, it.name, profiles[it.id].orEmpty()) }
 }
 
 /** Under [signedIn] there always is one; failing closed all the same. */

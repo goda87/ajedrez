@@ -1,6 +1,10 @@
 deleteStaleLinkCodes:
 DELETE FROM link_code WHERE expires_at <= :now;
 
+-- A family needs one live code at a time: asking for a new one ends the last, so codes cannot pile up.
+deleteLinkCodesOfAccount:
+DELETE FROM link_code WHERE account_id = ?;
+
 insertLinkCode:
 INSERT INTO link_code(id, code_hash, account_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?);
 
