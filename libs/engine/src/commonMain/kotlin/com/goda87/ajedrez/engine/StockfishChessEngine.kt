@@ -7,6 +7,7 @@ import com.goda87.ajedrez.coroutines.DefaultDispatcher
 import com.goda87.ajedrez.engine.uci.UciBackend
 import com.goda87.ajedrez.engine.uci.UciGo
 import com.goda87.ajedrez.engine.uci.UciInfo
+import com.goda87.ajedrez.engine.uci.UciParser
 import com.goda87.ajedrez.engine.uci.UciPosition
 import com.goda87.ajedrez.engine.uci.UciSearchResult
 import dev.zacsweers.metro.AppScope
@@ -16,6 +17,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -70,6 +72,9 @@ public class StockfishChessEngine(
     ): UciSearchResult = mutex.withLock {
         val effective = if (limits.isEmpty) SearchLimits.DEFAULT else limits
         val go = UciGo(effective.depth, effective.moveTimeMillis, effective.nodes)
+        // Completed when the caller gives up: a search that has not been sent yet is then not sent at all (a `stop`
+        // sent before `go` is ignored, and the engine would think for the whole limit holding the mutex).
+        val abandoned = Job()
         val running = scope.async {
             for ((name, value) in wanted) {
                 if (options[name] != value) {
@@ -77,14 +82,22 @@ public class StockfishChessEngine(
                     options = options + (name to value)
                 }
             }
-            backend.search(position, go)
+            if (abandoned.isCompleted) UciSearchResult(UciParser.NO_MOVE, emptyList()) else backend.search(position, go)
         }
         try {
             running.await()
         } catch (e: CancellationException) {
             // Leave the engine idle for the next caller: stop it and wait for its `bestmove`.
+            abandoned.complete()
             backend.stop()
             withContext(NonCancellable) { running.join() }
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            // The backend may have restarted (a crashed Web Worker): its options are the defaults again, so a weakened
+            // bot must not silently play at full strength. Send them all next time.
+            options = emptyMap()
             throw e
         }
     }

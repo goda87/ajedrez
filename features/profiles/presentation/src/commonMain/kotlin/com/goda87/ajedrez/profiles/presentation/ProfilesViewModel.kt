@@ -2,6 +2,8 @@ package com.goda87.ajedrez.profiles.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.goda87.ajedrez.parental.ParentalGate
+import com.goda87.ajedrez.parental.UnlockReason
 import com.goda87.ajedrez.profiles.domain.AskWhoPlaysUseCase
 import com.goda87.ajedrez.profiles.domain.CreateProfileUseCase
 import com.goda87.ajedrez.profiles.domain.DeleteProfileUseCase
@@ -44,8 +46,8 @@ internal data class ProfileRowUi(
 /** The add/edit dialog. [editing] is `null` for a new profile. */
 internal data class ProfileEditorUi(val editing: ProfileId?, val form: ProfileFormUi, val canDelete: Boolean)
 
-/** Deleting takes two confirmations until the parental PIN exists (phase 5.0); [sure] is the second one. */
-internal data class DeletingUi(val profile: PlayerProfile, val sure: Boolean = false)
+/** "¿Borrar a …?" — confirmed, it still needs the adult's PIN (ADR-0008): a child must not delete a sibling. */
+internal data class DeletingUi(val profile: PlayerProfile)
 
 private data class Dialogs(val editor: ProfileEditorUi? = null, val deleting: DeletingUi? = null)
 
@@ -60,6 +62,7 @@ internal class ProfilesViewModel(
     private val deleteProfile: DeleteProfileUseCase,
     private val moveProfile: MoveProfileUseCase,
     private val askWhoPlays: AskWhoPlaysUseCase,
+    private val gate: ParentalGate,
 ) : ViewModel() {
     private val profiles = observeProfiles()
     private val dialogs = MutableStateFlow(Dialogs())
@@ -121,12 +124,10 @@ internal class ProfilesViewModel(
 
     fun onDeleteConfirmed() {
         val deleting = dialogs.value.deleting ?: return
-        if (!deleting.sure) {
-            dialogs.value = Dialogs(deleting = deleting.copy(sure = true))
-            return
-        }
         dialogs.value = Dialogs()
-        viewModelScope.launch { deleteProfile(deleting.profile.id) }
+        viewModelScope.launch {
+            if (gate.requestUnlock(UnlockReason.DELETE_PROFILE)) deleteProfile(deleting.profile.id)
+        }
     }
 
     fun onDismissDelete() = dialogs.update { it.copy(deleting = null) }

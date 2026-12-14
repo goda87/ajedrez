@@ -13,7 +13,9 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Stockfish 18 lite, single-threaded npm build, in a Web Worker served by our own web app (`stockfish/` next to
@@ -70,14 +72,30 @@ public class WorkerStockfishBackend : UciBackend {
         worker?.let { post(it, "stop") }
     }
 
+    /**
+     * A worker that stops answering without an error event would hold the engine's mutex for ever: after
+     * [READ_TIMEOUT] it is thrown away and the search fails, so the caller falls back and the next search starts a
+     * fresh worker.
+     */
     private suspend fun readUntil(done: (String) -> Boolean) {
-        while (true) {
-            if (done(lines.receive())) return
+        val answered = withTimeoutOrNull(READ_TIMEOUT) {
+            while (true) {
+                if (done(lines.receive())) break
+            }
+        }
+        if (answered == null) {
+            worker?.let(::terminate)
+            worker = null
+            lines.close()
+            error("The Stockfish worker did not answer in $READ_TIMEOUT")
         }
     }
 
     private companion object {
         const val WORKER_URL = "stockfish/stockfish-18-lite-single.js"
+
+        // Far above any search the app asks for (bots think for a few seconds, the coach to a small depth).
+        val READ_TIMEOUT = 60.seconds
     }
 }
 

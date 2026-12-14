@@ -6,6 +6,7 @@ import buildlogic.libs
 import buildlogic.warningsAsErrors
 import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
+import org.gradle.api.GradleException
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -30,7 +31,8 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
  * ```
  *
  * Without it, release builds are signed with the debug key so `assembleRelease` stays usable locally — never
- * ship that.
+ * ship that. `bundleRelease` (what goes to the store) refuses to run without the keystore or with a backend URL
+ * that is not HTTPS.
  */
 public class AndroidApplicationPlugin : Plugin<Project> {
     override fun apply(target: Project): Unit = target.run {
@@ -90,6 +92,20 @@ public class AndroidApplicationPlugin : Plugin<Project> {
                     isShrinkResources = true
                     proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
                     signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+                }
+            }
+        }
+
+        // Captured as plain values so the check stays configuration-cache safe.
+        val releaseKeystoreExists = rootProject.file("secrets/keystore.properties").exists()
+        val apiBaseUrl = identity.apiBaseUrl
+        tasks.matching { it.name == "bundleRelease" }.configureEach {
+            doFirst {
+                if (!releaseKeystoreExists) {
+                    throw GradleException("bundleRelease needs secrets/keystore.properties: it would be debug-signed.")
+                }
+                if (!apiBaseUrl.startsWith("https://")) {
+                    throw GradleException("bundleRelease needs an https:// APP_API_BASE_URL, not `$apiBaseUrl`.")
                 }
             }
         }

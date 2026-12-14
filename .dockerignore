@@ -10,3 +10,7 @@ secrets/
 *.keystore
 apps/ios-app/iosApp/
 server/data/
+# Deployment secrets (server/deploy/.env: tunnel token, R2 keys) must never reach the build context or its layers.
+**/.env
+**/*.env
+!**/.env.example

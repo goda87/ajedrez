@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -51,6 +53,10 @@ internal class StoredCoachSettingsRepository(
 ) : CoachSettingsRepository {
     private val json = Json { ignoreUnknownKeys = true }
 
+    // The switch of profile and a save take turns (PHASE_LOG 2026-12-10_per-profile-writes): a reload that started
+    // before a save must not undo it, and a save must not land under the profile that just became active.
+    private val writing = Mutex()
+
     private val _settings = MutableStateFlow(load(profiles.activeProfileId.value))
     override val settings: StateFlow<CoachSettings> = _settings.asStateFlow()
 
@@ -58,16 +64,16 @@ internal class StoredCoachSettingsRepository(
         // The kind decides the default, so a renamed or re-kinded profile is followed too.
         scope.launch {
             combine(profiles.activeProfileId, profiles.profiles) { id, _ -> id }
-                .collect { id -> _settings.value = withContext(ioDispatcher) { load(id) } }
+                .collect { id -> writing.withLock { _settings.value = withContext(ioDispatcher) { load(id) } } }
         }
     }
 
-    override suspend fun save(settings: CoachSettings) {
-        val owner = profiles.activeProfileId.value
-        val dto = StoredCoachSettingsDto(settings.enabled, settings.warnings.name, settings.showThreats)
-        // Stored before it is published: whoever reacts to the new value with settingsOf() must read it too.
-        withContext(ioDispatcher + NonCancellable) {
-            store.putString(owner.scopedKey(PlayKeys.COACH), json.encodeToString(dto))
+    override suspend fun save(settings: CoachSettings) = withContext(NonCancellable) {
+        writing.withLock {
+            val owner = profiles.activeProfileId.value
+            val dto = StoredCoachSettingsDto(settings.enabled, settings.warnings.name, settings.showThreats)
+            // Stored before it is published: whoever reacts to the new value with settingsOf() must read it too.
+            withContext(ioDispatcher) { store.putString(owner.scopedKey(PlayKeys.COACH), json.encodeToString(dto)) }
             _settings.value = settings
         }
     }

@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -30,6 +31,10 @@ public class KeystoreSecureStore(context: Context) : SecureStore {
         } catch (_: GeneralSecurityException) {
             prefs.edit().remove(key).apply()
             null
+        } catch (_: ProviderException) {
+            // AndroidKeyStore's own failures are unchecked and do not extend GeneralSecurityException.
+            prefs.edit().remove(key).apply()
+            null
         } catch (_: IllegalArgumentException) {
             prefs.edit().remove(key).apply()
             null
@@ -40,13 +45,22 @@ public class KeystoreSecureStore(context: Context) : SecureStore {
         val sealed = try {
             seal(value)
         } catch (_: GeneralSecurityException) {
-            // The key is broken or was invalidated: start over with a new one. Whatever it encrypted is unreadable
-            // anyway; the device is linked again.
-            KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
-            prefs.edit().clear().apply()
-            seal(value)
+            resealWithNewKey(value)
+        } catch (_: ProviderException) {
+            // AndroidKeyStore's own failures are unchecked and do not extend GeneralSecurityException.
+            resealWithNewKey(value)
         }
         prefs.edit().putString(key, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
+    }
+
+    /**
+     * The key is broken or was invalidated: start over with a new one. Whatever it encrypted is unreadable anyway;
+     * the device is linked again.
+     */
+    private fun resealWithNewKey(value: String): ByteArray {
+        KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
+        prefs.edit().clear().apply()
+        return seal(value)
     }
 
     private fun seal(value: String): ByteArray {

@@ -52,6 +52,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      - name: Validate the production compose file
+        # With the example values: a typo or a missing variable fails here, not on the VM.
+        run: docker compose -f server/deploy/docker-compose.prod.yml --env-file server/deploy/.env.example config -q
       - name: Build the server's Docker image
         run: docker build -f server/Dockerfile -t ajedrez-server .
       - name: Start it and wait for its own HEALTHCHECK

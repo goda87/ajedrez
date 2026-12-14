@@ -35,7 +35,22 @@ class PositionTest {
             "P3k3/8/8/8/8/8/8/4K3 w - - 0 1",
             // White to move while the black king is already in check: impossible.
             "4k3/8/8/8/8/8/8/4R1K1 w - - 0 1",
+            // Castling rights without the rook (h1) or the king (e8) on its starting square.
+            "4k3/8/8/8/8/8/8/R3K3 w K - 0 1",
+            "r6r/4k3/8/8/8/8/8/4K3 w kq - 0 1",
+            // En passant on the wrong rank for the side to move, and with no pawn that just moved.
+            "4k3/8/8/3pP3/8/8/8/4K3 w - d3 0 1",
+            "4k3/8/8/4P3/8/8/8/4K3 w - d6 0 1",
         ).forEach { fen -> assertFailsWith<InvalidFenException>(fen) { Position.fromFen(fen) } }
+    }
+
+    @Test
+    fun legalCastlingAndEnPassantFieldsAreAccepted() {
+        Position.fromFen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
+        Position.fromFen("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1")
+        Position.fromFen("4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 1")
+        val afterDoublePush = Position.START.play(Move.parseUci("e2e4")!!)
+        assertEquals(afterDoublePush, Position.fromFen(afterDoublePush.fen))
     }
 
     @Test

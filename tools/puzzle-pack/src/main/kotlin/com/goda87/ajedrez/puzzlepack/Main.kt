@@ -17,12 +17,19 @@ fun main(args: Array<String>) {
     val input = File(args[0])
     val output = File(args[1])
     val source = args.getOrElse(2) { input.name }
-    val reader = if (input.name.endsWith(".zst")) {
-        ProcessBuilder("zstd", "-dc", input.path).start().inputStream.bufferedReader()
+    val zstd = if (input.name.endsWith(".zst")) {
+        ProcessBuilder("zstd", "-dc", input.path).redirectError(ProcessBuilder.Redirect.INHERIT).start()
     } else {
-        input.bufferedReader()
+        null
     }
+    val reader = zstd?.inputStream?.bufferedReader() ?: input.bufferedReader()
     val pack = reader.useLines { lines -> select(lines.mapNotNull(LichessPuzzle::parse)) }
+    // A truncated or corrupt download ends the stream early: that must not become a smaller pack written in silence.
+    val zstdExit = zstd?.waitFor() ?: 0
+    if (zstdExit != 0) {
+        System.err.println("zstd failed with exit code $zstdExit: no pack written")
+        exitProcess(1)
+    }
     output.parentFile?.mkdirs()
     output.bufferedWriter().use { out ->
         out.appendLine("# Lichess puzzle database (CC0, https://database.lichess.org/#puzzles): $source")

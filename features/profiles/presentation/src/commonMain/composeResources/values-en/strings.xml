@@ -19,8 +19,6 @@
     <string name="profiles_cancel">Cancel</string>
     <string name="profiles_delete">Delete</string>
     <string name="profiles_delete_title">Delete %1$s?</string>
-    <string name="profiles_delete_body">Their games and progress will be deleted too.</string>
-    <string name="profiles_delete_confirm_title">Are you sure?</string>
     <string name="profiles_delete_confirm_body">This can't be undone: %1$s will lose their games for good.</string>
     <string name="profiles_delete_confirm">Yes, delete</string>
     <string name="profiles_last_profile">At least one player has to stay.</string>

@@ -28,6 +28,7 @@ import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.SecItemUpdate
+import platform.Security.errSecDuplicateItem
 import platform.Security.errSecItemNotFound
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
@@ -63,15 +64,20 @@ public class KeychainStore(private val service: String = DEFAULT_SERVICE) : Secu
         val data = checkNotNull(NSString.create(string = value).dataUsingEncoding(NSUTF8StringEncoding))
         val bridged = CFBridgingRetain(data)
         try {
-            val updated = withQuery(key) { query ->
-                withDictionary(listOf(kSecValueData to bridged)) { SecItemUpdate(query, it) }
+            val update = {
+                withQuery(key) { query ->
+                    withDictionary(listOf(kSecValueData to bridged)) { SecItemUpdate(query, it) }
+                }
             }
+            val updated = update()
             val status = if (updated == errSecItemNotFound) {
-                withQuery(
+                val added = withQuery(
                     key,
                     kSecValueData to bridged,
                     kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
                 ) { SecItemAdd(it, null) }
+                // Another thread added it between our update and add: update the item that now exists.
+                if (added == errSecDuplicateItem) update() else added
             } else {
                 updated
             }

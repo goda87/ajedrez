@@ -12,6 +12,7 @@ TASKS=(
   "jvmTest"
   # JVM-only tools (no KMP targets, so `jvmTest` skips them).
   ":tools:bot-arena:test"
+  ":tools:puzzle-pack:test"
   # The backend (JVM only): its tests and SQLDelight's migration verification, which only `check` runs.
   ":server:check"
   # Every shell compiles its own Metro graph, so each one is a separate check.
@@ -27,6 +28,9 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
     "iosSimulatorArm64Test"
     ":apps:ios-app:linkDebugFrameworkIosSimulatorArm64"
   )
+else
+  # Linking needs Xcode, but the iOS sources and the iOS Metro graph compile anywhere.
+  TASKS+=(":apps:ios-app:compileKotlinIosSimulatorArm64")
 fi
 
 FAILURES=()

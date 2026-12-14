@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.parental
 
+import com.goda87.ajedrez.logging.Logger
 import com.goda87.ajedrez.storage.KeyValueStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -8,6 +9,8 @@ import dev.zacsweers.metro.ExposeImplBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Multibinds
 import dev.zacsweers.metro.SingleIn
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +51,9 @@ public enum class UnlockReason {
 
     /** Opening the family's online account: joining, devices, children's profiles. */
     ONLINE_ACCOUNT,
+
+    /** Deleting a local profile wipes a child's games, puzzles, lessons and medals. */
+    DELETE_PROFILE,
 }
 
 /**
@@ -74,7 +80,25 @@ public data class PinRequest(
     val error: PinError? = null,
     /** The adult tapped "He olvidado el PIN" and is asked to confirm the reset. */
     val confirmingReset: Boolean = false,
+    /**
+     * Asked whenever a PIN is created without an old one to prove adulthood: on a new install, and after
+     * "He olvidado el PIN". Without it a child could reset the PIN and create their own (App Store Kids category).
+     */
+    val challenge: AdultChallenge? = null,
 )
+
+/** A multiplication an adult solves at a glance and a young child does not: "¿Cuánto es 14 × 7?". */
+public data class AdultChallenge(val left: Int, val right: Int) {
+    val answer: Int get() = left * right
+
+    internal companion object {
+        // Two digits by one digit past the times tables children learn by heart: 12–19 × 6–9.
+        private val LEFT = 12 until 20
+        private val RIGHT = 6 until 10
+
+        fun random(random: Random = Random.Default) = AdultChallenge(LEFT.random(random), RIGHT.random(random))
+    }
+}
 
 public enum class PinMode {
     /** Type the PIN. */
@@ -92,6 +116,9 @@ public sealed interface PinError {
     public data object TooShort : PinError
 
     public data object Mismatch : PinError
+
+    /** The [AdultChallenge] answer was wrong; a new challenge comes with it. */
+    public data object WrongChallenge : PinError
 }
 
 /**
@@ -106,23 +133,37 @@ public class ParentalGateController(
     private val pin: ParentalPin,
     private val online: OnlineAccess,
     private val resetListeners: Set<ParentalResetListener>,
+    private val logger: Logger,
 ) : ParentalGate {
     private val _request = MutableStateFlow<PinRequest?>(null)
     public val request: StateFlow<PinRequest?> = _request.asStateFlow()
 
     private val oneAtATime = Mutex()
+
+    // A double tap on "Aceptar" while PBKDF2 runs must not count as two wrong tries.
+    private val submitting = Mutex()
     private var answer: CompletableDeferred<Boolean>? = null
 
     override suspend fun requestUnlock(reason: UnlockReason): Boolean = oneAtATime.withLock {
-        ask(PinRequest(reason, if (pin.isSet.value) PinMode.VERIFY else PinMode.CREATE))
+        ask(if (pin.isSet.value) PinRequest(reason, PinMode.VERIFY) else firstPin(reason))
     }
 
     override suspend fun changePin(): Boolean = oneAtATime.withLock {
         val wasSet = pin.isSet.value
-        if (!ask(PinRequest(UnlockReason.CHANGE_PIN, if (wasSet) PinMode.VERIFY else PinMode.CREATE))) return false
-        // A PIN just created is the new one already.
+        val first = if (wasSet) {
+            PinRequest(
+                UnlockReason.CHANGE_PIN,
+                PinMode.VERIFY,
+            )
+        } else {
+            firstPin(UnlockReason.CHANGE_PIN)
+        }
+        if (!ask(first)) return false
+        // A PIN just created is the new one already. After the old PIN was verified, no challenge is needed.
         !wasSet || ask(PinRequest(UnlockReason.CHANGE_PIN, PinMode.CREATE))
     }
+
+    private fun firstPin(reason: UnlockReason) = PinRequest(reason, PinMode.CREATE, challenge = AdultChallenge.random())
 
     private suspend fun ask(request: PinRequest): Boolean {
         val deferred = CompletableDeferred<Boolean>()
@@ -136,11 +177,26 @@ public class ParentalGateController(
         }
     }
 
-    /** [confirmation] is the second entry when creating. */
-    public suspend fun submit(entry: String, confirmation: String = entry) {
+    /** [confirmation] is the second entry when creating; [challengeAnswer] answers [PinRequest.challenge]. */
+    public suspend fun submit(entry: String, confirmation: String = entry, challengeAnswer: String = "") {
+        if (!submitting.tryLock()) return
+        try {
+            check(entry, confirmation, challengeAnswer)
+        } finally {
+            submitting.unlock()
+        }
+    }
+
+    private suspend fun check(entry: String, confirmation: String, challengeAnswer: String) {
         val current = _request.value ?: return
         when (current.mode) {
             PinMode.CREATE -> when {
+                current.challenge != null && challengeAnswer.trim().toIntOrNull() != current.challenge.answer -> {
+                    _request.update {
+                        it?.copy(error = PinError.WrongChallenge, challenge = AdultChallenge.random())
+                    }
+                }
+
                 !ParentalPin.isValid(entry) -> {
                     _request.update { it?.copy(error = PinError.TooShort) }
                 }
@@ -181,12 +237,28 @@ public class ParentalGateController(
      * online features sign it out. The request is answered `false`.
      */
     public suspend fun confirmReset() {
-        pin.clear()
-        online.setOpen(false)
-        resetListeners.forEach { it.onParentalReset() }
-        answer?.complete(false)
+        try {
+            pin.clear()
+            online.setOpen(false)
+            // One listener failing must not leave the others (signing the device out) undone.
+            resetListeners.forEach { listener ->
+                try {
+                    listener.onParentalReset()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") e: Exception,
+                ) {
+                    logger.error(TAG, "A parental reset listener failed", e)
+                }
+            }
+        } finally {
+            answer?.complete(false)
+        }
     }
 }
+
+private const val TAG = "ParentalGate"
 
 /** No online feature yet: the reset listeners may be none. */
 @ContributesTo(AppScope::class)

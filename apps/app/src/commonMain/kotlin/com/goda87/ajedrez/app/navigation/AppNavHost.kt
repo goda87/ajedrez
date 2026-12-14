@@ -4,14 +4,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -93,7 +98,12 @@ private fun AdaptiveNavigationScaffold(
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth >= RailBreakpoint) {
             Row(Modifier.fillMaxSize()) {
-                NavigationRail {
+                // In landscape the rail sits where a camera cutout can be.
+                NavigationRail(
+                    windowInsets = NavigationRailDefaults.windowInsets.union(
+                        WindowInsets.displayCutout.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
+                    ),
+                ) {
                     tabs.forEach { tab ->
                         val selected = tab.route == selectedRoute
                         NavigationRailItem(

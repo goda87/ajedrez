@@ -76,6 +76,22 @@ class PuzzleTest {
         assertEquals(PuzzleStep.SOLVED, afterCheck.play(move("d1e1")).second)
     }
 
+    /** A mate found before the stored line's last move ends the puzzle there; the rest of the line never happened. */
+    @Test
+    fun anEarlierMateInALongerPuzzleSolvesItWhereItWasPlayed() {
+        // The stored line is 2. Rc7 a5 3. Rd8#, but Rd8# mates at once.
+        val puzzle = PuzzleBook.parse("x\t6k1/p4ppp/8/8/8/8/8/2RR2K1 b - - 0 1\ta7a6 c1c7 a6a5 d1d8\t600\tbackRankMate")
+            .puzzles.single()
+        val (early, step) = PuzzleAttempt(puzzle).play(move("d1d8"))
+        assertEquals(PuzzleStep.SOLVED, step)
+        assertTrue(early.isSolved)
+        assertTrue(early.isClean)
+        assertNull(early.expected)
+        assertEquals(listOf(move("a7a6"), move("d1d8")), early.played)
+        assertEquals(2, early.ply)
+        assertTrue(early.position.isCheckmate)
+    }
+
     @Test
     fun theRatingGoesUpWhenSolvedAndDownWhenNot() {
         val start = PuzzleRating()

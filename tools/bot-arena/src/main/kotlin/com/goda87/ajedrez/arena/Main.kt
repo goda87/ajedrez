@@ -64,7 +64,8 @@ private fun match(options: Options) {
 
 private fun ladder(options: Options) {
     val games = options.int("games", Defaults.DEFAULT_GAMES)
-    val jobs = options.int("jobs", Runtime.getRuntime().availableProcessors() / 2)
+    // At least one: on a single-CPU machine half the processors is 0 and nothing would ever start.
+    val jobs = options.int("jobs", Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
     val dir = File(options.value("dir") ?: "build/arena").apply { mkdirs() }
     val pairs = options.value("pairs")?.split(',')?.map { it.substringBefore(':') to it.substringAfter(':') }
         ?: Players.calibrationPairs
