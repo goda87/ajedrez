@@ -3,6 +3,7 @@ package com.goda87.ajedrez.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSerializable
@@ -38,9 +39,10 @@ public fun rememberNavigationState(
         SavedStateConfiguration { this.serializersModule = serializersModule }
     }
 
+    // Not keyed on topLevelRoutes: a tab appearing or disappearing (online on/off) must not throw the user out of
+    // the tab they are in. The fallback below covers the selected tab disappearing.
     val topLevelRoute = rememberSerializable(
         startRoute,
-        topLevelRoutes,
         serializer = MutableStateSerializer(navKeySerializer),
         configuration = configuration,
     ) {
@@ -48,11 +50,15 @@ public fun rememberNavigationState(
     }
 
     val backStackSerializer = remember(navKeySerializer) { NavBackStackSerializer(navKeySerializer) }
-    val backStacks = topLevelRoutes.associateWith { key ->
-        rememberSerializable(
-            serializer = backStackSerializer,
-            configuration = configuration,
-        ) { NavBackStack(key) }
+    // key(route) ties each saved stack to its tab, not to its position: without it, inserting or removing a tab in
+    // the middle (the online tab) hands every later tab the stack of its neighbour.
+    val backStacks = topLevelRoutes.associateWith { route ->
+        key(route) {
+            rememberSerializable(
+                serializer = backStackSerializer,
+                configuration = configuration,
+            ) { NavBackStack(route) }
+        }
     }
 
     // A restored tab that no longer exists (it was removed in an app update) falls back to the start route.
@@ -94,16 +100,19 @@ public class NavigationState(
 @Composable
 public fun NavigationState.decoratedEntries(
     entryProvider: (NavKey) -> NavEntry<NavKey>,
-): Map<NavKey, List<NavEntry<NavKey>>> = backStacks.mapValues { (_, stack) ->
-    val decorators = listOf<NavEntryDecorator<NavKey>>(
-        rememberSaveableStateHolderNavEntryDecorator(),
-        rememberViewModelStoreNavEntryDecorator(),
-    )
-    rememberDecoratedNavEntries(
-        backStack = stack,
-        entryDecorators = decorators,
-        entryProvider = entryProvider,
-    )
+): Map<NavKey, List<NavEntry<NavKey>>> = backStacks.mapValues { (route, stack) ->
+    // Keyed by tab for the same reason as the stacks themselves: saved screen state and ViewModels follow the tab.
+    key(route) {
+        val decorators = listOf<NavEntryDecorator<NavKey>>(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        )
+        rememberDecoratedNavEntries(
+            backStack = stack,
+            entryDecorators = decorators,
+            entryProvider = entryProvider,
+        )
+    }
 }
 
 /** The entries `NavDisplay` should render right now, in [NavigationState.stacksInUse] order. */

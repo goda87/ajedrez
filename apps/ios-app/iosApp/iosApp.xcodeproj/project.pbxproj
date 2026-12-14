@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		7A1C00000000000000000001 /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000101 /* iOSApp.swift */; };
 		7A1C00000000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000102 /* Assets.xcassets */; };
+		7A1C00000000000000000003 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7A1C00000000000000000105 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -17,6 +18,7 @@
 		7A1C00000000000000000102 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7A1C00000000000000000103 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7A1C00000000000000000104 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		7A1C00000000000000000105 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,6 +55,7 @@
 				7A1C00000000000000000101 /* iOSApp.swift */,
 				7A1C00000000000000000102 /* Assets.xcassets */,
 				7A1C00000000000000000103 /* Info.plist */,
+				7A1C00000000000000000105 /* PrivacyInfo.xcprivacy */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -127,6 +130,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7A1C00000000000000000002 /* Assets.xcassets in Resources */,
+				7A1C00000000000000000003 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

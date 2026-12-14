@@ -11,8 +11,9 @@ internal object Fen {
     private const val HALFMOVES = 4
     private const val FULLMOVES = 5
 
-    /** Ranks on which an en passant target square can exist (3rd and 6th, 0-based). */
-    private val EN_PASSANT_RANKS = setOf(2, 5)
+    private const val WHITE_EP_RANK = 5
+    private const val BLACK_EP_RANK = 2
+    private const val KING_FILE = 4
     private val CASTLING_FIELD = Regex("^(-|K?Q?k?q?)$")
 
     /** Splits a FEN into its six fields, defaulting the move counters. Throws [InvalidFenException]. */
@@ -44,9 +45,9 @@ internal object Fen {
         fail(fields[CASTLING].isEmpty() || !CASTLING_FIELD.matches(fields[CASTLING])) {
             "Bad castling field: ${fields[CASTLING]}"
         }
-        fail(fields[EN_PASSANT] != "-" && Square.parse(fields[EN_PASSANT])?.rank !in EN_PASSANT_RANKS) {
-            "Bad en passant field: ${fields[EN_PASSANT]}"
-        }
+        val side = if (fields[SIDE] == "w") Side.WHITE else Side.BLACK
+        fail(!validEnPassant(fields[EN_PASSANT], side, board)) { "Bad en passant field: ${fields[EN_PASSANT]}" }
+        fail(!validCastling(fields[CASTLING], board)) { "Castling rights without king and rook: ${fields[CASTLING]}" }
         val halfmoves = fields[HALFMOVES].toIntOrNull()
         val fullmoves = fields[FULLMOVES].toIntOrNull()
         fail(halfmoves == null || halfmoves < 0 || fullmoves == null || fullmoves < 1) {
@@ -54,6 +55,31 @@ internal object Fen {
         }
         validateMaterial(board)
         return board
+    }
+
+    /**
+     * The en passant square is the one a pawn of the side that just moved skipped: on the 6th rank when White is to
+     * move (3rd for Black), empty, with that pawn right in front of it and its starting square empty.
+     */
+    private fun validEnPassant(field: String, toMove: Side, board: Array<Piece?>): Boolean {
+        if (field == "-") return true
+        val target = Square.parse(field)
+        val (rank, step) = if (toMove == Side.WHITE) WHITE_EP_RANK to -1 else BLACK_EP_RANK to 1
+        if (target == null || target.rank != rank) return false
+        val pawn = Square.of(target.file, rank + step)
+        val origin = Square.of(target.file, rank - step)
+        return board[target.index] == null &&
+            board[origin.index] == null &&
+            board[pawn.index] == Piece(toMove.opposite, PieceType.PAWN)
+    }
+
+    /** Every castling right needs its king and rook still on their starting squares. */
+    private fun validCastling(field: String, board: Array<Piece?>): Boolean = field.filter { it != '-' }.all { c ->
+        val side = if (c.isUpperCase()) Side.WHITE else Side.BLACK
+        val rank = if (side == Side.WHITE) 0 else Geometry.LAST
+        val rookFile = if (c.lowercaseChar() == 'k') Geometry.LAST else 0
+        board[Square.of(KING_FILE, rank).index] == Piece(side, PieceType.KING) &&
+            board[Square.of(rookFile, rank).index] == Piece(side, PieceType.ROOK)
     }
 
     private fun validateMaterial(board: Array<Piece?>) {

@@ -20,4 +20,8 @@
     <string name="credits_use_js_joda">Dates a la versió web</string>
     <string name="credits_use_ktor">Xarxa</string>
     <string name="credits_or_later">%1$s o posterior</string>
+    <string name="credits_use_stockfish_js">El motor a la versió web</string>
+    <string name="credits_use_okhttp">Xarxa a Android</string>
+    <string name="credits_use_okio">Lectura i escriptura de dades a Android</string>
+    <string name="credits_use_slf4j">Registre intern de la xarxa</string>
 </resources>

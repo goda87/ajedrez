@@ -58,8 +58,16 @@ public fun ChessBoard(
     showCoordinates: Boolean = true,
 ) {
     val currentOnMove by rememberUpdatedState(onMove)
-    val interaction = remember(state) { BoardInteraction(state) { currentOnMove(it) } }
-    val moveProgress = rememberMoveProgress(state, interaction)
+    val currentState by rememberUpdatedState(state)
+    // Outlives the interaction (recreated with the position it produces), so the next position knows how it came.
+    val draggedMove = remember { DraggedMove() }
+    val interaction = remember(state.position, state.movableSides) {
+        BoardInteraction({ currentState }) { move, byDrag ->
+            draggedMove.move = move.takeIf { byDrag }
+            currentOnMove(move)
+        }
+    }
+    val moveProgress = rememberMoveProgress(state, draggedMove)
 
     BoxWithConstraints(modifier.aspectRatio(1f)) {
         val squareDp = minOf(maxWidth, maxHeight) / BoardLayout.SIZE
@@ -93,14 +101,21 @@ public fun ChessBoard(
     }
 }
 
+/** The move the person just dropped by hand: it is already where it belongs and must not slide in again. */
+private class DraggedMove {
+    var move: Move? = null
+}
+
 /** 0 → 1 while the last move slides into place; stays 1 for dragged moves and the first composition. */
 @Composable
-private fun rememberMoveProgress(state: BoardUiState, interaction: BoardInteraction): Animatable<Float, *> {
+private fun rememberMoveProgress(state: BoardUiState, draggedMove: DraggedMove): Animatable<Float, *> {
     val progress = remember { Animatable(1f) }
     var shown by remember { mutableStateOf(state.position) }
-    val previousInteraction by rememberUpdatedState(interaction)
     LaunchedEffect(state.position) {
-        val animate = shown != state.position && state.lastMove != null && !previousInteraction.lastMoveByDrag
+        val last = state.lastMove
+        val dropped = last != null && draggedMove.move?.let { it.from == last.from && it.to == last.to } == true
+        draggedMove.move = null
+        val animate = shown != state.position && state.lastMove != null && !dropped
         shown = state.position
         if (animate) {
             progress.snapTo(0f)

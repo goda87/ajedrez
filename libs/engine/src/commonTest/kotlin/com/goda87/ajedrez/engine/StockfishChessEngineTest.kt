@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -114,5 +115,33 @@ class StockfishChessEngineTest {
         backend.hang = false
         assertEquals("e2e4", engine.bestMove(Game.new(), SearchLimits(depth = 1)).uci)
         assertEquals(12, backend.gos.first().depth, "empty limits fall back to the default depth")
+    }
+
+    @Test
+    fun cancellingBeforeTheSearchIsSentDoesNotSendIt() = runTest {
+        val backend = FakeUciBackend { UciSearchResult("e2e4", emptyList()) }
+        val ready = CompletableDeferred<Unit>()
+        backend.optionsReady = ready
+        val engine = engine(backend)
+
+        val search = async { engine.bestMove(Game.new(), SearchLimits(depth = 1)) }
+        backend.optionStarted.await()
+        search.cancel()
+        ready.complete(Unit)
+        assertFailsWith<CancellationException> { search.await() }
+        assertTrue(backend.gos.isEmpty(), "a stop before go would be ignored and the engine would think for nothing")
+    }
+
+    @Test
+    fun aFailedSearchSendsTheOptionsAgain() = runTest {
+        var fail = true
+        val backend = FakeUciBackend { if (fail) error("worker crashed") else UciSearchResult("e2e4", emptyList()) }
+        val engine = engine(backend)
+
+        assertFailsWith<IllegalStateException> { engine.bestMove(Game.new(), SearchLimits(depth = 1), elo = 1500) }
+        fail = false
+        engine.bestMove(Game.new(), SearchLimits(depth = 1), elo = 1500)
+
+        assertEquals(2, backend.options.count { it == "UCI_Elo" to "1500" }, "a restarted engine is at full strength")
     }
 }

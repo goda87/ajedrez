@@ -12,6 +12,7 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.features.profiles.domain)
             implementation(projects.libs.chessboard)
+            implementation(projects.libs.parental)
         }
         jvmTest.dependencies {
             implementation(libs.jetbrains.compose.ui.test)

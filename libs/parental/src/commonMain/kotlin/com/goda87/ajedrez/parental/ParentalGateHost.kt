@@ -24,7 +24,10 @@ import com.goda87.ajedrez.designsystem.theme.AppTheme
 import com.goda87.ajedrez.navigation.AppGate
 import com.goda87.ajedrez.parental.resources.Res
 import com.goda87.ajedrez.parental.resources.parental_cancel
+import com.goda87.ajedrez.parental.resources.parental_challenge
+import com.goda87.ajedrez.parental.resources.parental_challenge_answer
 import com.goda87.ajedrez.parental.resources.parental_create
+import com.goda87.ajedrez.parental.resources.parental_error_challenge
 import com.goda87.ajedrez.parental.resources.parental_error_locked
 import com.goda87.ajedrez.parental.resources.parental_error_mismatch
 import com.goda87.ajedrez.parental.resources.parental_error_short
@@ -36,6 +39,7 @@ import com.goda87.ajedrez.parental.resources.parental_pin
 import com.goda87.ajedrez.parental.resources.parental_pin_again
 import com.goda87.ajedrez.parental.resources.parental_reason_account
 import com.goda87.ajedrez.parental.resources.parental_reason_change
+import com.goda87.ajedrez.parental.resources.parental_reason_delete_profile
 import com.goda87.ajedrez.parental.resources.parental_reason_link
 import com.goda87.ajedrez.parental.resources.parental_reason_online
 import com.goda87.ajedrez.parental.resources.parental_reset
@@ -71,7 +75,9 @@ internal class ParentalGateHost(private val controller: ParentalGateController) 
             PinDialog(
                 request = current,
                 actions = PinDialogActions(
-                    onSubmit = { entry, again -> scope.launch { controller.submit(entry, again) } },
+                    onSubmit = { entry, again, challenge ->
+                        scope.launch { controller.submit(entry, again, challenge) }
+                    },
                     onCancel = controller::cancel,
                     onForgot = controller::forgot,
                     onKeepPin = controller::keepPin,
@@ -83,7 +89,7 @@ internal class ParentalGateHost(private val controller: ParentalGateController) 
 }
 
 internal data class PinDialogActions(
-    val onSubmit: (entry: String, again: String) -> Unit = { _, _ -> },
+    val onSubmit: (entry: String, again: String, challenge: String) -> Unit = { _, _, _ -> },
     val onCancel: () -> Unit = {},
     val onForgot: () -> Unit = {},
     val onKeepPin: () -> Unit = {},
@@ -110,6 +116,8 @@ internal fun PinDialog(request: PinRequest, actions: PinDialogActions) {
     }
     var entry by remember(request.mode) { mutableStateOf("") }
     var again by remember(request.mode) { mutableStateOf("") }
+    // A new challenge clears the old answer.
+    var solved by remember(request.mode, request.challenge) { mutableStateOf("") }
     val creating = request.mode == PinMode.CREATE
     AlertDialog(
         onDismissRequest = actions.onCancel,
@@ -117,6 +125,17 @@ internal fun PinDialog(request: PinRequest, actions: PinDialogActions) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
                 Text(stringResource(if (creating) Res.string.parental_create else request.reason.explanation))
+                request.challenge?.let { challenge ->
+                    Text(stringResource(Res.string.parental_challenge, challenge.left, challenge.right))
+                    OutlinedTextField(
+                        value = solved,
+                        onValueChange = { solved = it },
+                        label = { Text(stringResource(Res.string.parental_challenge_answer)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth().testTag("parental_challenge"),
+                    )
+                }
                 PinField(entry, { entry = it }, stringResource(Res.string.parental_pin), "parental_pin")
                 if (creating) {
                     PinField(again, { again = it }, stringResource(Res.string.parental_pin_again), "parental_pin_again")
@@ -137,7 +156,7 @@ internal fun PinDialog(request: PinRequest, actions: PinDialogActions) {
         },
         confirmButton = {
             TextButton(
-                onClick = { actions.onSubmit(entry, if (creating) again else entry) },
+                onClick = { actions.onSubmit(entry, if (creating) again else entry, solved) },
                 modifier = Modifier.testTag("parental_ok"),
             ) { Text(stringResource(Res.string.parental_ok)) }
         },
@@ -169,6 +188,7 @@ private fun errorText(error: PinError): String = when (error) {
     is PinError.Locked -> stringResource(Res.string.parental_error_locked, waitText(error))
     PinError.TooShort -> stringResource(Res.string.parental_error_short)
     PinError.Mismatch -> stringResource(Res.string.parental_error_mismatch)
+    PinError.WrongChallenge -> stringResource(Res.string.parental_error_challenge)
 }
 
 /** "30 s", "2 min", "1 h": the wait left, rounded up. */
@@ -188,6 +208,7 @@ private val UnlockReason.title
         UnlockReason.CHANGE_PIN -> Res.string.parental_title_change
         UnlockReason.EXTERNAL_LINK -> Res.string.parental_title_link
         UnlockReason.ONLINE_ACCOUNT -> Res.string.parental_title_online
+        UnlockReason.DELETE_PROFILE -> Res.string.parental_title_online
     }
 
 private val UnlockReason.explanation
@@ -196,4 +217,5 @@ private val UnlockReason.explanation
         UnlockReason.CHANGE_PIN -> Res.string.parental_reason_change
         UnlockReason.EXTERNAL_LINK -> Res.string.parental_reason_link
         UnlockReason.ONLINE_ACCOUNT -> Res.string.parental_reason_account
+        UnlockReason.DELETE_PROFILE -> Res.string.parental_reason_delete_profile
     }

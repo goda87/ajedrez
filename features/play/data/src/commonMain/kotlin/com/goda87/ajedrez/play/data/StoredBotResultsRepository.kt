@@ -74,13 +74,11 @@ internal class StoredBotResultsRepository(
         }
     }
 
-    private suspend fun switchTo(id: ProfileId?) {
-        if (id == profile) return
-        val loaded = withContext(ioDispatcher) { load(id) }
-        writing.withLock {
-            profile = id
-            _records.value = loaded
-        }
+    private suspend fun switchTo(id: ProfileId?) = writing.withLock {
+        // Read under the lock, like every per-profile repository (PHASE_LOG 2026-12-10_per-profile-writes).
+        if (id == profile) return@withLock
+        _records.value = withContext(ioDispatcher) { load(id) }
+        profile = id
     }
 
     private fun load(owner: ProfileId?): Map<String, BotRecord> {
