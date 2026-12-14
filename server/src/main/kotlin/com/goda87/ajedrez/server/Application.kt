@@ -1,7 +1,6 @@
 package com.goda87.ajedrez.server
 
 import com.goda87.ajedrez.api.ClubRole
-import com.goda87.ajedrez.api.Role
 import com.goda87.ajedrez.server.db.ServerDatabase
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -34,33 +33,21 @@ import org.slf4j.LoggerFactory
 
 /** What the routes need, built once in `main` and by each test. */
 class ServerDependencies(val database: ServerDatabase, val clock: Clock, val config: ServerConfig) {
-    val tokens = DeviceTokens(database, clock)
-    val invites = Invites(database, clock, tokens)
-    val deviceLinks = DeviceLinks(database, clock, tokens)
     val hub = EventHub()
     val tickets = EventTickets(clock)
-    val presence = Presence(clock)
-    val games = Games(database, clock, hub, presence)
-    val challenges = Challenges(database, clock, games, hub)
-    val blocks = Blocks(database, clock)
-    val profiles = Profiles(database, clock, tokens)
+    val presence = InMemoryPresence(clock)
 
-    /**
-     * The profile's role in [clubId], or `null` when they are not in it (or it does not exist). An adult who runs
-     * the club is in it themselves, usually as its admin; any other adult reaches their children's clubs as a
-     * member.
-     */
-    fun clubRoleOf(principal: DevicePrincipal, clubId: String): ClubRole? {
-        if (principal.role == Role.OWNER) {
-            return database.clubQueries.clubExists(clubId).executeAsOneOrNull()?.let { ClubRole.CLUB_ADMIN }
-        }
-        val stored = database.clubQueries.memberRole(clubId, principal.profileId).executeAsOneOrNull()
-        val own = ClubRole.entries.firstOrNull { it.name == stored }
-        return own ?: ClubRole.MEMBER.takeIf {
-            principal.role == Role.PARENT &&
-                database.clubQueries.accountInClub(clubId, principal.accountId).executeAsOne() > 0
-        }
-    }
+    /** The rules, shared with the Cloudflare host (:server:core). */
+    val services = ServerServices(database, clock, hub, presence)
+    val tokens get() = services.tokens
+    val invites get() = services.invites
+    val deviceLinks get() = services.deviceLinks
+    val games get() = services.games
+    val challenges get() = services.challenges
+    val blocks get() = services.blocks
+    val profiles get() = services.profiles
+
+    fun clubRoleOf(principal: DevicePrincipal, clubId: String): ClubRole? = services.clubRoleOf(principal, clubId)
 }
 
 /** Limits for codes typed by people (`rateLimit(CODES) { … }`), stricter than the global one. */

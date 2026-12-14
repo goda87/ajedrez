@@ -9,10 +9,9 @@ import com.goda87.ajedrez.api.ReportRequest
 import com.goda87.ajedrez.api.Role
 import com.goda87.ajedrez.api.SessionGrant
 import com.goda87.ajedrez.server.db.ServerDatabase
-import io.ktor.http.HttpStatusCode
-import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.uuid.Uuid
 
 /**
  * Managing the family's online profiles (plan 5.4), always by an adult: adding a child, renaming, changing an
@@ -20,9 +19,13 @@ import kotlin.time.Duration.Companion.days
  * everything the server holds about them (the right to erasure). Club admins may also rename a child of their club
  * and take them out of it. Anyone else gets a 404, as if the profile did not exist.
  */
-class Profiles(private val database: ServerDatabase, private val clock: Clock, private val tokens: DeviceTokens) {
+public class Profiles(
+    private val database: ServerDatabase,
+    private val clock: Clock,
+    private val tokens: DeviceTokens,
+) {
     /** The new child gets a session on the adult's device straight away, so they can play there. */
-    fun addChild(caller: DevicePrincipal, child: AddChildRequest): SessionGrant {
+    public fun addChild(caller: DevicePrincipal, child: AddChildRequest): SessionGrant {
         val nickname = validNickname(child.nickname)
         ensure(Avatars.isValid(child.avatarId)) { ApiProblem.invalid(ErrorCodes.AVATAR_INVALID) }
         ensure(child.platform in Platforms.ALL) { ApiProblem.badRequest() }
@@ -32,7 +35,7 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
             ensure(!siblingHas(caller.accountId, nickname, except = null)) {
                 ApiProblem.invalid(ErrorCodes.NICKNAME_TAKEN)
             }
-            val id = UUID.randomUUID().toString()
+            val id = Uuid.random().toString()
             val now = clock.now().toEpochMilliseconds()
             database.profileQueries.insertProfile(id, caller.accountId, nickname, child.avatarId, Role.CHILD.name, now)
             SessionGrant(id, nickname, child.avatarId, Role.CHILD, tokens.issue(id, child.platform))
@@ -40,7 +43,7 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
     }
 
     /** The family's adult may change both; a club admin only renames (a nickname that slipped past the filter). */
-    fun update(caller: DevicePrincipal, profileId: String, update: ProfileUpdate): ProfileCard {
+    public fun update(caller: DevicePrincipal, profileId: String, update: ProfileUpdate): ProfileCard {
         val nickname = update.nickname?.let(::validNickname)
         update.avatarId?.let { ensure(Avatars.isValid(it)) { ApiProblem.invalid(ErrorCodes.AVATAR_INVALID) } }
         return database.writeTransaction {
@@ -62,7 +65,7 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
     }
 
     /** Erases one child of the caller's family, with their sessions, games, challenges and reports. */
-    fun erase(caller: DevicePrincipal, profileId: String) = database.writeTransaction {
+    public fun erase(caller: DevicePrincipal, profileId: String): Unit = database.writeTransaction {
         val child = if (caller.role == Role.OWNER) {
             database.profileQueries.activeProfile(profileId).executeAsOneOrNull()?.takeIf { it.role == Role.CHILD.name }
         } else {
@@ -73,12 +76,12 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
     }
 
     /** Erases the caller's whole family: the account, every profile and everything that hangs from them. */
-    fun eraseFamily(caller: DevicePrincipal) = database.writeTransaction {
+    public fun eraseFamily(caller: DevicePrincipal): Unit = database.writeTransaction {
         database.profileQueries.eraseAccount(caller.accountId)
     }
 
     /** Puts a child of the caller's family in [clubId], where some of the family already is. */
-    fun join(caller: DevicePrincipal, clubId: String, profileId: String) = database.writeTransaction {
+    public fun join(caller: DevicePrincipal, clubId: String, profileId: String): Unit = database.writeTransaction {
         val child = database.profileQueries.childOfAccount(profileId, caller.accountId).executeAsOneOrNull()
         val familyInClub = database.clubQueries.accountInClub(clubId, caller.accountId).executeAsOne() > 0
         // A child the club's admin took out comes back only with a new invitation from the club.
@@ -91,7 +94,7 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
      * Takes a child out of [clubId]: their family's adult, or the club's admin ([isClubAdmin]). Pending challenges
      * with former clubmates disappear on their own (they are listed only while the two share a club).
      */
-    fun leave(caller: DevicePrincipal, clubId: String, profileId: String, isClubAdmin: () -> Boolean) =
+    public fun leave(caller: DevicePrincipal, clubId: String, profileId: String, isClubAdmin: () -> Boolean): Unit =
         database.writeTransaction {
             val ownChild = database.profileQueries.childOfAccount(profileId, caller.accountId).executeAsOneOrNull()
             val member = database.clubQueries.memberRole(clubId, profileId).executeAsOneOrNull()
@@ -107,7 +110,7 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
         }
 
     /** Flags a profile the caller can see. At most [MAX_REPORTS_A_DAY] a day per profile. */
-    fun report(caller: DevicePrincipal, request: ReportRequest) {
+    public fun report(caller: DevicePrincipal, request: ReportRequest) {
         ensure(request.reason in ReportReasons.ALL) { ApiProblem.invalid(ErrorCodes.UNKNOWN_REASON) }
         database.writeTransaction {
             // Someone the caller has played can be reported even after either left the club: the game is still there.
@@ -127,14 +130,14 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
                 .reportsSince(caller.profileId, (now - 1.days).toEpochMilliseconds())
                 .executeAsOne()
             ensure(recent < MAX_REPORTS_A_DAY) {
-                ApiProblem(HttpStatusCode.TooManyRequests, ErrorCodes.TOO_MANY_REQUESTS)
+                ApiProblem.tooManyRequests()
             }
             // Only a game between the two is kept; any other id is dropped rather than refused: it only gives context.
             val gameId = request.gameId?.takeIf {
                 database.gameQueries.gameBetween(it, caller.profileId, request.profileId).executeAsOne() > 0
             }
             database.reportQueries.insertReport(
-                UUID.randomUUID().toString(),
+                Uuid.random().toString(),
                 caller.profileId,
                 request.profileId,
                 gameId,
@@ -156,7 +159,7 @@ class Profiles(private val database: ServerDatabase, private val clock: Clock, p
         database.profileQueries.childrenOfAccount(accountId).executeAsList()
             .any { it.id != except && it.nickname.lowercase() == nickname.lowercase() }
 
-    companion object {
-        const val MAX_REPORTS_A_DAY = 10L
+    public companion object {
+        public const val MAX_REPORTS_A_DAY: Long = 10L
     }
 }

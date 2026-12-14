@@ -2,8 +2,6 @@ package com.goda87.ajedrez.server
 
 import com.goda87.ajedrez.api.EventTicket
 import com.goda87.ajedrez.api.ServerEvent
-import java.security.SecureRandom
-import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -15,7 +13,7 @@ import kotlinx.coroutines.flow.SharedFlow
  * Live events per profile, in memory: one server process (ADR-0007). Nothing is replayed: an app that (re)connects
  * gets [ServerEvent.Ready] and reloads the REST state, so an event lost while it was away costs nothing.
  */
-class EventHub {
+class EventHub : EventSink {
     private val streams = ConcurrentHashMap<String, MutableSharedFlow<ServerEvent>>()
 
     fun events(profileId: String): SharedFlow<ServerEvent> = streams.computeIfAbsent(profileId) {
@@ -23,12 +21,8 @@ class EventHub {
         MutableSharedFlow(extraBufferCapacity = BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     }
 
-    fun publish(profileId: String, event: ServerEvent) {
+    override fun publish(profileId: String, event: ServerEvent) {
         streams[profileId]?.tryEmit(event)
-    }
-
-    fun publish(events: List<Pair<String, ServerEvent>>) = events.forEach { (profile, event) ->
-        publish(profile, event)
     }
 
     private companion object {
@@ -41,21 +35,19 @@ class EventHub {
  * REST and opens `WS /v1/events?ticket=…`. A ticket lasts [LIFETIME], works once and lives only in memory; the
  * query string never reaches the logs (they keep the path only).
  */
-class EventTickets(private val clock: Clock) {
-    private val random = SecureRandom()
+class EventTickets(private val clock: Clock) : TicketBox {
     private val tickets = ConcurrentHashMap<String, Pair<DevicePrincipal, Long>>()
 
-    fun issue(principal: DevicePrincipal): EventTicket {
+    override fun issue(principal: DevicePrincipal): EventTicket {
         val now = clock.now().toEpochMilliseconds()
         tickets.entries.removeIf { it.value.second <= now }
-        val ticket = ByteArray(TICKET_BYTES).also(random::nextBytes)
-            .let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
+        val ticket = SecureRandom.token(TICKET_BYTES)
         val expiresAt = (clock.now() + LIFETIME).toEpochMilliseconds()
         tickets[DeviceTokens.hash(ticket)] = principal to expiresAt
         return EventTicket(ticket, expiresAt)
     }
 
-    fun redeem(ticket: String): DevicePrincipal? {
+    override fun redeem(ticket: String): DevicePrincipal? {
         val (principal, expiresAt) = tickets.remove(DeviceTokens.hash(ticket)) ?: return null
         return principal.takeIf { expiresAt > clock.now().toEpochMilliseconds() }
     }
@@ -71,7 +63,7 @@ class EventTickets(private val clock: Clock) {
  * away for a while ([Games.DISCONNECT_GRACE]). After a restart nobody is connected yet, so the absence counts from
  * the start: apps reconnect well within the grace.
  */
-class Presence(private val clock: Clock) {
+class InMemoryPresence(private val clock: Clock) : Presence {
     private val startedAt = clock.now().toEpochMilliseconds()
     private val connections = ConcurrentHashMap<String, Int>()
     private val leftAt = ConcurrentHashMap<String, Long>()
@@ -92,6 +84,6 @@ class Presence(private val clock: Clock) {
     }
 
     /** Since when [profileId] has had no stream open, or `null` while one is. */
-    fun absentSince(profileId: String): Long? =
+    override fun absentSince(profileId: String): Long? =
         if (connections.containsKey(profileId)) null else leftAt[profileId] ?: startedAt
 }

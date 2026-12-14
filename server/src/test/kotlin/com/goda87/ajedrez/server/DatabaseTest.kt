@@ -29,7 +29,7 @@ class DatabaseTest {
         // The database as phase 5.1 left it: only 1.sqm, and the version SQLDelight gave it (one past it).
         DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
             connection.createStatement().use { statement ->
-                File("src/main/sqldelight/migrations/1.sqm").readText().split(";")
+                File("core/src/commonMain/sqldelight/migrations/1.sqm").readText().split(";")
                     .map { sql -> sql.lines().filterNot { it.trim().startsWith("--") }.joinToString("\n").trim() }
                     .filter { it.isNotEmpty() }
                     .forEach(statement::execute)

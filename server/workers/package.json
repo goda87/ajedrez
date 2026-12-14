@@ -1,0 +1,16 @@
+{
+  "name": "ajedrez-api",
+  "private": true,
+  "description": "The Ajedrez backend on Cloudflare Workers + Durable Objects (docs/plans/05b-backend-cloudflare.md)",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build": "cd ../.. && ./gradlew :server:workers:assembleWorker",
+    "dev": "node scripts/dev-vars.mjs && npm run build && wrangler dev --env local",
+    "deploy": "npm run build && wrangler deploy",
+    "size": "npm run build && wrangler deploy --dry-run --outdir dist"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

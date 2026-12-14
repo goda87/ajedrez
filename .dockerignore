@@ -14,3 +14,8 @@ server/data/
 **/.env
 **/*.env
 !**/.env.example
+# The Cloudflare host (server/workers) is not part of the image: its npm packages and built JavaScript stay out.
+**/node_modules/
+**/.wrangler/
+server/workers/worker/kotlin/
+server/workers/dist/

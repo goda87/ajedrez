@@ -1,0 +1,57 @@
+# The Cloudflare host of the backend (docs/plans/05b-backend-cloudflare.md). No secrets here: the repo is public.
+#   ADMIN_TOKEN       → `npx wrangler secret put ADMIN_TOKEN` (32+ random characters); locally, `.dev.vars`
+#                       (git-ignored), written by `npm run dev` with a random one
+#   ALLOWED_ORIGINS   → below, the web app's origins (comma-separated)
+name = "ajedrez-api"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+# node:crypto (SHA-256 of tokens) comes from the Node.js compatibility layer.
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+# Only our own lines (`status method path ms`, typed codes masked). The automatic invocation logs record every
+# request's URL — invitation codes in the path, the WebSocket ticket in the query — which must never reach a log
+# (docs/SAFETY_PRIVACY.md).
+invocation_logs = false
+
+[vars]
+# The Durable Object and its data stay in the EU (docs/SAFETY_PRIVACY.md, rule 6). `wrangler dev` cannot emulate
+# jurisdictions, so the local environment below leaves it empty.
+JURISDICTION = "eu"
+ALLOWED_ORIGINS = ""
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[[durable_objects.bindings]]
+name = "SERVER"
+class_name = "ServerObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ServerObject"]
+
+# Daily backups (≤ 7 days: a lifecycle rule on the bucket, see docs/runbooks/backend-cloudflare.md).
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "ajedrez-backups"
+jurisdiction = "eu"
+
+# `npm run dev`: everything local (workerd, Miniflare's R2), no jurisdiction, the app's local web origin.
+# Never deploy this environment: its data would not be pinned to the EU.
+[env.local]
+name = "ajedrez-api-local"
+[env.local.vars]
+JURISDICTION = ""
+ALLOWED_ORIGINS = "http://localhost:8080"
+[[env.local.durable_objects.bindings]]
+name = "SERVER"
+class_name = "ServerObject"
+[[env.local.r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "ajedrez-backups-local"

@@ -13,6 +13,8 @@ kotlin {
     configureTargets {
         jvm()
         wasmJs { browser() }
+        // The Cloudflare Workers backend (docs/plans/05b-backend-cloudflare.md) runs on Kotlin/JS.
+        js { nodejs() }
         iosArm64()
         iosSimulatorArm64()
     }

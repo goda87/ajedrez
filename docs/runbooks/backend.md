@@ -73,7 +73,7 @@ docker compose -f server/deploy/docker-compose.prod.yml --env-file server/deploy
 docker compose -f server/deploy/docker-compose.prod.yml ps        # server "healthy"
 ```
 
-Las migraciones (`server/src/main/sqldelight/migrations/N.sqm`) se aplican solas al arrancar. **Antes** de una
+Las migraciones (`server/core/src/commonMain/sqldelight/migrations/N.sqm`) se aplican solas al arrancar. **Antes** de una
 versión con migración nueva, comprobar que Litestream está al día (`journalctl -t ajedrez-litestream -n 20`).
 
 Volver atrás: `git checkout <commit anterior>` y el mismo `up -d --build`. Una migración ya aplicada no se

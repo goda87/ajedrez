@@ -40,9 +40,26 @@ import kotlinx.coroutines.withTimeout
  * the event stream telling the other device what happened.
  */
 class EndToEndTest {
-    private class Device(engine: HttpClientEngine) {
+    @Test
+    fun twoDevicesPlayALiveAndATurnBasedGameToTheEnd() {
+        val server = TestServer()
+        val club = server.club(server.profile(Role.OWNER))
+        val codes = listOf(server.invite(club), server.invite(club))
+        server.run { client -> twoDevicesPlayToTheEnd(client.engine, "http://localhost/", codes) }
+    }
+}
+
+/**
+ * The scenario of [EndToEndTest], against any server: the Ktor test host there, a running Cloudflare Worker in
+ * [RemoteContractTest]. [codes] are two invitations to the same club.
+ */
+internal suspend fun twoDevicesPlayToTheEnd(engine: HttpClientEngine, baseUrl: String, codes: List<String>) =
+    Scenario(engine, baseUrl).run(codes)
+
+private class Scenario(private val engine: HttpClientEngine, private val baseUrl: String) {
+    private inner class Device {
         private val online = OnlineAccess(InMemoryKeyValueStore()).apply { setOpen(true) }
-        private val config = NetworkConfig("http://localhost/")
+        private val config = NetworkConfig(baseUrl)
         val client = ApiClient(createHttpClient(engine, config, NoOpLogger), online)
         val accounts = AccountApi(client)
         val challenges = ChallengesApi(client)
@@ -50,14 +67,10 @@ class EndToEndTest {
         val events = OnlineEvents(games, client, config, NoOpLogger)
     }
 
-    @Test
-    fun twoDevicesPlayALiveAndATurnBasedGameToTheEnd() {
-        val server = TestServer()
-        val club = server.club(server.profile(Role.OWNER))
-        val codes = listOf(server.invite(club), server.invite(club))
-        server.run { client ->
-            val albaDevice = Device(client.engine)
-            val carlaDevice = Device(client.engine)
+    suspend fun run(codes: List<String>) {
+        run {
+            val albaDevice = Device()
+            val carlaDevice = Device()
             val alba = albaDevice.join(codes[0], "Alba")
             val carla = carlaDevice.join(codes[1], "Carla")
 

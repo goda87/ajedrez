@@ -1,17 +1,11 @@
 package com.goda87.ajedrez.server
 
 import com.goda87.ajedrez.api.ClubRole
-import com.goda87.ajedrez.api.ClubSummary
 import com.goda87.ajedrez.api.CreateInviteRequest
-import com.goda87.ajedrez.api.ErrorCodes
-import com.goda87.ajedrez.api.FamilyMember
 import com.goda87.ajedrez.api.LinkCodeRequest
 import com.goda87.ajedrez.api.LinkDeviceRequest
-import com.goda87.ajedrez.api.LinkedDevice
-import com.goda87.ajedrez.api.ProfileCard
 import com.goda87.ajedrez.api.RedeemInviteRequest
 import com.goda87.ajedrez.api.Role
-import com.goda87.ajedrez.server.db.ServerDatabase
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
@@ -49,14 +43,7 @@ internal fun Route.inviteRoutes(dependencies: ServerDependencies) {
             delete("/v1/invites/{inviteId}") {
                 val principal = call.devicePrincipal()
                 val inviteId = call.parameters["inviteId"].orEmpty()
-                io {
-                    // Only the admins of its club; to anyone else it does not exist.
-                    val club = invites.clubOf(inviteId)
-                    if (club == null || dependencies.clubRoleOf(principal, club) != ClubRole.CLUB_ADMIN) {
-                        throw ApiProblem.notFound()
-                    }
-                    invites.revoke(inviteId)
-                }
+                io { dependencies.services.revokeInvite(principal, inviteId) }
                 call.respond(HttpStatusCode.NoContent)
             }
         }
@@ -64,42 +51,23 @@ internal fun Route.inviteRoutes(dependencies: ServerDependencies) {
 }
 
 internal fun Route.clubRoutes(dependencies: ServerDependencies) {
-    val db = dependencies.database
+    val services = dependencies.services
     signedIn {
         get("/v1/clubs") {
             val principal = call.devicePrincipal()
-            val clubs = io { clubsOf(principal, db) }
-            call.respond(clubs)
+            call.respond(io { services.clubsOf(principal) })
         }
         // Siblings play each other without sharing a club: the family is an implicit club.
         get("/v1/family") {
             val principal = call.devicePrincipal()
-            val family = io {
-                if (principal.role == Role.CHILD) {
-                    db.profileQueries.childrenOfAccount(principal.accountId).executeAsList()
-                        .map { FamilyMember(it.id, it.nickname, it.avatar_id, Role.CHILD) }
-                } else {
-                    db.profileQueries.profilesOfAccount(principal.accountId).executeAsList()
-                        .map { FamilyMember(it.id, it.nickname, it.avatar_id, Role.valueOf(it.role)) }
-                }
-            }
-            call.respond(family)
+            call.respond(io { services.family(principal) })
         }
         route("/v1/clubs/{clubId}") {
             inClub(ClubRole.MEMBER, dependencies) {
                 get("/members") {
                     val principal = call.devicePrincipal()
                     val clubId = call.parameters["clubId"].orEmpty()
-                    val members = io {
-                        db.clubQueries.membersVisibleTo(
-                            clubId = clubId,
-                            viewerIsOwner = principal.role == Role.OWNER,
-                            viewerAccountId = principal.accountId,
-                            viewerChildId = principal.profileId.takeIf { principal.role == Role.CHILD },
-                        ).executeAsList()
-                            .map { ProfileCard(it.id, it.nickname, it.avatar_id) }
-                    }
-                    call.respond(members)
+                    call.respond(io { services.members(principal, clubId) })
                 }
             }
             inClub(ClubRole.CLUB_ADMIN, dependencies) {
@@ -123,7 +91,7 @@ internal fun Route.clubRoutes(dependencies: ServerDependencies) {
 
 internal fun Route.deviceRoutes(dependencies: ServerDependencies) {
     val links = dependencies.deviceLinks
-    val db = dependencies.database
+    val services = dependencies.services
     codeEntry {
         post("/v1/devices/link") {
             val request = call.receive<LinkDeviceRequest>()
@@ -145,58 +113,20 @@ internal fun Route.deviceRoutes(dependencies: ServerDependencies) {
             }
             get("/v1/devices") {
                 val principal = call.devicePrincipal()
-                val unusedSince = (dependencies.clock.now() - DeviceTokens.UNUSED_FOR).toEpochMilliseconds()
-                val devices = io {
-                    db.deviceSessionQueries.activeSessionsOfAccount(principal.accountId, unusedSince).executeAsList()
-                        .map {
-                            LinkedDevice(
-                                id = it.id,
-                                profileId = it.profile_id,
-                                nickname = it.nickname,
-                                platform = it.platform,
-                                createdAt = it.created_at,
-                                lastSeenAt = it.last_seen_at,
-                                current = it.id == principal.sessionId,
-                            )
-                        }
-                }
-                call.respond(devices)
+                call.respond(io { services.devices(principal) })
             }
             delete("/v1/devices/{sessionId}") {
                 val principal = call.devicePrincipal()
                 val sessionId = call.parameters["sessionId"].orEmpty()
-                val revoked = io {
-                    db.deviceSessionQueries.revokeSessionOfAccount(
-                        now = dependencies.clock.now().toEpochMilliseconds(),
-                        id = sessionId,
-                        accountId = principal.accountId,
-                    ).value
-                }
-                // Another family's session, or one already gone: nothing to see here.
-                if (revoked != 1L) throw ApiProblem.notFound()
+                io { services.revokeDevice(principal, sessionId) }
                 call.respond(HttpStatusCode.NoContent)
             }
         }
     }
 }
 
-/** The clubs [principal] may know about, with which of their family are in each. */
-private fun clubsOf(principal: DevicePrincipal, db: ServerDatabase): List<ClubSummary> {
-    // A child sees their own clubs, not their siblings'.
-    if (principal.role == Role.CHILD) {
-        return db.clubQueries.clubsOfProfile(principal.profileId).executeAsList()
-            .map { ClubSummary(it.id, it.name, listOf(principal.profileId)) }
-    }
-    val ofFamily = db.clubQueries.clubsOfAccount(principal.accountId).executeAsList().map {
-        ClubSummary(it.id, it.name, it.profile_ids.orEmpty().split(',').filter(String::isNotEmpty))
-    }
-    if (principal.role != Role.OWNER) return ofFamily
-    val profiles = ofFamily.associate { it.id to it.profileIds }
-    return db.clubQueries.allClubs().executeAsList().map { ClubSummary(it.id, it.name, profiles[it.id].orEmpty()) }
-}
-
 /** Under [signedIn] there always is one; failing closed all the same. */
 internal fun RoutingCall.devicePrincipal(): DevicePrincipal =
-    principal<DevicePrincipal>() ?: throw ApiProblem(HttpStatusCode.Unauthorized, ErrorCodes.UNAUTHORIZED)
+    principal<DevicePrincipal>() ?: throw ApiProblem.unauthorized()
 
 internal suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
