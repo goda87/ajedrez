@@ -19,4 +19,8 @@
     <string name="parental_error_locked">Demasiados intentos. Espera %1$s antes de probar otra vez.</string>
     <string name="parental_error_short">Tiene que tener al menos 4 caracteres.</string>
     <string name="parental_error_mismatch">No coinciden. Escríbelo igual dos veces.</string>
+    <string name="parental_reason_delete_profile">Borrar un perfil borra también sus partidas, problemas, lecciones y medallas. Hace falta el PIN de una persona adulta.</string>
+    <string name="parental_challenge">Para comprobar que eres una persona adulta: ¿cuánto es %1$d × %2$d?</string>
+    <string name="parental_challenge_answer">Resultado</string>
+    <string name="parental_error_challenge">Ese no es el resultado. Prueba con esta otra operación.</string>
 </resources>

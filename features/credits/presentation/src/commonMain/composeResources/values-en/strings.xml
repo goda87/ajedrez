@@ -20,4 +20,8 @@
     <string name="credits_use_js_joda">Dates in the web version</string>
     <string name="credits_use_ktor">Networking</string>
     <string name="credits_or_later">%1$s or later</string>
+    <string name="credits_use_stockfish_js">The engine in the web version</string>
+    <string name="credits_use_okhttp">Networking on Android</string>
+    <string name="credits_use_okio">Reading and writing data on Android</string>
+    <string name="credits_use_slf4j">Networking’s internal logging</string>
 </resources>

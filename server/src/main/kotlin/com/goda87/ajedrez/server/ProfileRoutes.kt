@@ -2,7 +2,6 @@ package com.goda87.ajedrez.server
 
 import com.goda87.ajedrez.api.AddChildRequest
 import com.goda87.ajedrez.api.ClubMemberRequest
-import com.goda87.ajedrez.api.ClubRole
 import com.goda87.ajedrez.api.ProfileUpdate
 import com.goda87.ajedrez.api.ReportRequest
 import com.goda87.ajedrez.api.Role
@@ -46,11 +45,7 @@ internal fun Route.profileRoutes(dependencies: ServerDependencies) {
                 val principal = call.devicePrincipal()
                 val clubId = call.parameters["clubId"].orEmpty()
                 val profileId = call.parameters["profileId"].orEmpty()
-                io {
-                    profiles.leave(principal, clubId, profileId) {
-                        dependencies.clubRoleOf(principal, clubId) == ClubRole.CLUB_ADMIN
-                    }
-                }
+                io { dependencies.services.leaveClub(principal, clubId, profileId) }
                 call.respond(HttpStatusCode.NoContent)
             }
         }

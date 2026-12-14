@@ -3,6 +3,8 @@ import buildlogic.configureTargets
 plugins {
     alias(libs.plugins.template.kmp.library)
     alias(libs.plugins.template.kmp.compose)
+    // Only for `compose.desktop.currentOs` in the JVM UI tests: this module owns no resources.
+    alias(libs.plugins.jetbrains.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -27,6 +29,10 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+        }
+        jvmTest.dependencies {
+            implementation(libs.jetbrains.compose.ui.test)
+            implementation(compose.desktop.currentOs)
         }
     }
 }

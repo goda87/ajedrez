@@ -86,9 +86,14 @@ private fun materialText(motif: Motif): String = when (motif) {
 
 @Composable
 private fun tacticText(motif: Motif): String = when (motif) {
-    is Motif.Fork -> stringResource(Res.string.coach_motif_fork, yourPiece(motif.piece.type))
+    // These start with an exclamation ("¡Horquilla!"), so the piece opens the next sentence: "Tu caballo…".
+    is Motif.Fork -> stringResource(Res.string.coach_motif_fork, yourPiece(motif.piece.type).capitalized())
 
-    is Motif.Pin -> stringResource(Res.string.coach_motif_pin, theirPiece(motif.pinnedType), motif.pinned.name)
+    is Motif.Pin -> stringResource(
+        Res.string.coach_motif_pin,
+        theirPiece(motif.pinnedType).capitalized(),
+        motif.pinned.name,
+    )
 
     is Motif.Skewer -> stringResource(Res.string.coach_motif_skewer, theirPiece(motif.frontType))
 
@@ -113,6 +118,8 @@ private fun openingText(motif: Motif): String = stringResource(
         else -> error("Not an opening principle: $motif")
     },
 )
+
+private fun String.capitalized() = replaceFirstChar { it.uppercase() }
 
 /** "tu caballo". */
 @Composable

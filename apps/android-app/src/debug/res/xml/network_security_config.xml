@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: plain HTTP to a server on this machine (`adb reverse tcp:8080 tcp:8080`). Release builds keep
-     Android's default, HTTPS only. -->
+<!-- Debug builds only: plain HTTP to a server on this machine (`adb reverse tcp:8080 tcp:8080`). Release builds are HTTPS
+     only: the main manifest sets usesCleartextTraffic="false", since that is only the default from API 28 and minSdk is
+     26. In debug this file takes precedence over that flag. -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>

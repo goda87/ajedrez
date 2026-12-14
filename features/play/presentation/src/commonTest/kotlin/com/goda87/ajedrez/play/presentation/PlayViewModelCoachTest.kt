@@ -128,6 +128,28 @@ class PlayViewModelCoachTest {
         assertEquals(CoachMessage.Ready, vm.state.value.coach?.message)
     }
 
+    /** A rematch that repeats the same opening is a new game: its moves were never reviewed. */
+    @Test
+    fun aNewGameIsReviewedAgainEvenWithTheSameMoves() = runTest(dispatcher) {
+        val bot = Opponent.Bot("owl", Side.BLACK)
+        val vm = viewModel()
+        vm.onMove(blunder)
+        advanceUntilIdle()
+        vm.onKeepMove()
+        advanceUntilIdle()
+
+        repository.current.value = LocalGame(Game.new(), opponent = bot)
+        advanceUntilIdle()
+        repository.current.value =
+            LocalGame(listOf("e4", "e5", "Qh5", "Nc6").fold(Game.new()) { g, m -> g.playSan(m) }, opponent = bot)
+        advanceUntilIdle()
+        vm.onMove(blunder)
+        advanceUntilIdle()
+
+        assertIs<CoachMessage.Warning>(vm.state.value.coach?.message)
+        assertEquals(5, repository.current.value.game.moves.size, "the bot waits again")
+    }
+
     @Test
     fun takingTheMoveBackClearsTheWarningAndOnlyUndoesThePersonsMove() = runTest(dispatcher) {
         val vm = viewModel()

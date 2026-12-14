@@ -31,6 +31,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -120,16 +121,26 @@ internal class PlayViewModel(
         }
     }
 
+    private var keepMoveJob: Job? = null
+    private var hintJob: Job? = null
+
     /** The mover keeps the move the coach warned about: the game goes on (against a bot, it answers now). */
     fun onKeepMove() {
         coachTurns.dismissWarning()
-        launch("let the bot move") { playBotMove() }
+        // A double tap must not start a second search for the same answer.
+        if (keepMoveJob?.isActive == true) return
+        keepMoveJob = viewModelScope.launch { attempt("let the bot move") { playBotMove() } }
     }
 
-    /** The next, more precise hint for the person's move. */
-    fun onHint() = launch("hint") {
-        val game = localGame.value
-        coachTurns.nextHint(game, coachedSides.value.sidesFor(game))
+    /** The next, more precise hint for the person's move. Only the latest request counts. */
+    fun onHint() {
+        hintJob?.cancel()
+        hintJob = viewModelScope.launch {
+            attempt("hint") {
+                val game = localGame.value
+                coachTurns.nextHint(game, coachedSides.value.sidesFor(game))
+            }
+        }
     }
 
     fun onMove(move: Move) = launch("play $move") { playMove(move) }

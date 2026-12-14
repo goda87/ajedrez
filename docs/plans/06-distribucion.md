@@ -6,7 +6,7 @@
 
 | Canal | Coste | Cómo | Prioridad |
 |---|---|---|---|
-| **Web (wasm)** en Cloudflare Pages | 0 € | `./gradlew :apps:web-app:wasmJsBrowserDistribution` → subir a Pages (GitHub Action). `_headers` con COOP/COEP para Stockfish. PWA instalable (manifest + icono) | **1** — funciona en cualquier tablet/PC/móvil moderno |
+| **Web (wasm)** en Cloudflare Pages | 0 € | `./gradlew :apps:web-app:wasmJsBrowserDistribution` → subir a Pages (GitHub Action). Stockfish web es la build *lite single-threaded*: no necesita SharedArrayBuffer ni cabeceras COOP/COEP. PWA instalable (manifest + icono) | **1** — funciona en cualquier tablet/PC/móvil moderno |
 | **Android** APK firmado | 0 € | Release firmado con keystore (fuera del repo) descargable desde la web; o Play Console "prueba cerrada" (25 $ una vez) para actualizaciones automáticas | 2 |
 | **Desktop** | 0 € | `packageDistributionForCurrentOS` para el PC de casa | 3 |
 | **iOS** app nativa KMP | 99 $/año (cuenta compartida con otras apps del propietario) | TestFlight para las familias (hasta 10.000 testers externos, builds caducan a los 90 días) y, cuando esté estable, App Store | **1** junto con la web |

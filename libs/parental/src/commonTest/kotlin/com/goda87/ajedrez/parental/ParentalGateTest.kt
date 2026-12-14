@@ -1,5 +1,6 @@
 package com.goda87.ajedrez.parental
 
+import com.goda87.ajedrez.logging.NoOpLogger
 import com.goda87.ajedrez.storage.InMemoryKeyValueStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,8 +24,13 @@ class ParentalGateTest {
 
     private fun TestScope.pin() = ParentalPin(store, { now }, StandardTestDispatcher(testScheduler))
 
-    private fun TestScope.gate(pin: ParentalPin = pin(), online: OnlineAccess = OnlineAccess(store)) =
-        ParentalGateController(pin, online, setOf(ParentalResetListener { resets++ }))
+    private fun TestScope.gate(
+        pin: ParentalPin = pin(),
+        online: OnlineAccess = OnlineAccess(store),
+        listeners: Set<ParentalResetListener> = setOf(ParentalResetListener { resets++ }),
+    ) = ParentalGateController(pin, online, listeners, NoOpLogger)
+
+    private val ParentalGateController.solution get() = request.value?.challenge?.answer.toString()
 
     @Test
     fun onlyASaltedHashIsKept() = runTest {
@@ -65,14 +71,61 @@ class ParentalGateTest {
         val unlocked = async { gate.requestUnlock(UnlockReason.ONLINE_SETTING) }
         runCurrent()
         assertEquals(PinMode.CREATE, gate.request.value?.mode)
-        gate.submit("12", "12")
+        gate.submit("12", "12", gate.solution)
         assertEquals(PinError.TooShort, gate.request.value?.error)
-        gate.submit("1234", "1243")
+        gate.submit("1234", "1243", gate.solution)
         assertEquals(PinError.Mismatch, gate.request.value?.error)
-        gate.submit("1234", "1234")
+        gate.submit("1234", "1234", gate.solution)
         assertTrue(unlocked.await())
         assertNull(gate.request.value)
         assertEquals(PinCheck.Right, pin().check("1234"))
+    }
+
+    /** After "He olvidado el PIN" a child must not be able to create their own PIN and walk through the gate. */
+    @Test
+    fun creatingAPinWithoutAnOldOneNeedsTheAdultChallenge() = runTest {
+        val gate = gate()
+        val unlocked = async { gate.requestUnlock(UnlockReason.EXTERNAL_LINK) }
+        runCurrent()
+        val first = gate.request.value?.challenge
+        assertTrue(first != null)
+        gate.submit("0000", "0000")
+        assertEquals(PinError.WrongChallenge, gate.request.value?.error)
+        gate.submit("0000", "0000", (first.answer + 1).toString())
+        assertEquals(PinError.WrongChallenge, gate.request.value?.error)
+        assertFalse(pin().isSet.value)
+        gate.submit("0000", "0000", " ${gate.solution} ")
+        assertTrue(unlocked.await())
+    }
+
+    @Test
+    fun aDoubleTapCountsAsOneTry() = runTest {
+        pin().set("1234")
+        val gate = gate()
+        val unlocked = async { gate.requestUnlock(UnlockReason.EXTERNAL_LINK) }
+        runCurrent()
+        val taps = List(2) { async { gate.submit("9999") } }
+        taps.forEach { it.await() }
+        assertEquals(PinError.Wrong(4), gate.request.value?.error)
+        gate.cancel()
+        assertFalse(unlocked.await())
+    }
+
+    @Test
+    fun aFailingResetListenerStillRunsTheOthersAndAnswers() = runTest {
+        pin().set("1234")
+        val gate = gate(
+            listeners = linkedSetOf(
+                ParentalResetListener { error("boom") },
+                ParentalResetListener { resets++ },
+            ),
+        )
+        val unlocked = async { gate.requestUnlock(UnlockReason.ONLINE_SETTING) }
+        runCurrent()
+        gate.forgot()
+        gate.confirmReset()
+        assertFalse(unlocked.await())
+        assertEquals(1, resets)
     }
 
     @Test
@@ -117,6 +170,7 @@ class ParentalGateTest {
         gate.submit("1234")
         runCurrent()
         assertEquals(PinMode.CREATE, gate.request.value?.mode)
+        assertNull(gate.request.value?.challenge, "the old PIN already proved an adult")
         gate.submit("5678", "5678")
         assertTrue(changed.await())
         assertEquals(PinCheck.Right, pin().check("5678"))

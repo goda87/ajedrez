@@ -19,8 +19,6 @@
     <string name="profiles_cancel">Cancelar</string>
     <string name="profiles_delete">Borrar</string>
     <string name="profiles_delete_title">¿Borrar a %1$s?</string>
-    <string name="profiles_delete_body">Se borrarán también sus partidas y su progreso.</string>
-    <string name="profiles_delete_confirm_title">¿Seguro?</string>
     <string name="profiles_delete_confirm_body">No se puede deshacer: %1$s perderá sus partidas para siempre.</string>
     <string name="profiles_delete_confirm">Sí, borrar</string>
     <string name="profiles_last_profile">Tiene que quedar al menos un jugador.</string>

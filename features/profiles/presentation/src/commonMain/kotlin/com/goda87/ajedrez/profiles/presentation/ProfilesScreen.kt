@@ -47,10 +47,8 @@ import com.goda87.ajedrez.profiles.presentation.resources.Res
 import com.goda87.ajedrez.profiles.presentation.resources.profiles_add
 import com.goda87.ajedrez.profiles.presentation.resources.profiles_cancel
 import com.goda87.ajedrez.profiles.presentation.resources.profiles_delete
-import com.goda87.ajedrez.profiles.presentation.resources.profiles_delete_body
 import com.goda87.ajedrez.profiles.presentation.resources.profiles_delete_confirm
 import com.goda87.ajedrez.profiles.presentation.resources.profiles_delete_confirm_body
-import com.goda87.ajedrez.profiles.presentation.resources.profiles_delete_confirm_title
 import com.goda87.ajedrez.profiles.presentation.resources.profiles_delete_title
 import com.goda87.ajedrez.profiles.presentation.resources.profiles_edit
 import com.goda87.ajedrez.profiles.presentation.resources.profiles_last_profile
@@ -215,36 +213,14 @@ private fun DeleteDialog(deleting: DeletingUi, actions: ProfilesActions) {
     val name = deleting.profile.nickname
     AlertDialog(
         onDismissRequest = actions.onDismissDelete,
-        title = {
-            Text(
-                if (deleting.sure) {
-                    stringResource(Res.string.profiles_delete_confirm_title)
-                } else {
-                    stringResource(Res.string.profiles_delete_title, name)
-                },
-            )
-        },
-        text = {
-            Text(
-                if (deleting.sure) {
-                    stringResource(Res.string.profiles_delete_confirm_body, name)
-                } else {
-                    stringResource(Res.string.profiles_delete_body)
-                },
-            )
-        },
+        title = { Text(stringResource(Res.string.profiles_delete_title, name)) },
+        text = { Text(stringResource(Res.string.profiles_delete_confirm_body, name)) },
         confirmButton = {
             Button(
                 onClick = actions.onDeleteConfirmed,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.testTag(if (deleting.sure) "delete_sure" else "delete_first"),
-            ) {
-                Text(
-                    stringResource(
-                        if (deleting.sure) Res.string.profiles_delete_confirm else Res.string.profiles_delete,
-                    ),
-                )
-            }
+                modifier = Modifier.testTag("delete_confirm"),
+            ) { Text(stringResource(Res.string.profiles_delete_confirm)) }
         },
         dismissButton = {
             TextButton(onClick = actions.onDismissDelete) { Text(stringResource(Res.string.profiles_cancel)) }

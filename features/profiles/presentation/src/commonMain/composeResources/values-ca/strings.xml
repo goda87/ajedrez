@@ -19,8 +19,6 @@
     <string name="profiles_cancel">Cancel·la</string>
     <string name="profiles_delete">Esborra</string>
     <string name="profiles_delete_title">Vols esborrar %1$s?</string>
-    <string name="profiles_delete_body">També s’esborraran les seves partides i el seu progrés.</string>
-    <string name="profiles_delete_confirm_title">N’estàs segur?</string>
     <string name="profiles_delete_confirm_body">No es pot desfer: %1$s perdrà les seves partides per sempre.</string>
     <string name="profiles_delete_confirm">Sí, esborra</string>
     <string name="profiles_last_profile">Ha de quedar com a mínim un jugador.</string>

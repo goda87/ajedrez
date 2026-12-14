@@ -29,7 +29,7 @@ style:
     ignorePropertyDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
     ignoreAnnotated: ['Composable', 'Preview']
-    excludes: ['**/test/**', '**/commonTest/**', '**/jvmTest/**', '**/theme/**']
+    excludes: ['**/test/**', '**/commonTest/**', '**/jvmTest/**', '**/jsTest/**', '**/theme/**']
   UnusedPrivateMember:
     ignoreAnnotated: ['Preview']
   WildcardImport:
@@ -48,4 +48,4 @@ potential-bugs:
 
 exceptions:
   TooGenericExceptionCaught:
-    excludes: ['**/test/**', '**/commonTest/**']
+    excludes: ['**/test/**', '**/commonTest/**', '**/jsTest/**']

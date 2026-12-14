@@ -67,9 +67,10 @@ entry (the one exception: append `> **Superseded by** <file>` to the entry you o
 ./gradlew :apps:ios-app:compileKotlinIosSimulatorArm64        # Kotlin + iOS Metro graph; works on Linux too
 ./gradlew :apps:ios-app:linkDebugFrameworkIosSimulatorArm64   # the framework itself, macOS only
 
-# Backend (JVM) — see server/README.md
-./gradlew :server:test
-./gradlew :server:run                                   # http://localhost:8080/health
+# Backend — see server/README.md: one core (:server:core, jvm + js), two hosts (Ktor :server, Cloudflare :server:workers)
+./gradlew :server:core:check :server:check :server:workers:check   # :server:check runs the Ktor suite twice (routerTest)
+./gradlew :server:run                                   # Ktor host: http://localhost:8080/health
+(cd server/workers && npm ci && npm run dev)            # Cloudflare host (workerd): http://localhost:8787/health
 
 # Code quality — run before every commit
 ./scripts/run_pr_checks.sh
@@ -129,7 +130,9 @@ features/lessons ✅   Lessons with stars: how pieces move, check, mate, castlin
 features/medals ✅    Practice streak (rest days allowed) and milestone medals
 features/account ✅  Invitation redeem, family profiles, linked devices
 features/online ✅   Club members, challenges, online games
-server/ ✅           Ktor (JVM) + SQLite backend, Docker image
+server/ ✅           Ktor (JVM) + SQLite backend, Docker image — the Ktor host of server/core
+server/core ✅       Backend core (jvm + js): schema, services, ApiRouter — shared by both hosts (ADR-0009)
+server/workers ✅    Cloudflare Workers + Durable Object host of server/core (Kotlin/JS, wrangler)
 tools/              JVM utilities: bot-arena calibration ✅, puzzle-pack builder ✅
 ```
 
@@ -140,6 +143,9 @@ tools/              JVM utilities: bot-arena calibration ✅, puzzle-pack builde
 - **Engines only through `ChessEngine`** (ADR-0006). One Stockfish instance per app; every search is cancellable
   and runs off the main thread. Tests use a `FakeChessEngine`.
 - `libs/chess`, `libs/coach` and `libs/api-contract` must stay free of Compose and Ktor: the server consumes them.
+  `libs/chess` and `libs/api-contract` also build for Kotlin/JS (the Cloudflare host): keep them free of `java.*`.
+- A backend endpoint lives in `server/core`'s `ApiRouter` **and** in the Ktor routes; `:server:routerTest` keeps
+  them equal. Backend services stay synchronous: the Durable Object host runs each request without awaiting.
 - Every rules change comes with tests: **perft** for move generation, FEN round-trips, SAN edge cases. Every coach
   motif detector has positive and negative FEN-based tests.
 - The board is stateless (`ChessBoard(state, onMove…)`); game state lives in ViewModels / `Game`.

@@ -53,7 +53,15 @@ internal class CoachTurns(private val coach: Coach) {
 
     fun onGameChanged(game: Game) = _state.update { current ->
         val stale = current.messageGame != null && current.messageGame !== game
-        if (stale) current.copy(message = CoachMessage.Ready, messageGame = null) else current
+        when {
+            // A new game (a rematch, another opponent): the last game's praise goes, and its reviewed moves must not
+            // stand for this one's, or repeating the same opening would skip the coach's warnings.
+            game.moves.isEmpty() && !current.reviewing -> CoachState()
+
+            stale -> current.copy(message = CoachMessage.Ready, messageGame = null)
+
+            else -> current
+        }
     }
 
     /**
@@ -142,7 +150,8 @@ internal fun PlayUiState.withCoach(
     val game = local.game
     val warning = coach.message is CoachMessage.Warning
     val toMove = game.position.sideToMove.takeIf { !game.isOver && it in sides }
-    val hint = coach.message as? CoachMessage.Hint
+    // A hint computed for a position that is gone (the person moved while the coach was thinking) is not shown.
+    val hint = (coach.message as? CoachMessage.Hint)?.takeIf { coach.messageGame === game }
     val threats = toMove?.takeIf {
         sides.getValue(it).showThreats && !warning
     }?.let { threatArrows(local, it) }.orEmpty()

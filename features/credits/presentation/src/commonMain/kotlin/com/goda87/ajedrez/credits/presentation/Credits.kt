@@ -8,10 +8,14 @@ import com.goda87.ajedrez.credits.presentation.resources.credits_use_kchesslib
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_kotlin
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_ktor
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_metro
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_okhttp
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_okio
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_openings
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_pieces
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_puzzles
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_slf4j
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_stockfish
+import com.goda87.ajedrez.credits.presentation.resources.credits_use_stockfish_js
 import com.goda87.ajedrez.credits.presentation.resources.credits_use_stockfish_multiplatform
 import org.jetbrains.compose.resources.StringResource
 
@@ -23,6 +27,9 @@ public enum class License(internal val title: String, internal val textPath: Str
 
     /** BSD texts carry their copyright holders: one file per work. */
     BSD_3_CLAUSE_JS_JODA("BSD 3-Clause", "files/licenses/BSD-3-Clause-js-joda.txt"),
+
+    /** MIT texts carry their copyright holders too. */
+    MIT_SLF4J("MIT", "files/licenses/MIT-slf4j.txt"),
 }
 
 internal data class Credit(
@@ -41,6 +48,8 @@ internal data class Credit(
  */
 internal val credits: List<Credit> = listOf(
     Credit("Stockfish", "The Stockfish developers", Res.string.credits_use_stockfish, License.GPL_3_0),
+    // The web build runs Stockfish compiled to WebAssembly by this project (apps/web-app fetches it from npm).
+    Credit("Stockfish.js", "Chess.com, LLC", Res.string.credits_use_stockfish_js, License.GPL_3_0),
     Credit(
         "Stockfish Multiplatform",
         "Axel Levy",
@@ -63,6 +72,10 @@ internal val credits: List<Credit> = listOf(
     Credit("AndroidX", "Google", Res.string.credits_use_androidx, License.APACHE_2_0),
     Credit("Metro", "Zac Sweers", Res.string.credits_use_metro, License.APACHE_2_0),
     Credit("Ktor", "JetBrains", Res.string.credits_use_ktor, License.APACHE_2_0),
+    // Ktor's Android engine and what it brings along.
+    Credit("OkHttp", "Square, Inc.", Res.string.credits_use_okhttp, License.APACHE_2_0),
+    Credit("Okio", "Square, Inc.", Res.string.credits_use_okio, License.APACHE_2_0),
+    Credit("SLF4J", "QOS.ch", Res.string.credits_use_slf4j, License.MIT_SLF4J),
     // Comes with kotlinx-datetime on the web (wasmJs) only.
     Credit(
         "js-joda",

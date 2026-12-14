@@ -50,17 +50,11 @@ answers *what's next*.
 | `lessons` | `domain`, `data`, `presentation` | Tab "Aprender" (plan 4): 12 lessons in `LessonCatalog` (piece moves, values, check, mate, ladder mate, castling, en passant), each a list of `LessonStep(fen, goal, maxMoves)`. `StepRun` plays a step: one-move goals reject other moves; in multi-move steps the other side passes (`Position.passTurn`) unless in check, except in the mates, where its king fights back (`Opponent`). Stars by slips (`Stars`), best kept per profile (`profile.<id>.lessons.progress`). Texts in `LessonTexts.kt` (`lesson_<id>_title`, `lesson_<id>_<n>`) |
 | `puzzles` | `domain`, `data`, `presentation` | Tab "Problemas" (plan 4). `files/puzzles.tsv` (31k Lichess puzzles, CC0, built by `tools/puzzle-pack`) loaded once by `PuzzleBookLoader` (a `PuzzleBookSource`). `PuzzleAttempt` plays a puzzle (setup move first, any checkmate also solves), `PuzzleRating` (Glicko-2 without volatility, starts at 600), `PuzzlePicker` (near the rating, not seen lately), modes `PuzzleMode` daily / rated / theme / streak. Progress per profile (`profile.<id>.puzzles.progress`, `StoredPuzzleProgressRepository`, `PuzzlesProfileData`); `Today` gives the date. Screens: `PuzzlesRoute` (home) and `PuzzleRoute(mode, theme)` |
 | `credits` | `presentation` | "Créditos y licencias" (a `SettingsLink`): free-software notice, source-code link (opened through `ParentalGate`), third-party credits (`Credits.kt`, keep in step with runtime deps) and the bundled license texts (`composeResources/files/licenses/`; the GPL copy must equal the root `LICENSE`, a test checks it) |
-| `profiles` | `domain`, `data`, `presentation` | Local player profiles (nickname + piece avatar + colour + child/adult). `ProfileGate` (an `AppGate`): first-run "¡Hola!" form and "¿Quién juega?" when there are several. `ProfilesRoute` (from Ajustes): add/edit/reorder/delete (double confirmation), switch player (also `SwitchPlayerAction`, a `TopBarAction` in Jugar). Per-profile data: `ProfileId?.scopedKey()` + `ProfileDataOwner` set |
+| `profiles` | `domain`, `data`, `presentation` | Local player profiles (nickname + piece avatar + colour + child/adult). `ProfileGate` (an `AppGate`): first-run "¡Hola!" form and "¿Quién juega?" when there are several. `ProfilesRoute` (from Ajustes): add/edit/reorder/delete (a confirmation, then the parental PIN), switch player (also `SwitchPlayerAction`, a `TopBarAction` in Jugar). Per-profile data: `ProfileId?.scopedKey()` + `ProfileDataOwner` set |
 | `account` | `domain`, `data`, `presentation` | "Cuenta online" (a `SettingsLink` shown only when online is open, behind `ParentalGate`): redeem an invitation with the device's players, link a device by code, link online children to local players, and — with the adult here — add, rename, avatar, clubs, erase a child or the family, devices and link codes. `ServerOnlineAccountRepository` maps the backend to `AccountProblem`s; a PIN reset forgets the sessions |
 | `online` | `domain`, `data`, `presentation` | The "Online" tab (`requiresOnline`): as the active player's linked session — "Te toca", challenges received and sent, siblings and clubmates to challenge (turn-based with optional days per move, or live 10+5), block and report; the online game screen (board on the player's turn only, server-refereed moves, draws, resignation, closed reactions, live clocks). Live updates through `OnlineEvents` reload what is on screen |
 | `settings` | `domain`, `data`, `presentation` | Theme mode (observed by `App()`, stored in `KeyValueStore`), "Control parental" (the "Solo offline" switch and create/change PIN, both through `ParentalGate`), contributed `SettingsLink`s, app version |
 
-## Planned modules (not created yet)
-
-| Module | Phase | Responsibility |
-|---|---|---|
-| `libs/api-contract` | 5 ✅ | DTOs, `ServerEvent`, roles and `ErrorCodes` shared by app and server (kotlinx-serialization only) |
-| `features/account`, `features/online` | 5 | Invitations, profiles, devices; clubs, challenges, online games |
 
 ## Libraries (`libs/`)
 
@@ -78,13 +72,21 @@ answers *what's next*.
 | `network` | `createHttpClient()`, `NetworkModule` (the app's `HttpClient`), `HttpError`, `AppJson`. Engine injected by the shell |
 | `navigation` | `Navigator`, `NavigationState`, `SubgraphContributor`, `TopLevelDestination`, `PopUpTo`, `NavKeySerializer`, `AppGate` (UI shown before the app, nested by `App()`), `SettingsLink` (a settings entry opening another feature's route), `TopBarAction` (a button another feature puts in a tab's top bar), `GameReviewLinks` (the review's routes, for play), `MedalsLink` |
 | `parental` | Parental control (ADR-0008), device-wide: `ParentalPin` (PBKDF2-HMAC-SHA256 + salt in `Pbkdf2.kt`, lock-out after 5 wrong tries), `OnlineAccessGate` / `OnlineAccess` ("Solo offline", closed on a new install), `ParentalGate` (`requestUnlock(reason)`, `changePin()`) drawn app-wide by `ParentalGateHost` (an `AppGate`), `ParentalResetListener` (online features sign out on "He olvidado el PIN"), `rememberExternalLinkOpener` (the only way to open an external link) |
+| `api-contract` | DTOs, `ServerEvent`, roles and `ErrorCodes` shared by app and server (`AccountDtos.kt`, `GameDtos.kt`, `Roles.kt`, `Errors.kt`). kotlinx-serialization only: no Compose, no Ktor |
 | `api-client` | The only way to the backend: `ApiClient.http` refuses every request with `OnlineDisabledException` while the gate is closed; `whileOnline { }` runs long-lived connections (WebSocket) and cancels them when it closes. `AccountApi`, `FamilyAdminApi`, `ChallengesApi`, `GamesApi` (every endpoint, `ApiException` with the server's code), `OnlineSessions` (tokens in `SecureStore`, linked to local profiles), `OnlineEvents` (event stream with reconnection and backoff) |
 | `designsystem` | `AppTheme` (colors, spacing), `AppTopBar`, `LinkCard`, `LoadingContent` / `ErrorContent` / `EmptyContent`, `common_*` strings. Re-exports Material 3 + icons |
 
 ## Server (`server/`)
 
-The backend (phase 5, ADR-0007): a JVM application, never part of `apps/app`. Ktor (CIO) + SQLite through
-SQLDelight (schema = `src/main/sqldelight/migrations/N.sqm`, queries in `*.sq`). `Application.module(ServerDependencies)`
+The backend (phase 5, ADR-0007, ADR-0009), never part of `apps/app`: one core, two hosts.
+
+| Module | What |
+|---|---|
+| `server/core` (`:server:core`, jvm + js) | SQLDelight schema (`src/commonMain/sqldelight/migrations/N.sqm`, queries in `*.sq`), the services (`Invites`, `DeviceLinks`, `DeviceTokens`, `Profiles`, `Challenges`/`Blocks`, `Games`, `Policies.kt`), `ServerServices` (all of them + `clubRoleOf` and the account reads), `AdminCli`, and `ApiRouter`: the whole REST API, host-independent and synchronous (auth, roles, club checks, errors, CORS, rate limits, `POST /v1/admin/command`). `Platform.kt` (secure random, SHA-256, NFD) per platform. jsMain: `SyncSqlDriver` (SQLDelight over a synchronous `SqlBackend`) and `SqlDump` (backups as SQL text) |
+| `server` (`:server`, Ktor) | The Ktor host, described below; `routerTest` runs its suite through `ApiRouter`, `contractTest` plays the end-to-end scenario against `AJEDREZ_CONTRACT_URL` |
+| `server/workers` (`:server:workers`, Kotlin/JS) | The Cloudflare host (plan 05b): `WorkerServer` runs the core in one Durable Object (SQLite, WebSockets with the Hibernation API, `SocketPresence`, alarm for live clocks / revoked sessions / daily R2 backup); `worker/index.js` is the runtime glue, `wrangler.toml` the deployment, `scripts/worker-admin.sh` the admin CLI. Runbook: `docs/runbooks/backend-cloudflare.md` |
+
+The Ktor host: a JVM application on Ktor (CIO) + SQLite through the core's SQLDelight schema. `Application.module(ServerDependencies)`
 installs everything; `DeviceTokens` (hashed bearer tokens, 180 days unused → expired); `Auth.kt` route helpers
 `signedIn` / `withRole` / `inClub` (outsiders get 404); `codeEntry` (strict rate limit); `redactPath` masks typed
 codes in logs. Plan 5.2: `Invites` (codes like `TORRE-7KQ2X`, redeem with parental consent → family account, adult

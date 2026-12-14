@@ -20,4 +20,8 @@
     <string name="credits_use_js_joda">Fechas en la versión web</string>
     <string name="credits_use_ktor">Red</string>
     <string name="credits_or_later">%1$s o posterior</string>
+    <string name="credits_use_stockfish_js">El motor en la versión web</string>
+    <string name="credits_use_okhttp">Red en Android</string>
+    <string name="credits_use_okio">Lectura y escritura de datos en Android</string>
+    <string name="credits_use_slf4j">Registro interno de la red</string>
 </resources>

@@ -51,6 +51,9 @@ public class PositionEvaluator(private val engine: ChessEngine) {
             engine.analyse(position, SearchLimits(depth = settings.depth), settings.lines)
         }
         val eval = PositionEval(position, lines)
+        // No line for a position with moves means the engine had nothing to say this time (stopped, restarted):
+        // remembering that would keep the coach quiet about this position for the rest of the session.
+        if (lines.isEmpty() && position.legalMoves.isNotEmpty()) return eval
         mutex.withLock {
             cache[key] = eval
             // Insertion order: drop the oldest entries.

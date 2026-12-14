@@ -16,7 +16,13 @@ internal class FakeUciBackend(var answer: (UciPosition) -> UciSearchResult) : Uc
     val searchStarted = CompletableDeferred<Unit>()
     private var stopSignal = CompletableDeferred<Unit>()
 
+    /** When set, `setoption` waits for it, like a worker still loading. */
+    var optionsReady: CompletableDeferred<Unit>? = null
+    val optionStarted = CompletableDeferred<Unit>()
+
     override suspend fun setOption(name: String, value: String) {
+        optionStarted.complete(Unit)
+        optionsReady?.await()
         options += name to value
     }
 

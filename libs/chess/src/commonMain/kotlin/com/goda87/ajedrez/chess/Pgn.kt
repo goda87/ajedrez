@@ -2,7 +2,9 @@ package com.goda87.ajedrez.chess
 
 internal object Pgn {
     private const val LINE_WIDTH = 80
-    private val TAG = Regex("""^\s*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\s*]\s*$""")
+
+    // The closing `\]` is escaped: Kotlin/JS compiles regexes with the `u` flag, which rejects a lone `]`.
+    private val TAG = Regex("""^\s*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\s*\]\s*$""")
     private val MOVE_NUMBER = Regex("""^\d+\.+$""")
     private val NUMBER_AND_MOVE = Regex("""^(\d+\.+)(\S+)$""")
     private val RESULT_TOKENS = setOf("1-0", "0-1", "1/2-1/2", "*")
@@ -42,18 +44,10 @@ internal object Pgn {
     }
 
     fun read(pgn: String): Game {
-        val tags = mutableMapOf<String, String>()
-        val movetext = StringBuilder()
-        for (line in pgn.lines()) {
-            val tag = TAG.matchEntire(line)
-            when {
-                tag != null -> tags[tag.groupValues[1]] = unescape(tag.groupValues[2])
-                !line.trimStart().startsWith("%") -> movetext.append(line.substringBefore(';')).append(' ')
-            }
-        }
+        val (tags, movetext) = firstGame(pgn)
         var game = Game.new(tags["FEN"]?.let { Position.fromFen(it) } ?: Position.START)
         var resultToken: String? = null
-        for (token in tokenize(stripCommentsAndVariations(movetext.toString()))) {
+        for (token in tokenize(stripCommentsAndVariations(movetext))) {
             if (token in RESULT_TOKENS) {
                 resultToken = token
                 break
@@ -61,6 +55,25 @@ internal object Pgn {
             if (!token.startsWith("$") && !MOVE_NUMBER.matches(token)) game = game.playSan(token)
         }
         return withDeclaredResult(game, resultToken ?: tags["Result"])
+    }
+
+    /** The tags and movetext of the file's first game. */
+    private fun firstGame(pgn: String): Pair<Map<String, String>, String> {
+        val tags = mutableMapOf<String, String>()
+        val movetext = StringBuilder()
+        for (line in pgn.lines()) {
+            val tag = TAG.matchEntire(line)
+            when {
+                // A tag after the movetext starts the next game of the file: only the first is read.
+                tag != null && movetext.isNotBlank() -> break
+
+                tag != null -> tags[tag.groupValues[1]] = unescape(tag.groupValues[2])
+
+                // `;` comments are left to stripCommentsAndVariations: a `;` inside `{…}` is plain comment text.
+                !line.trimStart().startsWith("%") -> movetext.append(line).append('\n')
+            }
+        }
+        return tags to movetext.toString()
     }
 
     /** A decisive result without mate in the movetext is recorded as a resignation: PGN does not say why. */
@@ -76,17 +89,51 @@ internal object Pgn {
 
     private fun unescape(value: String): String = value.replace("\\\"", "\"").replace("\\\\", "\\")
 
+    /**
+     * Removes `{…}` and `;…` comments and `(…)` variations. Each leaves a space behind, so a comment written
+     * without spaces (`1. e4{good}e5`) still separates the moves around it.
+     */
     private fun stripCommentsAndVariations(text: String): String {
         val out = StringBuilder()
         var depth = 0
         var inComment = false
+        var inLineComment = false
         for (c in text) {
             when {
-                inComment -> if (c == '}') inComment = false
-                c == '{' -> inComment = true
-                c == '(' -> depth++
-                c == ')' -> depth = (depth - 1).coerceAtLeast(0)
-                depth == 0 -> out.append(c)
+                inComment -> {
+                    if (c == '}') {
+                        inComment = false
+                        out.append(' ')
+                    }
+                }
+
+                inLineComment -> {
+                    if (c == '\n') {
+                        inLineComment = false
+                        out.append(' ')
+                    }
+                }
+
+                c == '{' -> {
+                    inComment = true
+                }
+
+                c == ';' -> {
+                    inLineComment = true
+                }
+
+                c == '(' -> {
+                    depth++
+                }
+
+                c == ')' -> {
+                    depth = (depth - 1).coerceAtLeast(0)
+                    out.append(' ')
+                }
+
+                depth == 0 -> {
+                    out.append(c)
+                }
             }
         }
         return out.toString()

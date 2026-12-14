@@ -9,6 +9,7 @@ import com.goda87.ajedrez.engine.EngineLine
 import com.goda87.ajedrez.engine.SearchLimits
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 class GameAnalyzerTest {
@@ -56,6 +57,23 @@ class GameAnalyzerTest {
         assertEquals(Side.BLACK, analysis.moverOf(3))
         assertEquals(2, analysis.verdictsOf(Side.WHITE).size)
         assertEquals(setOf(Side.WHITE, Side.BLACK), Side.entries.filter { analysis.accuracyOf(it) != null }.toSet())
+    }
+
+    @Test
+    fun anEmptyAnswerFromTheEngineIsAskedAgainNextTime() = runTest {
+        var calls = 0
+        val engine = object : ChessEngine {
+            override suspend fun bestMove(game: Game, limits: SearchLimits, elo: Int?): Move = error("not used")
+
+            override suspend fun analyse(position: Position, limits: SearchLimits, lines: Int): List<EngineLine> {
+                calls++
+                return if (calls == 1) emptyList() else ScriptedEngine(emptyMap()).analyse(position, limits, lines)
+            }
+        }
+        val evaluator = PositionEvaluator(engine)
+        assertTrue(evaluator.evaluate(Position.START).lines.isEmpty())
+        assertTrue(evaluator.evaluate(Position.START).lines.isNotEmpty())
+        assertEquals(2, calls)
     }
 
     @Test

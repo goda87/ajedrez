@@ -7,10 +7,10 @@ import com.goda87.ajedrez.api.LinkDeviceResponse
 import com.goda87.ajedrez.api.Role
 import com.goda87.ajedrez.api.SessionGrant
 import com.goda87.ajedrez.server.db.ServerDatabase
-import java.security.SecureRandom
-import java.util.UUID
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.uuid.Uuid
 
 /**
  * Adding a device to a family (docs/SAFETY_PRIVACY.md, "Sesiones"): the adult's device asks for a 6-digit code for
@@ -18,10 +18,12 @@ import kotlin.time.Duration.Companion.minutes
  * works once, and a family has one live code at a time (a new one ends the last). Guessing is held back by the
  * rate limit on typed codes, the short life of each code and how few of them are live.
  */
-class DeviceLinks(private val database: ServerDatabase, private val clock: Clock, private val tokens: DeviceTokens) {
-    private val random = SecureRandom()
-
-    fun createCode(caller: DevicePrincipal, profileIds: List<String>): LinkCodeResponse {
+public class DeviceLinks(
+    private val database: ServerDatabase,
+    private val clock: Clock,
+    private val tokens: DeviceTokens,
+) {
+    public fun createCode(caller: DevicePrincipal, profileIds: List<String>): LinkCodeResponse {
         val wanted = profileIds.distinct()
         ensure(wanted.isNotEmpty() && wanted.size <= MAX_PROFILES) { ApiProblem.badRequest() }
         return database.writeTransaction {
@@ -37,7 +39,7 @@ class DeviceLinks(private val database: ServerDatabase, private val clock: Clock
                         null
                 }
                 ?: error("No free link code after $ATTEMPTS attempts")
-            val id = UUID.randomUUID().toString()
+            val id = Uuid.random().toString()
             val expiresAt = (now + LIFETIME).toEpochMilliseconds()
             database.linkCodeQueries.insertLinkCode(
                 id,
@@ -51,7 +53,7 @@ class DeviceLinks(private val database: ServerDatabase, private val clock: Clock
         }
     }
 
-    fun link(request: LinkDeviceRequest): LinkDeviceResponse {
+    public fun link(request: LinkDeviceRequest): LinkDeviceResponse {
         ensure(request.platform in Platforms.ALL) { ApiProblem.badRequest() }
         val code = request.code.filter(Char::isDigit)
         ensure(code.length == CODE_DIGITS) { ApiProblem.notFound(ErrorCodes.LINK_CODE_INVALID) }
@@ -72,10 +74,10 @@ class DeviceLinks(private val database: ServerDatabase, private val clock: Clock
         }
     }
 
-    private fun newCode(): String = (1..CODE_DIGITS).map { random.nextInt(DIGITS) }.joinToString("")
+    private fun newCode(): String = (1..CODE_DIGITS).map { SecureRandom.nextInt(DIGITS) }.joinToString("")
 
-    companion object {
-        val LIFETIME = 10.minutes
+    public companion object {
+        public val LIFETIME: Duration = 10.minutes
         private const val CODE_DIGITS = 6
         private const val DIGITS = 10
         private const val ATTEMPTS = 20

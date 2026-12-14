@@ -113,4 +113,35 @@ class ChessBoardUiTest {
         waitForIdle()
         assertEquals(Position.START.play(move("e2e4")).play(move("e7e5")), state.position)
     }
+
+    /** New arrows or highlights (a hint, the coach) must not drop what the person is doing on the board. */
+    @Test
+    fun aNewArrowKeepsTheSelectionAndTheOpenPromotion() = runComposeUiTest {
+        val moves = mutableListOf<Move>()
+        var state by mutableStateOf(BoardUiState(Position.fromFen("k7/4P3/8/8/8/8/8/4K3 w - - 0 1")))
+        setContent { ChessBoard(state, onMove = { moves += it }, modifier = Modifier.size(400.dp)) }
+        onNodeWithTag("square_e7").performClick()
+        state = state.copy(arrows = listOf(BoardArrow(move("e1d2").from, move("e1d2").to, ArrowKind.BEST)))
+        onNodeWithTag("square_e7").assertIsSelected()
+        onNodeWithTag("square_e8").performClick()
+        state = state.copy(arrows = emptyList())
+        onNodeWithTag("promotion_${PieceType.QUEEN.name}").performClick()
+        assertEquals(listOf(move("e7e8q")), moves)
+    }
+
+    /** A scroll that starts on the board is not a tap: it must not play the selected piece where it started. */
+    @Test
+    fun aSwipeFromAnEmptySquareDoesNotMoveTheSelectedPiece() = runComposeUiTest {
+        val moves = mutableListOf<Move>()
+        setContent {
+            ChessBoard(BoardUiState(Position.START), onMove = { moves += it }, modifier = Modifier.size(400.dp))
+        }
+        onNodeWithTag("square_e2").performClick()
+        onNodeWithTag("square_e4").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -height * 2f))
+            up()
+        }
+        assertEquals(emptyList(), moves)
+    }
 }

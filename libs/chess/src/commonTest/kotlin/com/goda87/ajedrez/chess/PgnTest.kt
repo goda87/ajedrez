@@ -32,6 +32,26 @@ class PgnTest {
     }
 
     @Test
+    fun aSemicolonInsideABraceCommentDoesNotEndTheGame() {
+        val game = Game.fromPgn("1. e4 {threatens; nothing yet} e5 2. Nf3 ; a line comment\nNc6 *")
+        assertEquals(listOf("e4", "e5", "Nf3", "Nc6"), game.sanMoves)
+    }
+
+    @Test
+    fun aCommentWithoutSpacesStillSeparatesTheMoves() {
+        assertEquals(listOf("e4", "e5", "Nf3"), Game.fromPgn("1. e4{good}e5(1... c5)2. Nf3 *").sanMoves)
+    }
+
+    @Test
+    fun onlyTheFirstGameOfAFileIsRead() {
+        // The second game's FEN tag must not become the first game's start position.
+        val pgn = "[White \"Ana\"]\n\n1. e4 e5 1-0\n\n[FEN \"4k3/8/8/8/8/8/4P3/4K3 w - - 0 1\"]\n\n1. e3 0-1\n"
+        val game = Game.fromPgn(pgn)
+        assertEquals(listOf("e4", "e5"), game.sanMoves)
+        assertEquals(GameResult.Resignation(Side.WHITE), game.result)
+    }
+
+    @Test
     fun readsCommentsVariationsAndNags() {
         val pgn =
             """

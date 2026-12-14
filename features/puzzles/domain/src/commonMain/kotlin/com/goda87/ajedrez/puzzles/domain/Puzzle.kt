@@ -72,18 +72,24 @@ public data class PuzzleAttempt(
     val ply: Int = 1,
     val mistakes: Int = 0,
     val solutionShown: Boolean = false,
-    /** The solver's last move when it was another checkmate than the stored one. */
+    /**
+     * The solver's last move when it mated otherwise than the stored line: another mate, or a mate before the
+     * stored line's last move. It is then move number [ply].
+     */
     val otherMate: Move? = null,
 ) {
-    /** The moves as they were played: the stored ones, ending with the solver's own mate if it was another. */
-    val played: List<Move> get() = otherMate?.let { puzzle.moves.dropLast(1) + it } ?: puzzle.moves
+    /**
+     * The moves as they were played: the stored ones up to the solver's own mate if it was another. The stored moves
+     * after it were never played (and may not even be legal there).
+     */
+    val played: List<Move> get() = otherMate?.let { puzzle.moves.take(ply - 1) + it } ?: puzzle.moves
 
     val position: Position get() = played.take(ply).fold(puzzle.start) { position, move -> position.play(move) }
 
-    val isSolved: Boolean get() = ply >= puzzle.moves.size
+    val isSolved: Boolean get() = otherMate != null || ply >= puzzle.moves.size
 
     /** The move the solver should play now; `null` once solved. */
-    val expected: Move? get() = puzzle.moves.getOrNull(ply)
+    val expected: Move? get() = if (isSolved) null else puzzle.moves.getOrNull(ply)
 
     /** Solved at the first try, without the answer. */
     val isClean: Boolean get() = isSolved && mistakes == 0 && !solutionShown
@@ -97,10 +103,22 @@ public data class PuzzleAttempt(
         val position = position
         val mates = position.isLegal(move) && position.play(move).isCheckmate
         return when {
-            mates -> copy(ply = puzzle.moves.size, otherMate = move.takeIf { it != expected }) to PuzzleStep.SOLVED
-            move != expected -> copy(mistakes = mistakes + 1) to PuzzleStep.WRONG
-            ply + 1 >= puzzle.moves.size -> copy(ply = puzzle.moves.size) to PuzzleStep.SOLVED
-            else -> copy(ply = ply + 2) to PuzzleStep.CORRECT
+            mates -> {
+                val endsTheLine = move == expected && ply + 1 >= puzzle.moves.size
+                copy(ply = ply + 1, otherMate = move.takeUnless { endsTheLine }) to PuzzleStep.SOLVED
+            }
+
+            move != expected -> {
+                copy(mistakes = mistakes + 1) to PuzzleStep.WRONG
+            }
+
+            ply + 1 >= puzzle.moves.size -> {
+                copy(ply = puzzle.moves.size) to PuzzleStep.SOLVED
+            }
+
+            else -> {
+                copy(ply = ply + 2) to PuzzleStep.CORRECT
+            }
         }
     }
 }

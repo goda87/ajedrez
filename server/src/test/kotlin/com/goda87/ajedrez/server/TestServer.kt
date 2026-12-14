@@ -71,8 +71,12 @@ class TestServer(config: ServerConfig = ServerConfig()) {
     fun run(extraRoutes: Route.() -> Unit = {}, block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) =
         testApplication {
             application {
-                module(dependencies)
-                routing(extraRoutes)
+                if (throughRouter) {
+                    routerModule(dependencies)
+                } else {
+                    module(dependencies)
+                    routing(extraRoutes)
+                }
             }
             val client = createClient { install(ContentNegotiation) { json(ApiJson) } }
             block(client)

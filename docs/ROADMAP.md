@@ -11,6 +11,7 @@ disfrutar la app desde la fase 1 sin servidor ni coste.
 | 3 | **Entrenador**: pistas, avisos, revisión de partida con explicaciones | [`plans/03-entrenador.md`](plans/03-entrenador.md) | ✅ 2026-12-10 (falta ajustar umbrales con partidas reales) |
 | 4 | **Puzzles y lecciones** | [`plans/04-puzzles-y-lecciones.md`](plans/04-puzzles-y-lecciones.md) | ✅ 2026-12-10 |
 | 5 | **Backend + online cerrado** (clubs, invitaciones, partidas por turnos y en vivo) | [`plans/05-online.md`](plans/05-online.md) | ⏳ |
+| 5b | **Backend alternativo en Cloudflare Workers + Durable Objects** (0 €, UE, mismo API; Ktor se conserva) | [`plans/05b-backend-cloudflare.md`](plans/05b-backend-cloudflare.md) | ✅ 2026-12-13 en local (falta desplegar con la cuenta del propietario) |
 | 6 | **Distribución** a la clase (web, Android, iOS opcional) | [`plans/06-distribucion.md`](plans/06-distribucion.md) | ⏳ |
 | 7 | Opcionales: Maia (bots humanos), explicaciones con LLM, notificaciones push, email del colegio | [`plans/07-opcionales.md`](plans/07-opcionales.md) | 💤 |
 
@@ -39,5 +40,6 @@ adelantarse a la 3–4.
 | Decisión | Dónde | Bloquea |
 |---|---|---|
 | ¿Comprar dominio en Cloudflare (~10 €/año) para usar Tunnel, o DuckDNS + Caddy? | ADR-0007 | Fase 5.5 |
+| Oracle sin capacidad (A1 y E2.1.Micro, 2026-12-13): ¿Workers + DO (ADR-0009) como host por defecto? El PITR de 30 días de los DO no se puede acortar: ¿se acepta frente a las copias ≤ 7 días de `SAFETY_PRIVACY.md`? | `plans/05b-backend-cloudflare.md`, ADR-0009 | Fase 5.5 |
 | ¿Permitir entrada por email del colegio? (requiere probar si llega correo externo) | `SAFETY_PRIVACY.md` | Fase 7 |
 | Nombre definitivo, icono y personajes de los bots | `PRODUCT.md` | Fase 2 (estético) |

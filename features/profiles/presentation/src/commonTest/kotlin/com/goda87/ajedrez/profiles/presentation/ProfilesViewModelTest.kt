@@ -1,6 +1,8 @@
 package com.goda87.ajedrez.profiles.presentation
 
 import app.cash.turbine.test
+import com.goda87.ajedrez.parental.ParentalGate
+import com.goda87.ajedrez.parental.UnlockReason
 import com.goda87.ajedrez.profiles.domain.AskWhoPlaysUseCase
 import com.goda87.ajedrez.profiles.domain.CreateProfileUseCase
 import com.goda87.ajedrez.profiles.domain.DeleteProfileUseCase
@@ -37,6 +39,8 @@ class ProfilesViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
+    private val gate = FakeParentalGate()
+
     private fun viewModel() = ProfilesViewModel(
         observeProfiles = ObserveProfilesUseCase(repository),
         observeActiveProfile = ObserveActiveProfileUseCase(repository),
@@ -45,6 +49,7 @@ class ProfilesViewModelTest {
         deleteProfile = DeleteProfileUseCase(repository, setOf(owner)),
         moveProfile = MoveProfileUseCase(repository),
         askWhoPlays = AskWhoPlaysUseCase(repository),
+        gate = gate,
     )
 
     @Test
@@ -86,23 +91,39 @@ class ProfilesViewModelTest {
     }
 
     @Test
-    fun deletingAsksTwiceThenDeletesTheProfileAndItsData() = runTest(dispatcher) {
+    fun deletingAsksTheAdultThenDeletesTheProfileAndItsData() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.state.test {
             skipItems(2)
             viewModel.onEdit(ProfileId("b"))
             assertTrue(assertNotNull(awaitItem().editor).canDelete)
             viewModel.onDelete()
-            assertFalse(assertNotNull(awaitItem().deleting).sure)
-            viewModel.onDeleteConfirmed()
-            assertTrue(assertNotNull(awaitItem().deleting).sure)
-            assertEquals(2, repository.profiles.value.size)
+            assertNotNull(awaitItem().deleting)
             viewModel.onDeleteConfirmed()
             advanceUntilIdle()
             cancelAndIgnoreRemainingEvents()
         }
+        assertEquals(listOf(UnlockReason.DELETE_PROFILE), gate.asked)
         assertEquals(listOf("Ana"), repository.profiles.value.map { it.nickname })
         assertEquals(listOf(ProfileId("b")), owner.deleted)
+    }
+
+    @Test
+    fun withoutTheAdultsPinNothingIsDeleted() = runTest(dispatcher) {
+        gate.grant = false
+        val viewModel = viewModel()
+        viewModel.state.test {
+            skipItems(2)
+            viewModel.onEdit(ProfileId("b"))
+            skipItems(1)
+            viewModel.onDelete()
+            skipItems(1)
+            viewModel.onDeleteConfirmed()
+            advanceUntilIdle()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(2, repository.profiles.value.size)
+        assertTrue(owner.deleted.isEmpty())
     }
 
     @Test
@@ -122,4 +143,15 @@ class ProfilesViewModelTest {
         viewModel().onSwitchPlayer()
         assertTrue(repository.askingWhoPlays.value)
     }
+}
+
+private class FakeParentalGate(var grant: Boolean = true) : ParentalGate {
+    val asked = mutableListOf<UnlockReason>()
+
+    override suspend fun requestUnlock(reason: UnlockReason): Boolean {
+        asked += reason
+        return grant
+    }
+
+    override suspend fun changePin(): Boolean = grant
 }

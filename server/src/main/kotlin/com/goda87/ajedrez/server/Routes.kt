@@ -1,7 +1,5 @@
 package com.goda87.ajedrez.server
 
-import com.goda87.ajedrez.api.MeResponse
-import com.goda87.ajedrez.api.Role
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
 import io.ktor.server.response.respond
@@ -21,7 +19,7 @@ data class Health(val status: String)
 /** For the Docker healthcheck and uptime alerts: up only if the database answers. */
 internal fun Route.healthRoutes(dependencies: ServerDependencies) {
     get(Paths.HEALTH) {
-        withContext(Dispatchers.IO) { dependencies.database.clubQueries.clubExists("").executeAsOneOrNull() }
+        withContext(Dispatchers.IO) { dependencies.services.health() }
         call.respond(Health("ok"))
     }
 }
@@ -30,10 +28,9 @@ internal fun Route.meRoutes(dependencies: ServerDependencies) {
     signedIn {
         get("/v1/me") {
             val principal = call.principal<DevicePrincipal>() ?: return@get call.respond(HttpStatusCode.Unauthorized)
-            val profile = withContext(Dispatchers.IO) {
-                dependencies.database.profileQueries.activeProfile(principal.profileId).executeAsOneOrNull()
-            } ?: return@get call.respond(HttpStatusCode.Unauthorized)
-            call.respond(MeResponse(profile.id, profile.nickname, profile.avatar_id, principal.role))
+            val me = withContext(Dispatchers.IO) { dependencies.services.me(principal) }
+                ?: return@get call.respond(HttpStatusCode.Unauthorized)
+            call.respond(me)
         }
     }
 }

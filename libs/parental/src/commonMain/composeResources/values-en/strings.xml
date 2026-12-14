@@ -19,4 +19,8 @@
     <string name="parental_error_locked">Too many tries. Wait %1$s before trying again.</string>
     <string name="parental_error_short">It needs at least 4 characters.</string>
     <string name="parental_error_mismatch">They do not match. Type it the same way twice.</string>
+    <string name="parental_reason_delete_profile">Deleting a profile also deletes its games, puzzles, lessons and medals. A grown-up’s PIN is needed.</string>
+    <string name="parental_challenge">To check you are a grown-up: what is %1$d × %2$d?</string>
+    <string name="parental_challenge_answer">Result</string>
+    <string name="parental_error_challenge">That is not the result. Try this other one.</string>
 </resources>
