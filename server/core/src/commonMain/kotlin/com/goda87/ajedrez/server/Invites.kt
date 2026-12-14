@@ -13,26 +13,27 @@ import com.goda87.ajedrez.api.Role
 import com.goda87.ajedrez.api.SessionGrant
 import com.goda87.ajedrez.api.Terms
 import com.goda87.ajedrez.server.db.ServerDatabase
-import java.security.SecureRandom
-import java.text.Normalizer
-import java.util.UUID
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.uuid.Uuid
 
 /**
  * Club invitations (docs/SAFETY_PRIVACY.md, "Vías de entrada"): a code like `TORRE-7KQ2X`, handed out by the club's
  * admin, that expires, has a number of uses and can be revoked. An adult redeems it, accepting the terms, and
  * chooses which of their children join the club.
  */
-class Invites(private val database: ServerDatabase, private val clock: Clock, private val tokens: DeviceTokens) {
-    private val random = SecureRandom()
-
-    fun create(clubId: String, createdBy: String?, maxUses: Int, validForDays: Int): CreatedInvite {
+public class Invites(
+    private val database: ServerDatabase,
+    private val clock: Clock,
+    private val tokens: DeviceTokens,
+) {
+    public fun create(clubId: String, createdBy: String?, maxUses: Int, validForDays: Int): CreatedInvite {
         ensure(maxUses in 1..MAX_USES && validForDays in 1..MAX_DAYS) { ApiProblem.badRequest() }
         val now = clock.now()
         val expiresAt = (now + validForDays.days).toEpochMilliseconds()
-        val id = UUID.randomUUID().toString()
-        val code = InviteCodes.generate(random)
+        val id = Uuid.random().toString()
+        val code = InviteCodes.generate(SecureRandom)
         database.inviteQueries.insertInvite(
             id,
             InviteCodes.hash(code),
@@ -45,13 +46,15 @@ class Invites(private val database: ServerDatabase, private val clock: Clock, pr
         return CreatedInvite(id, code, expiresAt, maxUses)
     }
 
-    fun list(clubId: String): List<InviteSummary> = database.inviteQueries.invitesOfClub(clubId).executeAsList().map {
+    public fun list(clubId: String): List<InviteSummary> = database.inviteQueries.invitesOfClub(
+        clubId,
+    ).executeAsList().map {
         InviteSummary(it.id, it.created_at, it.expires_at, it.max_uses.toInt(), it.uses.toInt(), it.revoked_at != null)
     }
 
-    fun clubOf(inviteId: String): String? = database.inviteQueries.clubOfInvite(inviteId).executeAsOneOrNull()
+    public fun clubOf(inviteId: String): String? = database.inviteQueries.clubOfInvite(inviteId).executeAsOneOrNull()
 
-    fun revoke(inviteId: String) {
+    public fun revoke(inviteId: String) {
         database.inviteQueries.revokeInvite(now = clock.now().toEpochMilliseconds(), id = inviteId)
     }
 
@@ -60,14 +63,14 @@ class Invites(private val database: ServerDatabase, private val clock: Clock, pr
      * on this device. When [caller] is the family's adult, its children join too and only the new ones get a
      * session. All or nothing.
      */
-    fun redeem(code: String, request: RedeemInviteRequest, caller: DevicePrincipal?): RedeemInviteResponse {
+    public fun redeem(code: String, request: RedeemInviteRequest, caller: DevicePrincipal?): RedeemInviteResponse {
         val newChildren = validate(request, caller)
         val existing = request.existingChildIds.distinct()
         return database.writeTransaction {
             val now = clock.now().toEpochMilliseconds()
             val invite = database.inviteQueries.usableInvite(InviteCodes.hash(code), now).executeAsOneOrNull()
             ensure(invite != null) { ApiProblem.notFound(ErrorCodes.INVITE_INVALID) }
-            val accountId = caller?.accountId ?: UUID.randomUUID().toString()
+            val accountId = caller?.accountId ?: Uuid.random().toString()
             checkFamily(caller, accountId, existing, newChildren)
             // The last check: two families racing for the last use cannot both pass it.
             ensure(database.inviteQueries.useInvite(invite.id, now).value == 1L) {
@@ -75,7 +78,7 @@ class Invites(private val database: ServerDatabase, private val clock: Clock, pr
             }
 
             fun newProfile(nickname: String, avatarId: String, role: Role): SessionGrant {
-                val id = UUID.randomUUID().toString()
+                val id = Uuid.random().toString()
                 database.profileQueries.insertProfile(id, accountId, nickname, avatarId, role.name, now)
                 return SessionGrant(id, nickname, avatarId, role, tokens.issue(id, request.platform))
             }
@@ -142,24 +145,24 @@ class Invites(private val database: ServerDatabase, private val clock: Clock, pr
         ensure(names.size == names.toSet().size) { ApiProblem.invalid(ErrorCodes.NICKNAME_TAKEN) }
     }
 
-    companion object {
-        const val DEFAULT_USES = InviteDefaults.USES
-        const val DEFAULT_DAYS = InviteDefaults.DAYS
-        const val MAX_USES = 200
-        const val MAX_DAYS = 30
+    public companion object {
+        public const val DEFAULT_USES: Int = InviteDefaults.USES
+        public const val DEFAULT_DAYS: Int = InviteDefaults.DAYS
+        public const val MAX_USES: Int = 200
+        public const val MAX_DAYS: Int = 30
 
         /** Plenty for siblings in different classes; a cap on what one redeem can create. */
-        const val MAX_CHILDREN = 8
+        public const val MAX_CHILDREN: Int = 8
     }
 }
 
 /** `TORRE-7KQ2X`: a chess word to read it out loud, then 5 characters that cannot be confused (no 0/O, 1/I). */
-object InviteCodes {
+public object InviteCodes {
     private val WORDS = listOf("TORRE", "ALFIL", "REINA", "PEON", "JAQUE", "TABLAS", "ENROQUE", "CASILLA")
     private const val ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
     private const val RANDOM_PART = 5
 
-    fun generate(random: SecureRandom): String {
+    public fun generate(random: Random): String {
         val tail = (1..RANDOM_PART).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("")
         return "${WORDS[random.nextInt(WORDS.size)]}-$tail"
     }
@@ -168,10 +171,9 @@ object InviteCodes {
      * As typed: any case, with or without the hyphen or spaces, and with the accents a Spanish keyboard adds
      * (`peón-7kq2x`).
      */
-    fun normalize(code: String): String = Normalizer.normalize(code, Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}"), "")
+    public fun normalize(code: String): String = withoutAccents(code)
         .uppercase()
         .filter { it in 'A'..'Z' || it in '0'..'9' }
 
-    fun hash(code: String): String = DeviceTokens.hash(normalize(code))
+    public fun hash(code: String): String = DeviceTokens.hash(normalize(code))
 }

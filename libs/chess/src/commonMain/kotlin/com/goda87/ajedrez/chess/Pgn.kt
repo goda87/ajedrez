@@ -2,7 +2,9 @@ package com.goda87.ajedrez.chess
 
 internal object Pgn {
     private const val LINE_WIDTH = 80
-    private val TAG = Regex("""^\s*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\s*]\s*$""")
+
+    // The closing `\]` is escaped: Kotlin/JS compiles regexes with the `u` flag, which rejects a lone `]`.
+    private val TAG = Regex("""^\s*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\s*\]\s*$""")
     private val MOVE_NUMBER = Regex("""^\d+\.+$""")
     private val NUMBER_AND_MOVE = Regex("""^(\d+\.+)(\S+)$""")
     private val RESULT_TOKENS = setOf("1-0", "0-1", "1/2-1/2", "*")

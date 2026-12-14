@@ -72,6 +72,24 @@ Errors are `{"error": "<code>"}` (`ErrorCodes` in `libs/api-contract`'s `Errors.
 Production (Oracle VM, Cloudflare Tunnel, Litestream → R2) lives in `server/deploy/`; the steps are in
 `docs/runbooks/backend.md`.
 
+## Two hosts, one core (ADR-0009)
+
+The rules, the schema and the API are in [`core/`](core) (`:server:core`, JVM + JS). This module is the **Ktor
+host**; [`workers/`](workers) is the **Cloudflare host** (Workers + one Durable Object, plan
+[05b](../docs/plans/05b-backend-cloudflare.md), runbook `docs/runbooks/backend-cloudflare.md`). Same endpoints,
+same codes, same tests:
+
+```bash
+./gradlew :server:core:check      # services and ApiRouter on the JVM and on Node; migration verification
+./gradlew :server:check           # this suite through the Ktor routes, then through ApiRouter (routerTest)
+./gradlew :server:workers:check   # the Durable Object host on a fake ctx (presence, alarm, backups)
+cd workers && npm ci && npm run dev   # the Worker on http://localhost:8787 (workerd); prints its admin token
+AJEDREZ_CONTRACT_URL=http://localhost:8787 AJEDREZ_CONTRACT_ADMIN_TOKEN=<that token> \
+  ./gradlew :server:contractTest   # the app's client plays two games against it
+```
+
+A new or changed endpoint goes in both `ApiRouter` and the Ktor routes; `routerTest` fails if they drift.
+
 ## Configuration (environment)
 
 | Variable | Default | |
@@ -89,12 +107,12 @@ Production (Oracle VM, Cloudflare Tunnel, Litestream → R2) lives in `server/de
 | `Auth.kt` | Bearer device tokens; `signedIn { }`, `withRole(…) { }`, `inClub(role, …) { }` |
 | `DeviceTokens.kt` | Issue, check (180 days unused → expired) and revoke device sessions; only SHA-256 hashes are stored |
 | `Invites.kt` / `DeviceLinks.kt` | Invitations (create, redeem with consent) and 6-digit device link codes |
-| `Policies.kt` | Nickname filter (`resources/blocked-nicknames.txt`), avatar catalogue, terms version, platforms |
+| `Policies.kt` | Nickname filter (`core/blocked-nicknames.txt`), avatar catalogue, terms version, platforms |
 | `AccountRoutes.kt` | Routes for invitations, clubs, family and devices |
 | `AdminCli.kt` | `server club …` / `server invite …` / `server report …` |
 | `Profiles.kt` / `ProfileRoutes.kt` | Managing the family's profiles (add, rename, avatar, clubs, erase) and reports |
 | `Challenges.kt` / `Games.kt` | Challenges and blocks; games refereed with libs/chess, draws, resignation, time per move, reactions |
 | `Events.kt` / `GameRoutes.kt` | In-memory event hub and WebSocket tickets; challenge, game, block and event routes |
 | `Errors.kt` / `Logging.kt` | JSON error codes, no internals; one log line per request, no IPs, typed codes masked |
-| `src/main/sqldelight/migrations/N.sqm` | The schema, one migration per change (never edit a released one) |
-| `src/main/sqldelight/…/*.sq` | The queries |
+| `core/src/commonMain/sqldelight/migrations/N.sqm` | The schema, one migration per change (never edit a released one) |
+| `core/src/commonMain/sqldelight/…/*.sq` | The queries |

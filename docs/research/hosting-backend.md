@@ -55,6 +55,17 @@ Por qué no B o C, aunque cuesten 0 €:
 **Decisión (2026-12-08): Oracle Cloud Always Free + Cloudflare (Pages, R2, DNS/Tunnel)** — ver
 `docs/adr/ADR-0007-backend-ktor-sqlite.md`.
 
+**Actualización (2026-12-13):** Oracle no da capacidad en la cuenta del propietario, ni en A1 ni en E2.1.Micro
+(fallo "Out of host capacity"). En julio de 2026 Oracle además redujo a la mitad el límite gratuito de A1. El
+único otro servidor gratuito permanente, el e2-micro de Google Cloud, solo existe en regiones de EE. UU. Por eso el
+backend tiene ahora **dos hosts sobre el mismo núcleo** (ADR-0009, plan
+[`05b`](../plans/05b-backend-cloudflare.md)):
+- **Cloudflare Workers + Durable Objects**: 0 €, en la UE. El paquete ocupa 287 KB con gzip, frente a un límite de
+  unos 3 MB.
+- **El servidor Ktor de siempre**: para Oracle, un VPS o un PC propio.
+
+Queda pendiente una decisión del propietario: el PITR de 30 días de los Durable Objects.
+
 ## Servicios auxiliares (todos con plan gratuito suficiente)
 
 | Necesidad | Servicio | Coste |

@@ -15,17 +15,17 @@ import com.goda87.ajedrez.chess.Position
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.chess.pgnToken
 import com.goda87.ajedrez.server.db.ServerDatabase
-import io.ktor.http.HttpStatusCode
-import java.util.UUID
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 import migrations.Game_card
 
 /** Why a game ended, as `GameView.reason`. */
-object GameReasons {
-    fun of(result: GameResult): String = when (result) {
+public object GameReasons {
+    public fun of(result: GameResult): String = when (result) {
         is GameResult.Checkmate -> "CHECKMATE"
         is GameResult.Resignation -> "RESIGNATION"
         is GameResult.Timeout -> "TIMEOUT"
@@ -38,8 +38,8 @@ object GameReasons {
 }
 
 /** Reactions are picked from this list (docs/SAFETY_PRIVACY.md: no free text). The app draws them. */
-object Reactions {
-    val ALL = setOf("hello", "good_move", "wow", "oops", "thinking", "good_game")
+public object Reactions {
+    public val ALL: Set<String> = setOf("hello", "good_move", "wow", "oops", "thinking", "good_game")
 }
 
 /**
@@ -47,15 +47,15 @@ object Reactions {
  * the moves stored so far, and the game ends here — mate, draw rules, resignation, agreement, time per move.
  * Only its two players can load or act on a game; to anyone else it does not exist (404).
  */
-class Games(
+public class Games(
     private val database: ServerDatabase,
     private val clock: Clock,
-    private val hub: EventHub,
+    private val hub: EventSink,
     private val presence: Presence,
 ) {
     /** Within the caller's transaction (accepting a challenge). */
     internal fun create(white: String, black: String, mode: GameMode, daysPerMove: Int?, now: Long): String {
-        val id = UUID.randomUUID().toString()
+        val id = Uuid.random().toString()
         val clockMs = LIVE_CLOCK.inWholeMilliseconds.takeIf { mode == GameMode.LIVE }
         database.gameQueries.insertGame(
             id,
@@ -73,7 +73,7 @@ class Games(
         return id
     }
 
-    fun list(profileId: String, status: GameStatus): List<GameView> {
+    public fun list(profileId: String, status: GameStatus): List<GameView> {
         val now = clock.now().toEpochMilliseconds()
         database.gameQueries.dueCandidatesOf(profileId, now).executeAsList()
             .filter { due(it, now) != null }
@@ -82,7 +82,7 @@ class Games(
             .map { row -> view(row, profileId, moves = emptyList()) }
     }
 
-    fun get(gameId: String, profileId: String): GameView {
+    public fun get(gameId: String, profileId: String): GameView {
         settleIfDue(gameId, profileId)
         return database.transactionWithResult { load(gameId, profileId).let { view(it.row, profileId, it.moves) } }
     }
@@ -91,7 +91,7 @@ class Games(
      * Plays [uci] as move number [ply] (from 0). Idempotent: sending again a move that was already played at that
      * ply returns the game as it is, so the app can retry after losing a response.
      */
-    fun move(gameId: String, profileId: String, ply: Int, uci: String): GameView {
+    public fun move(gameId: String, profileId: String, ply: Int, uci: String): GameView {
         var settled = false
         val view = act(gameId, profileId) { game -> play(game, ply, uci) { settled = true } }
         // Something fell due while waiting for the write lock (a flag, a fallback to turn-based): it was applied;
@@ -139,13 +139,13 @@ class Games(
         return game.toBoth(event) + (next.result?.let { finish(game, it, now) }.orEmpty())
     }
 
-    fun resign(gameId: String, profileId: String): GameView = act(gameId, profileId) { game ->
+    public fun resign(gameId: String, profileId: String): GameView = act(gameId, profileId) { game ->
         ensure(game.row.status == GameStatus.ACTIVE.name) { ApiProblem.conflict(ErrorCodes.GAME_OVER) }
         finish(game, GameResult.Resignation(game.color.side.opposite), clock.now().toEpochMilliseconds())
     }
 
     /** Offers a draw, or agrees to the one the opponent offered. The opponent moving instead declines it. */
-    fun offerDraw(gameId: String, profileId: String): GameView = act(gameId, profileId) { game ->
+    public fun offerDraw(gameId: String, profileId: String): GameView = act(gameId, profileId) { game ->
         ensure(game.row.status == GameStatus.ACTIVE.name) { ApiProblem.conflict(ErrorCodes.GAME_OVER) }
         val now = clock.now().toEpochMilliseconds()
         when (game.row.draw_offered_by) {
@@ -164,7 +164,7 @@ class Games(
         }
     }
 
-    fun declineDraw(gameId: String, profileId: String): GameView = act(gameId, profileId) { game ->
+    public fun declineDraw(gameId: String, profileId: String): GameView = act(gameId, profileId) { game ->
         ensure(game.row.status == GameStatus.ACTIVE.name) { ApiProblem.conflict(ErrorCodes.GAME_OVER) }
         ensure(game.row.draw_offered_by == game.color.opposite.name) {
             ApiProblem.conflict(ErrorCodes.NO_DRAW_OFFER)
@@ -177,7 +177,7 @@ class Games(
      * A predefined reaction to the opponent. Throttled ([REACTION_GAP], [MAX_REACTIONS] a game). When the two may no
      * longer play (one blocked the other, or left the club) it is accepted and dropped, so a block stays silent.
      */
-    fun react(gameId: String, profileId: String, reactionId: String) {
+    public fun react(gameId: String, profileId: String, reactionId: String) {
         ensure(reactionId in Reactions.ALL) { ApiProblem.invalid(ErrorCodes.UNKNOWN_REACTION) }
         val events = database.writeTransaction {
             val game = load(gameId, profileId)
@@ -187,7 +187,7 @@ class Games(
                 .executeAsOne()
             val total = database.gameQueries.reactionsSince(gameId, profileId, 0).executeAsOne()
             ensure(recent == 0L && total < MAX_REACTIONS) {
-                ApiProblem(HttpStatusCode.TooManyRequests, ErrorCodes.TOO_MANY_REQUESTS)
+                ApiProblem.tooManyRequests()
             }
             database.gameQueries.insertReaction(gameId, profileId, reactionId, now.toEpochMilliseconds())
             val opponent = game.opponent
@@ -201,12 +201,20 @@ class Games(
      * Ends live games whose side to move ran out of clock, and turns to turn-based the ones a player left, even when
      * nobody looks at them. Run every `ServerConfig.liveClockTick`; only a game that is due costs a write.
      */
-    fun sweepLive() {
+    public fun sweepLive() {
         val now = clock.now().toEpochMilliseconds()
         database.gameQueries.liveGames().executeAsList()
             .filter { due(it, now) != null }
             .forEach { settle(it.id) }
     }
+
+    /**
+     * When the next live game falls due (a flag, or a player away for [DISCONNECT_GRACE]), as epoch ms, or `null`
+     * when none can: a host without a background loop (a Durable Object's alarm) wakes up then to [sweepLive].
+     */
+    public fun nextLiveDue(): Long? = database.gameQueries.liveGames().executeAsList()
+        .mapNotNull { row -> candidates(row).minOfOrNull { it.at } }
+        .minOrNull()
 
     /**
      * Before acting on or showing a game: only its players get past this (404), and only a game that is due costs
@@ -219,8 +227,11 @@ class Games(
     }
 
     /** What has to happen to an active game by [now], if anything: whichever came first. */
-    private fun due(row: Game_card, now: Long): Due? {
-        if (row.status != GameStatus.ACTIVE.name) return null
+    private fun due(row: Game_card, now: Long): Due? = candidates(row).filter { it.at <= now }.minByOrNull { it.at }
+
+    /** What will happen to an active game unless someone moves or comes back, and when. */
+    private fun candidates(row: Game_card): List<Due> {
+        if (row.status != GameStatus.ACTIVE.name) return emptyList()
         val toMove = row.turn()
         val flagAt = row.deadline ?: row.clockOf(toMove)?.let { row.turn_started_at + it }
         val leftAt = if (row.mode == GameMode.LIVE.name) {
@@ -232,8 +243,6 @@ class Games(
             null
         }
         return listOfNotNull(flagAt?.let { Due.Flag(it, toMove) }, leftAt?.let(Due::ToTurn))
-            .filter { it.at <= now }
-            .minByOrNull { it.at }
     }
 
     /** Applies what [due] says, in its own transaction (checked again in it). */
@@ -358,26 +367,26 @@ class Games(
         fun toBoth(event: ServerEvent) = listOf(row.white_profile_id to event, row.black_profile_id to event)
     }
 
-    companion object {
-        const val MAX_DAYS_PER_MOVE = 7
-        const val MAX_REACTIONS = 30L
+    public companion object {
+        public const val MAX_DAYS_PER_MOVE: Int = 7
+        public const val MAX_REACTIONS: Long = 30L
 
         /** Live games: 10 minutes each plus 5 seconds a move (docs/plans/05-online.md). */
-        val LIVE_CLOCK = 10.minutes
-        val INCREMENT = 5.seconds
+        public val LIVE_CLOCK: Duration = 10.minutes
+        public val INCREMENT: Duration = 5.seconds
 
         /** A live game whose player has been away this long goes on turn-based. */
-        val DISCONNECT_GRACE = 2.minutes
+        public val DISCONNECT_GRACE: Duration = 2.minutes
 
         /**
          * Days per move once a live game went turn-based: enough that a dropped connection never loses a game,
          * short enough that whoever is losing cannot leave it hanging for ever (owner's decision, 2026-12-12).
          */
-        const val FALLBACK_DAYS_PER_MOVE = 3L
+        public const val FALLBACK_DAYS_PER_MOVE: Long = 3L
 
         /** A fallback to turn-based, then running out of its days: the most that can be due at once. */
         private const val MAX_TRANSITIONS = 2
-        val REACTION_GAP = 2.seconds
+        public val REACTION_GAP: Duration = 2.seconds
         private const val LIST_LIMIT = 100L
     }
 }

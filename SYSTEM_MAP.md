@@ -78,8 +78,15 @@ answers *what's next*.
 
 ## Server (`server/`)
 
-The backend (phase 5, ADR-0007): a JVM application, never part of `apps/app`. Ktor (CIO) + SQLite through
-SQLDelight (schema = `src/main/sqldelight/migrations/N.sqm`, queries in `*.sq`). `Application.module(ServerDependencies)`
+The backend (phase 5, ADR-0007, ADR-0009), never part of `apps/app`: one core, two hosts.
+
+| Module | What |
+|---|---|
+| `server/core` (`:server:core`, jvm + js) | SQLDelight schema (`src/commonMain/sqldelight/migrations/N.sqm`, queries in `*.sq`), the services (`Invites`, `DeviceLinks`, `DeviceTokens`, `Profiles`, `Challenges`/`Blocks`, `Games`, `Policies.kt`), `ServerServices` (all of them + `clubRoleOf` and the account reads), `AdminCli`, and `ApiRouter`: the whole REST API, host-independent and synchronous (auth, roles, club checks, errors, CORS, rate limits, `POST /v1/admin/command`). `Platform.kt` (secure random, SHA-256, NFD) per platform. jsMain: `SyncSqlDriver` (SQLDelight over a synchronous `SqlBackend`) and `SqlDump` (backups as SQL text) |
+| `server` (`:server`, Ktor) | The Ktor host, described below; `routerTest` runs its suite through `ApiRouter`, `contractTest` plays the end-to-end scenario against `AJEDREZ_CONTRACT_URL` |
+| `server/workers` (`:server:workers`, Kotlin/JS) | The Cloudflare host (plan 05b): `WorkerServer` runs the core in one Durable Object (SQLite, WebSockets with the Hibernation API, `SocketPresence`, alarm for live clocks / revoked sessions / daily R2 backup); `worker/index.js` is the runtime glue, `wrangler.toml` the deployment, `scripts/worker-admin.sh` the admin CLI. Runbook: `docs/runbooks/backend-cloudflare.md` |
+
+The Ktor host: a JVM application on Ktor (CIO) + SQLite through the core's SQLDelight schema. `Application.module(ServerDependencies)`
 installs everything; `DeviceTokens` (hashed bearer tokens, 180 days unused → expired); `Auth.kt` route helpers
 `signedIn` / `withRole` / `inClub` (outsiders get 404); `codeEntry` (strict rate limit); `redactPath` masks typed
 codes in logs. Plan 5.2: `Invites` (codes like `TORRE-7KQ2X`, redeem with parental consent → family account, adult

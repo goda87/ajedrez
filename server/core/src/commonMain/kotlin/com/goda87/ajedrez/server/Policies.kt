@@ -1,11 +1,10 @@
 package com.goda87.ajedrez.server
 
 import com.goda87.ajedrez.api.ErrorCodes
-import java.text.Normalizer
 
 /** Where a device session runs: shown to the adult next to each linked device. */
-object Platforms {
-    val ALL = setOf("android", "ios", "desktop", "web")
+public object Platforms {
+    public val ALL: Set<String> = setOf("android", "ios", "desktop", "web")
 }
 
 /**
@@ -13,11 +12,11 @@ object Platforms {
  * pieces and colours as the local profiles (`ProfileAvatar` × `ProfileColor`). Moves to libs/api-contract with the
  * client (plan 5.4).
  */
-object Avatars {
+public object Avatars {
     private val PIECES = setOf("knight", "rook", "bishop", "queen", "king", "pawn")
     private val COLORS = setOf("red", "orange", "yellow", "green", "blue", "purple")
 
-    fun isValid(id: String): Boolean {
+    public fun isValid(id: String): Boolean {
         val parts = id.split('-')
         return parts.size == 2 && parts[0] in PIECES && parts[1] in COLORS
     }
@@ -27,9 +26,9 @@ object Avatars {
  * Children's nicknames: the only thing others see besides the avatar. Short, no contact details, nothing rude.
  * The adult types it and the club admin can rename it (docs/SAFETY_PRIVACY.md, "Moderación").
  */
-object Nicknames {
+public object Nicknames {
     /** The same limit as local profiles, so any of them can go online. */
-    const val MAX_LENGTH = 16
+    public const val MAX_LENGTH: Int = 16
 
     /** Four digits are a year of birth or part of a phone number, however they are spaced (`600 123 456`). */
     private const val MAX_DIGITS = 3
@@ -39,10 +38,10 @@ object Nicknames {
     private val blocked: BlockedWords by lazy { BlockedWords.load() }
 
     /** Trimmed, with inner runs of spaces collapsed: "  Ana  M " is "Ana M". */
-    fun normalize(raw: String): String = raw.trim().split(Regex("\\s+")).joinToString(" ")
+    public fun normalize(raw: String): String = raw.trim().split(Regex("\\s+")).joinToString(" ")
 
     /** Why [nickname] (already [normalize]d) is refused, as an error code, or `null` when it is fine. */
-    fun problem(nickname: String): String? = when {
+    public fun problem(nickname: String): String? = when {
         nickname.isEmpty() || nickname.length > MAX_LENGTH -> ErrorCodes.NICKNAME_LENGTH
         !ALLOWED.matches(nickname) -> ErrorCodes.NICKNAME_CHARACTERS
         nickname.count(Char::isDigit) > MAX_DIGITS -> ErrorCodes.NICKNAME_DIGITS
@@ -51,8 +50,7 @@ object Nicknames {
     }
 
     /** "Pú7a" and "p.u.t.a" read the same: lower case, no accents, digits as the letters they imitate. */
-    internal fun fold(nickname: String): String = Normalizer.normalize(nickname.lowercase(), Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}"), "")
+    internal fun fold(nickname: String): String = withoutAccents(nickname.lowercase())
         .map { LEET[it] ?: it }
         .joinToString("")
 
@@ -70,10 +68,7 @@ object Nicknames {
 
         companion object {
             fun load(): BlockedWords {
-                val lines = Nicknames::class.java.getResourceAsStream("/blocked-nicknames.txt")
-                    ?.bufferedReader()
-                    ?.readLines()
-                    .orEmpty()
+                val lines = BLOCKED_NICKNAMES_TEXT.lines()
                     .map { it.trim() }
                     .filter { it.isNotEmpty() && !it.startsWith("#") }
                 val (anywhere, words) = lines.partition { it.startsWith("~") }

@@ -28,35 +28,8 @@ data class ServerConfig(
         fun fromEnvironment(env: Map<String, String> = System.getenv()): ServerConfig = ServerConfig(
             port = env["PORT"]?.toIntOrNull() ?: DEFAULT_PORT,
             databasePath = env["AJEDREZ_DATABASE"] ?: "data/ajedrez.db",
-            allowedOrigins = env["AJEDREZ_ALLOWED_ORIGINS"].orEmpty()
-                .split(',')
-                .map(String::trim)
-                .filter(String::isNotEmpty)
-                .map(AllowedOrigin::parse),
+            allowedOrigins = AllowedOrigin.parseList(env["AJEDREZ_ALLOWED_ORIGINS"]),
             behindProxy = env["AJEDREZ_BEHIND_PROXY"] == "true",
         )
     }
 }
-
-/** One origin the web app is served from, as browsers send it in `Origin`: scheme and host[:port], no path. */
-data class AllowedOrigin(val scheme: String, val host: String) {
-    companion object {
-        private val ORIGIN = Regex("^(https?)://([A-Za-z0-9.-]+(?::[0-9]+)?)/?$")
-
-        /** Fails at startup on anything a browser's `Origin` could never match, instead of silently never matching. */
-        fun parse(origin: String): AllowedOrigin {
-            val match = requireNotNull(ORIGIN.matchEntire(origin)) {
-                "AJEDREZ_ALLOWED_ORIGINS: '$origin' is not an origin like https://ajedrez.example"
-            }
-            return AllowedOrigin(match.groupValues[1], match.groupValues[2])
-        }
-    }
-}
-
-/** Requests per client address and minute. */
-data class RateLimits(
-    /** Every request. Generous: a child's app polls and moves, but nothing near this. */
-    val perMinute: Int = 300,
-    /** Guessing doors (redeeming an invitation, linking a device): a person types a code, a script tries many. */
-    val codesPerMinute: Int = 10,
-)

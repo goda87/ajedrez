@@ -13,14 +13,19 @@ TASKS=(
   # JVM-only tools (no KMP targets, so `jvmTest` skips them).
   ":tools:bot-arena:test"
   ":tools:puzzle-pack:test"
-  # The backend (JVM only): its tests and SQLDelight's migration verification, which only `check` runs.
+  # The backend: its shared core on the JVM and on Node (schema, migration verification, services, ApiRouter),
+  # the Ktor host's tests run twice (Ktor routes, then ApiRouter: `routerTest`), and the Cloudflare host's own.
+  ":server:core:check"
   ":server:check"
+  ":server:workers:check"
   # Every shell compiles its own Metro graph, so each one is a separate check.
   ":apps:android-app:assembleDebug"
   ":apps:desktop-app:compileKotlin"
   ":apps:web-app:compileKotlinWasmJs"
   # The chess rules also run on wasm (Node, no browser needed): the web app depends on them.
   ":libs:chess:wasmJsNodeTest"
+  # …and on Kotlin/JS, which the Cloudflare host (server/workers) runs them on.
+  ":libs:chess:jsNodeTest"
 )
 
 if [[ "$(uname -s)" == "Darwin" ]]; then

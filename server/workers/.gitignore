@@ -1,0 +1,7 @@
+# Built by `./gradlew :server:workers:assembleWorker` (npm run build)
+worker/kotlin/
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.dev.vars.*

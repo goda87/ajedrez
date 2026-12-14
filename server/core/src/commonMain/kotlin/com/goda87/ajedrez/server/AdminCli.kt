@@ -1,10 +1,9 @@
 package com.goda87.ajedrez.server
 
 import com.goda87.ajedrez.server.db.ServerDatabase
-import java.text.Normalizer
-import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 /**
  * The administrator's tools, run against the same database as the server (plan 5.2: no web panel in the MVP):
@@ -16,11 +15,11 @@ import kotlin.time.Instant
  *
  * Returns the process exit code; everything it prints goes through [out].
  */
-class AdminCli(private val database: ServerDatabase, clock: Clock, private val out: (String) -> Unit) {
+public class AdminCli(private val database: ServerDatabase, clock: Clock, private val out: (String) -> Unit) {
     private val invites = Invites(database, clock, DeviceTokens(database, clock))
     private val clock = clock
 
-    fun run(args: List<String>): Int = try {
+    public fun run(args: List<String>): Int = try {
         when (args.take(2)) {
             listOf("club", "create") -> createClub(args.drop(2).joinToString(" ").trim())
             listOf("club", "list") -> listClubs()
@@ -41,7 +40,7 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
 
     private fun createClub(name: String): Int {
         if (name.isEmpty()) return usage()
-        val id = UUID.randomUUID().toString()
+        val id = Uuid.random().toString()
         database.clubQueries.insertClub(id, name, null, clock.now().toEpochMilliseconds())
         out("Club \"$name\": $id")
         return 0
@@ -174,8 +173,7 @@ class AdminCli(private val database: ServerDatabase, clock: Clock, private val o
         return 0
     }
 
-    private fun searchable(text: String): String =
-        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+    private fun searchable(text: String): String = withoutAccents(text.lowercase())
 
     private fun notFound(what: String, id: String): Int {
         out("No $what $id")

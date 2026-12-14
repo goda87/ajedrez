@@ -122,6 +122,11 @@ internal fun Route.eventRoutes(dependencies: ServerDependencies) {
             call.respond(HttpStatusCode.Created, dependencies.tickets.issue(call.devicePrincipal()))
         }
     }
+    eventSocket(dependencies)
+}
+
+/** The WebSocket half of [eventRoutes]; the tests also mount it in front of :server:core's `ApiRouter`. */
+internal fun Route.eventSocket(dependencies: ServerDependencies) {
     webSocket("/v1/events") {
         val principal = call.request.queryParameters["ticket"]?.let(dependencies.tickets::redeem)
         // The ticket holds the session as it was when issued: a device revoked since then gets nothing.
