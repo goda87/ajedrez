@@ -2,6 +2,7 @@ package com.goda87.ajedrez.play.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.goda87.ajedrez.chess.Game
 import com.goda87.ajedrez.chess.Move
 import com.goda87.ajedrez.chess.Side
 import com.goda87.ajedrez.coach.Coach
@@ -99,6 +100,7 @@ internal class PlayViewModel(
     init {
         viewModelScope.launch {
             combine(localGame, coachedSides, ::Pair).collectLatest { (game, coached) ->
+                cancelKeepMoveUnlessItGoesOn(game.game)
                 coachTurns.onGameChanged(game.game)
                 // Wait for the coached sides of these players: the bot must not answer before the coach looked.
                 if (coached?.who != game.whoPlays) return@collectLatest
@@ -122,6 +124,9 @@ internal class PlayViewModel(
     }
 
     private var keepMoveJob: Job? = null
+
+    /** The game [keepMoveJob] answers. */
+    private var keepMoveFor: Game? = null
     private var hintJob: Job? = null
 
     /** The mover keeps the move the coach warned about: the game goes on (against a bot, it answers now). */
@@ -129,7 +134,23 @@ internal class PlayViewModel(
         coachTurns.dismissWarning()
         // A double tap must not start a second search for the same answer.
         if (keepMoveJob?.isActive == true) return
+        keepMoveFor = localGame.value.game
         keepMoveJob = viewModelScope.launch { attempt("let the bot move") { playBotMove() } }
+    }
+
+    /**
+     * Undo, a new game, a rematch or another player: the bot's answer is no longer wanted, and a search still
+     * running would hold the engine and swallow the next "Mantener jugada". Its own move only takes the game on.
+     */
+    private fun cancelKeepMoveUnlessItGoesOn(game: Game) {
+        val keptFor = keepMoveFor ?: return
+        val goesOn = game.initialPosition == keptFor.initialPosition &&
+            game.moves.size > keptFor.moves.size &&
+            game.moves.subList(0, keptFor.moves.size) == keptFor.moves
+        if (!goesOn && game != keptFor) {
+            keepMoveJob?.cancel()
+            keepMoveFor = null
+        }
     }
 
     /** The next, more precise hint for the person's move. Only the latest request counts. */

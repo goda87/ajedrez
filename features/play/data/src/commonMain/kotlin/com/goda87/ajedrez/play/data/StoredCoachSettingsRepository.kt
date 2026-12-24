@@ -15,6 +15,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -57,20 +58,32 @@ internal class StoredCoachSettingsRepository(
     // before a save must not undo it, and a save must not land under the profile that just became active.
     private val writing = Mutex()
 
-    private val _settings = MutableStateFlow(load(profiles.activeProfileId.value))
+    /**
+     * Whose [settings] are on screen, switched under [writing] with them. A save goes there, not to whoever
+     * `activeProfileId` names already: the switch to them may still be waiting for the lock.
+     */
+    @Volatile
+    private var owner: ProfileId? = profiles.activeProfileId.value
+
+    private val _settings = MutableStateFlow(load(owner))
     override val settings: StateFlow<CoachSettings> = _settings.asStateFlow()
 
     init {
         // The kind decides the default, so a renamed or re-kinded profile is followed too.
         scope.launch {
             combine(profiles.activeProfileId, profiles.profiles) { id, _ -> id }
-                .collect { id -> writing.withLock { _settings.value = withContext(ioDispatcher) { load(id) } } }
+                .collect { id ->
+                    writing.withLock {
+                        _settings.value = withContext(ioDispatcher) { load(id) }
+                        owner = id
+                    }
+                }
         }
     }
 
     override suspend fun save(settings: CoachSettings) = withContext(NonCancellable) {
         writing.withLock {
-            val owner = profiles.activeProfileId.value
+            val owner = owner
             val dto = StoredCoachSettingsDto(settings.enabled, settings.warnings.name, settings.showThreats)
             // Stored before it is published: whoever reacts to the new value with settingsOf() must read it too.
             withContext(ioDispatcher) { store.putString(owner.scopedKey(PlayKeys.COACH), json.encodeToString(dto)) }

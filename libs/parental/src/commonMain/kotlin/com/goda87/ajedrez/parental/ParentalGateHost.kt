@@ -3,7 +3,9 @@ package com.goda87.ajedrez.parental
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -123,7 +125,11 @@ internal fun PinDialog(request: PinRequest, actions: PinDialogActions) {
         onDismissRequest = actions.onCancel,
         title = { Text(stringResource(request.reason.title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s)) {
+            // Scrolls: with the challenge, two PIN fields and an error, a phone's keyboard would hide the last ones.
+            Column(
+                verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.s),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 Text(stringResource(if (creating) Res.string.parental_create else request.reason.explanation))
                 request.challenge?.let { challenge ->
                     Text(stringResource(Res.string.parental_challenge, challenge.left, challenge.right))
@@ -176,8 +182,8 @@ private fun PinField(value: String, onChange: (String) -> Unit, label: String, t
         label = { Text(label) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
-        // Digits by default; a password works too.
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        // "PIN o contraseña": a digits-only keyboard would leave no way to type a password with letters.
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )
 }

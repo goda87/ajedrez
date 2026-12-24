@@ -189,7 +189,8 @@ private fun DraggedPiece(position: Position, from: Square, geometry: BoardGeomet
         contentDescription = null,
         modifier = Modifier
             .offset { (pointer - Offset(geometry.squareSize / 2, geometry.squareSize / 2)).round() }
-            .size(squareSize),
+            .size(squareSize)
+            .testTag("dragged_piece"),
     )
 }
 

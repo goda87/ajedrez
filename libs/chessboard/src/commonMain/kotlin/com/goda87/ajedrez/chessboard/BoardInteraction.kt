@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import com.goda87.ajedrez.chess.Move
 import com.goda87.ajedrez.chess.Square
+import kotlinx.coroutines.CancellationException
 
 /**
  * Ephemeral UI state of one board position: selection, drag and pending promotion. Recreated whenever the
@@ -63,6 +64,11 @@ internal class BoardInteraction(
 
     fun dragTo(pointer: Offset) {
         dragPointer = pointer
+    }
+
+    /** The gesture ended without a drop (the board changed size or turned): the piece goes back to its square. */
+    fun cancelDrag() {
+        dragFrom = null
     }
 
     fun drop(target: Square?) {
@@ -139,7 +145,15 @@ internal fun Modifier.boardGestures(geometry: BoardGeometry, interaction: BoardI
             val down = awaitFirstDown()
             val start = geometry.squareAt(down.position) ?: return@awaitEachGesture
             if (interaction.pendingPromotion != null) return@awaitEachGesture
-            when (followGesture(down, start, interaction)) {
+            val gesture = try {
+                followGesture(down, start, interaction)
+            } catch (e: CancellationException) {
+                // The gesture handler restarts with a new geometry (resized, turned) while this interaction lives on:
+                // without this the piece would stay hidden on its square and frozen where the pointer was.
+                interaction.cancelDrag()
+                throw e
+            }
+            when (gesture) {
                 Gesture.DRAG -> interaction.drop(geometry.squareAt(interaction.dragPointer))
                 Gesture.TAP -> interaction.tap(start)
                 Gesture.NONE -> Unit

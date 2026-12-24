@@ -144,4 +144,23 @@ class StockfishChessEngineTest {
 
         assertEquals(2, backend.options.count { it == "UCI_Elo" to "1500" }, "a restarted engine is at full strength")
     }
+
+    @Test
+    fun aSearchThatFailsWhileTheCallerGivesUpSendsTheOptionsAgain() = runTest {
+        var fail = true
+        val backend = FakeUciBackend { if (fail) error("worker crashed") else UciSearchResult("e2e4", emptyList()) }
+            .apply { hang = true }
+        val engine = engine(backend)
+
+        val search = async { engine.bestMove(Game.new(), SearchLimits(depth = 1), elo = 1500) }
+        backend.searchStarted.await()
+        // Cancelled, and the stop makes the crashed worker fail: the caller only joins and never sees the error.
+        search.cancel()
+        assertFailsWith<CancellationException> { search.await() }
+        fail = false
+        backend.hang = false
+        engine.bestMove(Game.new(), SearchLimits(depth = 1), elo = 1500)
+
+        assertEquals(2, backend.options.count { it == "UCI_Elo" to "1500" }, "a restarted engine is at full strength")
+    }
 }

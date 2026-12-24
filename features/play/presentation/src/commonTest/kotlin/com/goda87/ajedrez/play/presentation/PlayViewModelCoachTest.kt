@@ -38,6 +38,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -64,7 +65,16 @@ class PlayViewModelCoachTest {
     private val bots = object : BotPlayer {
         override val bots = listOf(BotInfo("owl", 1000))
 
-        override suspend fun chooseMove(botId: String, game: Game): Move = game.position.legalMoves.first()
+        /** Holds the next search until completed: a bot still thinking. */
+        var holdNext: CompletableDeferred<Unit>? = null
+
+        override suspend fun chooseMove(botId: String, game: Game): Move {
+            holdNext?.let {
+                holdNext = null
+                it.await()
+            }
+            return game.position.legalMoves.first()
+        }
     }
     private val coachSettings = FakeCoachSettings(CoachSettings.forChild)
 
@@ -126,6 +136,30 @@ class PlayViewModelCoachTest {
         advanceUntilIdle()
         assertEquals(6, repository.current.value.game.moves.size)
         assertEquals(CoachMessage.Ready, vm.state.value.coach?.message)
+    }
+
+    @Test
+    fun aNewGameStopsTheKeptMovesSearchSoTheNextKeepIsAnswered() = runTest(dispatcher) {
+        val bot = Opponent.Bot("owl", Side.BLACK)
+        val vm = viewModel()
+        vm.onMove(blunder)
+        advanceUntilIdle()
+        bots.holdNext = CompletableDeferred()
+        vm.onKeepMove()
+        advanceUntilIdle()
+        assertEquals(5, repository.current.value.game.moves.size, "the bot is still thinking")
+
+        repository.current.value = LocalGame(Game.new(), opponent = bot)
+        advanceUntilIdle()
+        repository.current.value =
+            LocalGame(listOf("e4", "e5", "Qh5", "Nc6").fold(Game.new()) { g, m -> g.playSan(m) }, opponent = bot)
+        advanceUntilIdle()
+        vm.onMove(blunder)
+        advanceUntilIdle()
+        assertIs<CoachMessage.Warning>(vm.state.value.coach?.message)
+        vm.onKeepMove()
+        advanceUntilIdle()
+        assertEquals(6, repository.current.value.game.moves.size, "the second keep was not swallowed")
     }
 
     /** A rematch that repeats the same opening is a new game: its moves were never reviewed. */

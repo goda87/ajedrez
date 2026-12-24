@@ -63,6 +63,20 @@ class StoredCoachSettingsRepositoryTest {
     }
 
     @Test
+    fun aSaveQueuedBeforeASwitchLandsUnderTheProfileItWasFor() = runTest {
+        val repository = repository()
+        runCurrent()
+        val forAna = CoachSettings(enabled = false, warnings = CoachWarnings.NEVER)
+        // The switch to dad is signalled, but its reload has not taken the lock yet when Ana's save runs.
+        profiles.activeProfileId.value = ProfileId("dad")
+        repository.save(forAna)
+        runCurrent()
+        assertEquals(CoachSettings.forAdult, repository.settings.value, "dad keeps his own")
+        assertEquals(forAna, repository.settingsOf("ana"))
+        assertEquals(CoachSettings.forAdult, repository.settingsOf("dad"), "nothing written under dad")
+    }
+
+    @Test
     fun unreadableSettingsFallBackToTheDefault() = runTest {
         store.putString(ProfileId("ana").scopedKey(PlayKeys.COACH), "{nonsense")
         assertEquals(CoachSettings.forChild, repository().settings.value)
