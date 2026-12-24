@@ -7,6 +7,9 @@ import com.goda87.ajedrez.api.EventTicket
 import com.goda87.ajedrez.api.GameMode
 import com.goda87.ajedrez.api.GameStatus
 import com.goda87.ajedrez.api.GameView
+import com.goda87.ajedrez.api.LinkCodeRequest
+import com.goda87.ajedrez.api.LinkCodeResponse
+import com.goda87.ajedrez.api.LinkDeviceRequest
 import com.goda87.ajedrez.api.NewChild
 import com.goda87.ajedrez.api.RedeemInviteRequest
 import com.goda87.ajedrez.api.RedeemInviteResponse
@@ -96,6 +99,22 @@ class WorkerServerTest {
                 .sessions.single { it.role == Role.CHILD }
             session.profileId to session.token
         }
+    }
+
+    private class Family(val child: String, val token: String)
+
+    /** A family with one child: the child's profile id and the adult's token. */
+    private fun family(nickname: String): Family {
+        val club = admin("club", "create", "4ºA").single().substringAfterLast(": ")
+        val code = admin("invite", "create", club).first().substringAfterLast(": ")
+        val redeem = RedeemInviteRequest(Terms.CURRENT_VERSION, true, "web", listOf(NewChild(nickname, "rook-blue")))
+        val sessions = send("POST", "/v1/invites/$code/redeem", redeem).decode<RedeemInviteResponse>().sessions
+        return Family(
+            sessions.single {
+                it.role == Role.CHILD
+            }.profileId,
+            sessions.single { it.role != Role.CHILD }.token,
+        )
     }
 
     private fun liveGame(white: Pair<String, String>, black: Pair<String, String>): String {
@@ -203,12 +222,55 @@ class WorkerServerTest {
     }
 
     @Test
-    fun aRevokedSessionsStreamIsClosedOnTheNextAlarm() {
-        val (alba, _) = twoChildren()
+    fun aRevokedSessionsStreamIsClosedAtOnce() {
+        val (alba, carla) = twoChildren()
         val socket = connect(alba)
+        val other = connect(carla)
         call("DELETE", "/v1/me/session", token = alba.second)
+        assertEquals(1008, socket.closedWith, "by the request that revoked it, not a minute later")
+        assertNull(other.closedWith)
+    }
+
+    @Test
+    fun theAlarmClosesWhatARequestDidNotAndOneBrokenSocketStopsNothing() {
+        val (alba, carla) = twoChildren()
+        val broken = connect(alba)
+        broken.failOnClose = true
+        val socket = connect(alba)
+        val game = liveGame(alba, carla)
+        // Expired by time, which no request notices: only the alarm finds it.
+        durableObject.sql("UPDATE device_session SET last_seen_at = 0 WHERE profile_id = ?", alba.first)
         server.alarm()
-        assertEquals(1008, socket.closedWith)
+        assertEquals(1008, socket.closedWith, "the next socket closes although the first one threw")
+        assertEquals(
+            GameMode.LIVE,
+            call("GET", "/v1/games/$game", token = carla.second).decode<GameView>().mode,
+            "closing it starts the grace, it does not end the live game at once",
+        )
+    }
+
+    @Test
+    fun requestsDoNotKeepPushingTheSessionCheckAway() {
+        val (alba, _) = twoChildren()
+        connect(alba)
+        val first = assertNotNull(server.nextAlarm())
+        repeat(5) {
+            advance(20.seconds)
+            call("GET", "/v1/me", token = alba.second)
+            assertEquals(first, assertNotNull(server.nextAlarm()).coerceAtMost(first), "never later than the first")
+        }
+    }
+
+    @Test
+    fun aServiceRefusalUndoesWhatItsTransactionWrote() {
+        val adult = family("Alba")
+        val code = send("POST", "/v1/devices/link-code", LinkCodeRequest(listOf(adult.child)), adult.token)
+            .decode<LinkCodeResponse>().code
+        // The child's erased: the code points at nobody, and linking with it is refused after deleting it.
+        assertEquals(204, call("DELETE", "/v1/profiles/${adult.child}", token = adult.token).status)
+        val link = send("POST", "/v1/devices/link", LinkDeviceRequest(code, "web"))
+        assertEquals(404, link.status)
+        assertEquals(1, durableObject.count("link_code"), "rolled back, as Ktor's transaction does")
     }
 
     @Test
@@ -216,13 +278,19 @@ class WorkerServerTest {
         val (alba, _) = twoChildren()
         assertNull(server.alarm(), "the first day's backup is a day away")
         advance(1.days)
-        val backup = assertNotNull(server.alarm())
+        assertNotNull(server.alarm())
+        server.backupFailed()
+        assertNull(server.alarm(), "R2 failed: not at once again, in a loop")
+        advance(5.minutes)
+        val backup = assertNotNull(server.alarm(), "a few minutes later")
+        server.backupStored()
         assertNull(server.alarm(), "one a day")
         assertEquals("backups/${clock.now().toString().take(10)}.sql", server.backupKey())
 
         durableObject = FakeDurableObject()
         server = newServer(durableObject)
-        server.restore(backup)
+        assertNull(server.restore(backup))
+        assertNotNull(server.restore(backup), "refused: there is data now")
         assertEquals(200, call("GET", "/v1/me", token = alba.second).status, "sessions came back too")
     }
 

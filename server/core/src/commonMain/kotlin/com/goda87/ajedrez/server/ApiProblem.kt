@@ -49,4 +49,4 @@ public class ApiProblem(public val status: Int, public val code: String) : Runti
 /** Invitation and device-link codes open a door: they never reach a log. */
 public fun redactPath(path: String): String = SECRET_SEGMENT.replace(path) { "${it.groupValues[1]}/***" }
 
-private val SECRET_SEGMENT = Regex("(/(?:invites|link-codes))/[^/?]+")
+private val SECRET_SEGMENT = Regex("(/(?:invites|link-codes))/+[^/?]+")

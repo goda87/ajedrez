@@ -21,6 +21,7 @@ import com.goda87.ajedrez.api.ServerEvent
 import com.goda87.ajedrez.api.Terms
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -245,5 +246,36 @@ class ApiRouterTest {
     fun pathSegmentsArePercentDecoded() {
         assertEquals("PEÓN-7KQ2X", percentDecode("PE%C3%93N-7KQ2X"))
         assertEquals("a b", percentDecode("a%20b"))
+        assertEquals("♞\uD83D\uDE00 b", percentDecode("♞\uD83D\uDE00%20b"), "a surrogate pair stays whole")
+        listOf("%-1", "%+A", "%G0", "%2").forEach { malformed ->
+            assertFailsWith<ApiProblem>(malformed) { percentDecode(malformed) }
+        }
+    }
+
+    @Test
+    fun emptySegmentsMatchNoRouteAndTheirCodesStayOutOfTheLog() {
+        val api = TestApi()
+        val redeem = """{"termsVersion":1,"parentalConsent":true,"platform":"web"}"""
+        assertEquals(Status.NOT_FOUND, api.call("POST", "/v1/invites//TORRE-7KQ2X/redeem", redeem).status)
+        assertEquals(Status.NOT_FOUND, api.call("GET", "/health/").status, "a trailing slash, as Ktor")
+        assertEquals(Status.NOT_FOUND, api.call("POST", "/v1/invites//redeem", redeem).status, "an empty code")
+        assertTrue(api.logs.none { "TORRE" in it }, api.logs.toString())
+        assertEquals("/v1/link-codes/***", redactPath("/v1/link-codes//123456"))
+    }
+
+    @Test
+    fun pathsThatMatchNothingCountTowardsTheLimit() {
+        val api = TestApi(ApiConfig(limits = RateLimits(perMinute = 2, codesPerMinute = 1)))
+        repeat(2) { assertEquals(Status.NOT_FOUND, api.call("GET", "/v1/nothing-here").status) }
+        assertEquals(Status.TOO_MANY_REQUESTS, api.call("GET", "/health").status)
+    }
+
+    @Test
+    fun theLimiterForgetsRatherThanGrowsWithoutBound() {
+        val limiter = RateLimiter(RateLimits(perMinute = 1, codesPerMinute = 1)) { 0L }
+        repeat(10_000) { assertTrue(limiter.allow("all", "198.51.100.$it", 1)) }
+        assertFalse(limiter.allow("all", "198.51.100.0", 1), "still counted while the map is within bounds")
+        assertTrue(limiter.allow("all", "203.0.113.1", 1))
+        assertTrue(limiter.allow("all", "198.51.100.0", 1), "over the bound, every window was forgotten")
     }
 }
