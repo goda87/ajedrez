@@ -96,7 +96,9 @@ public data class AdultChallenge(val left: Int, val right: Int) {
         private val LEFT = 12 until 20
         private val RIGHT = 6 until 10
 
-        fun random(random: Random = Random.Default) = AdultChallenge(LEFT.random(random), RIGHT.random(random))
+        /** A new one, never [previous] again: the dialog clears the answer only when the challenge changes. */
+        fun random(previous: AdultChallenge? = null, random: Random = Random.Default): AdultChallenge =
+            generateSequence { AdultChallenge(LEFT.random(random), RIGHT.random(random)) }.first { it != previous }
     }
 }
 
@@ -193,7 +195,7 @@ public class ParentalGateController(
             PinMode.CREATE -> when {
                 current.challenge != null && challengeAnswer.trim().toIntOrNull() != current.challenge.answer -> {
                     _request.update {
-                        it?.copy(error = PinError.WrongChallenge, challenge = AdultChallenge.random())
+                        it?.copy(error = PinError.WrongChallenge, challenge = AdultChallenge.random(current.challenge))
                     }
                 }
 
@@ -237,6 +239,8 @@ public class ParentalGateController(
      * online features sign it out. The request is answered `false`.
      */
     public suspend fun confirmReset() {
+        // A double tap resets once: the listeners sign the device out, and doing it twice at once helps nobody.
+        if (!submitting.tryLock()) return
         try {
             pin.clear()
             online.setOpen(false)
@@ -253,6 +257,7 @@ public class ParentalGateController(
                 }
             }
         } finally {
+            submitting.unlock()
             answer?.complete(false)
         }
     }

@@ -6,12 +6,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -99,6 +101,39 @@ class ParentalGateTest {
     }
 
     @Test
+    fun aWrongAnswerAlwaysBringsAnotherChallenge() = runTest {
+        val gate = gate()
+        val unlocked = async { gate.requestUnlock(UnlockReason.EXTERNAL_LINK) }
+        runCurrent()
+        repeat(CHALLENGE_TRIES) {
+            val before = gate.request.value?.challenge
+            gate.submit("0000", "0000", "0")
+            assertNotEquals(before, gate.request.value?.challenge, "the same one would keep the wrong answer typed")
+        }
+        gate.cancel()
+        assertFalse(unlocked.await())
+    }
+
+    @Test
+    fun aDoubleTapOnResetResetsOnce() = runTest {
+        pin().set("1234")
+        val gate = gate(
+            listeners = setOf(
+                ParentalResetListener {
+                    delay(1)
+                    resets++
+                },
+            ),
+        )
+        val unlocked = async { gate.requestUnlock(UnlockReason.ONLINE_SETTING) }
+        runCurrent()
+        gate.forgot()
+        List(2) { async { gate.confirmReset() } }.forEach { it.await() }
+        assertFalse(unlocked.await())
+        assertEquals(1, resets)
+    }
+
+    @Test
     fun aDoubleTapCountsAsOneTry() = runTest {
         pin().set("1234")
         val gate = gate()
@@ -179,5 +214,9 @@ class ParentalGateTest {
     @Test
     fun onlineIsClosedOnANewInstall() {
         assertFalse(OnlineAccess(InMemoryKeyValueStore()).isOpen.value)
+    }
+
+    private companion object {
+        const val CHALLENGE_TRIES = 50
     }
 }

@@ -65,6 +65,22 @@ class ChessBoardUiTest {
     }
 
     @Test
+    fun aBoardThatChangesSizeMidDragPutsThePieceBack() = runComposeUiTest {
+        var size by mutableStateOf(400.dp)
+        setContent {
+            ChessBoard(BoardUiState(Position.START), onMove = {}, modifier = Modifier.size(size))
+        }
+        onNodeWithTag("square_g1").performTouchInput {
+            down(center)
+            moveBy(Offset(-width * 0.5f, -height * 1.0f))
+        }
+        onNodeWithTag("dragged_piece").assertExists()
+        size = 360.dp
+        waitForIdle()
+        onNodeWithTag("dragged_piece").assertDoesNotExist()
+    }
+
+    @Test
     fun promotionAsksForThePiece() = runComposeUiTest {
         val moves = mutableListOf<Move>()
         setContent {

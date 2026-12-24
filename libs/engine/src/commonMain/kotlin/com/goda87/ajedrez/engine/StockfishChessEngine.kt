@@ -76,13 +76,27 @@ public class StockfishChessEngine(
         // sent before `go` is ignored, and the engine would think for the whole limit holding the mutex).
         val abandoned = Job()
         val running = scope.async {
-            for ((name, value) in wanted) {
-                if (options[name] != value) {
-                    backend.setOption(name, value)
-                    options = options + (name to value)
+            try {
+                for ((name, value) in wanted) {
+                    if (options[name] != value) {
+                        backend.setOption(name, value)
+                        options = options + (name to value)
+                    }
                 }
+                if (abandoned.isCompleted) {
+                    UciSearchResult(UciParser.NO_MOVE, emptyList())
+                } else {
+                    backend.search(position, go)
+                }
+            } catch (
+                @Suppress("TooGenericExceptionCaught") e: Throwable,
+            ) {
+                // The backend may have restarted (a crashed Web Worker): its options are the defaults again, so a
+                // weakened bot must not silently play at full strength. Send them all next time. Here, not around
+                // `await`: when the caller gave up, it only joins, and a join does not rethrow.
+                options = emptyMap()
+                throw e
             }
-            if (abandoned.isCompleted) UciSearchResult(UciParser.NO_MOVE, emptyList()) else backend.search(position, go)
         }
         try {
             running.await()
@@ -91,13 +105,6 @@ public class StockfishChessEngine(
             abandoned.complete()
             backend.stop()
             withContext(NonCancellable) { running.join() }
-            throw e
-        } catch (
-            @Suppress("TooGenericExceptionCaught") e: Exception,
-        ) {
-            // The backend may have restarted (a crashed Web Worker): its options are the defaults again, so a weakened
-            // bot must not silently play at full strength. Send them all next time.
-            options = emptyMap()
             throw e
         }
     }
