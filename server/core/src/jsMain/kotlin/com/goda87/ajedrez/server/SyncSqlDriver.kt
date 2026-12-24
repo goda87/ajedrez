@@ -37,13 +37,27 @@ public interface SqlBackend {
     public fun rollback() {
         // Nothing by default: the host's transaction rolls back.
     }
+
+    /**
+     * Runs [block] all or nothing: a Durable Object's backend wraps it in `transactionSync`, which nests and rolls
+     * back when [block] throws. A backend with real transactions leaves it as is.
+     */
+    public fun <T> atomically(block: () -> T): T = block()
+}
+
+/** Each database's backend, for [atomically]. A WeakMap: a database a test drops takes its entry with it. */
+private val backends: dynamic = js("new WeakMap()")
+
+internal actual fun <T> ServerDatabase.atomically(block: () -> T): T {
+    val backend = backends.get(this).unsafeCast<SqlBackend?>() ?: return block()
+    return backend.atomically(block)
 }
 
 /**
  * SQLDelight over a [SqlBackend], synchronous like the JVM's JDBC driver, so the services run unchanged. Nested
  * transactions join the outer one, as in the JDBC driver.
  */
-public class SyncSqlDriver(private val backend: SqlBackend) : SqlDriver {
+public class SyncSqlDriver(internal val backend: SqlBackend) : SqlDriver {
     private var transaction: Tx? = null
 
     override fun <R> executeQuery(
@@ -85,10 +99,15 @@ public class SyncSqlDriver(private val backend: SqlBackend) : SqlDriver {
 
     private inner class Tx(override val enclosingTransaction: Transacter.Transaction?) : Transacter.Transaction() {
         override fun endTransaction(successful: Boolean): QueryResult<Unit> {
-            if (enclosingTransaction == null) {
-                if (successful) backend.commit() else backend.rollback()
+            try {
+                if (enclosingTransaction == null) {
+                    if (successful) backend.commit() else backend.rollback()
+                }
+            } finally {
+                // Even when COMMIT or ROLLBACK fails: left pointing here, every later transaction would think it
+                // is nested and never begin or commit again.
+                transaction = enclosingTransaction as Tx?
             }
-            transaction = enclosingTransaction as Tx?
             return QueryResult.Unit
         }
     }
@@ -162,5 +181,5 @@ public fun SyncSqlDriver.migrateServerDatabase(): ServerDatabase {
             execute(null, "UPDATE ajedrez_schema SET version = ?", 1) { bindLong(0, target) }
         }
     }
-    return ServerDatabase(this)
+    return ServerDatabase(this).also { backends.set(it, backend) }
 }

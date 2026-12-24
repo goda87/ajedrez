@@ -11,6 +11,11 @@ import com.goda87.ajedrez.server.db.ServerDatabase
  */
 public object SqlDump {
     private const val HEADER = "-- Ajedrez backup"
+    private const val VERSION_PREFIX = "PRAGMA user_version = "
+
+    /** Leaves out SQLite's, the platform's (`_cf_*`, `__*`) and the host's own (`ajedrez_*`) objects. */
+    private const val OWN_NAMES = "name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' " +
+        "AND name NOT LIKE 'ajedrez\\_%' ESCAPE '\\' AND name NOT LIKE '\\_\\_%' ESCAPE '\\'"
 
     public fun dump(backend: SqlBackend): String {
         val lines = mutableListOf(HEADER, "PRAGMA foreign_keys = OFF;", "BEGIN;")
@@ -25,14 +30,16 @@ public object SqlDump {
                     "INSERT INTO ${quoteName(name)} ($list) VALUES (${row.joinToString(", ", transform = ::literal)});"
             }
         }
-        // Indexes (unique ones are constraints too), triggers and views, once the rows are in.
+        // Indexes (unique ones are constraints too) and triggers of those tables, once the rows are in. A view's
+        // `tbl_name` is its own name, not the tables it reads, so views are picked by name like the tables.
+        val tableList = tables(backend).joinToString(", ") { "'" + it.first.replace("'", "''") + "'" }
         backend.query(
-            "SELECT sql FROM sqlite_master WHERE type IN ('index', 'trigger', 'view') AND sql IS NOT NULL " +
-                "AND tbl_name IN (${tables(backend).joinToString(", ") { "'" + it.first.replace("'", "''") + "'" }}) " +
-                "ORDER BY rowid",
+            "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND (" +
+                "(type IN ('index', 'trigger') AND tbl_name IN ($tableList)) OR (type = 'view' AND $OWN_NAMES)" +
+                ") ORDER BY rowid",
             emptyArray(),
         ).forEach { lines += "${it[0]};" }
-        lines += "PRAGMA user_version = ${ServerDatabase.Schema.version};"
+        lines += "$VERSION_PREFIX${ServerDatabase.Schema.version};"
         lines += "COMMIT;"
         return lines.joinToString("\n", postfix = "\n")
     }
@@ -44,6 +51,13 @@ public object SqlDump {
     public fun restore(backend: SqlBackend, dump: String) {
         val lines = dump.lines()
         require(lines.firstOrNull() == HEADER) { "Not an Ajedrez backup" }
+        // A dump of another schema version would load into the wrong columns, or leave a newer schema's data out.
+        val version = lines.firstOrNull {
+            it.startsWith(VERSION_PREFIX)
+        }?.removePrefix(VERSION_PREFIX)?.removeSuffix(";")
+        require(version?.toLongOrNull() == ServerDatabase.Schema.version) {
+            "The backup is of schema version $version, this server runs ${ServerDatabase.Schema.version}"
+        }
         val tables = tables(backend).map { it.first }
         val rows = tables.sumOf { table ->
             backend.query("SELECT count(*) FROM ${quoteName(table)}", emptyArray()).single()[0].unsafeCast<Number>()
@@ -55,15 +69,13 @@ public object SqlDump {
 
     /** The schema's tables in creation order, which is the order their foreign keys allow inserting in. */
     private fun tables(backend: SqlBackend): List<Pair<String, String>> = backend.query(
-        "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' " +
-            "AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT LIKE 'ajedrez\\_%' ESCAPE '\\' " +
-            "AND name NOT LIKE '\\_\\_%' ESCAPE '\\' ORDER BY rowid",
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND $OWN_NAMES ORDER BY rowid",
         emptyArray(),
     ).map { it[0].toString() to it[1].toString() }
 
     private fun quoteName(name: String) = "\"" + name.replace("\"", "\"\"") + "\""
 
-    /** A value as an SQL literal on one line: a newline inside text becomes `char(10)`. */
+    /** A value as an SQL literal on one line: a newline inside text becomes `char(10)`, a NUL `char(0)`. */
     private fun literal(value: Any?): String = when {
         value == null -> {
             "NULL"
@@ -75,7 +87,8 @@ public object SqlDump {
 
         jsTypeOf(value) == "string" -> {
             val text = value.unsafeCast<String>()
-            "'" + text.replace("'", "''").replace("\r", "' || char(13) || '").replace("\n", "' || char(10) || '") + "'"
+            "'" + text.replace("'", "''").replace("\r", "' || char(13) || '").replace("\n", "' || char(10) || '")
+                .replace("\u0000", "' || char(0) || '") + "'"
         }
 
         else -> {

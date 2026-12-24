@@ -90,10 +90,12 @@ El código de invitación solo se muestra al crearlo. No lo pegues en el reposit
 ## 4. Copias y restauración
 
 - La alarma del objeto deja **una copia al día** en R2 (`backups/AAAA-MM-DD.sql`, SQL de texto) y la regla del
-  bucket la borra a los 7 días.
+  bucket la borra a los 7 días. El día solo cuenta como copiado cuando R2 confirma la subida: si falla, se reintenta
+  a los 5 minutos.
 - Copia inmediata: `scripts/worker-admin.sh backup`.
 - **Restaurar en Cloudflare** solo sirve sobre un objeto **nuevo y vacío**: el código lo rechaza si hay datos, para
-  no mezclar dos historias. Para tener uno vacío, cambia el nombre del objeto en `worker/index.js`
+  no mezclar dos historias (responde 409 con el motivo), y también si la copia es de otra versión del esquema. Para
+  tener uno vacío, cambia el nombre del objeto en `worker/index.js`
   (`idFromName("main")` → `"main-2"`), despliega y luego:
   ```bash
   scripts/worker-admin.sh restore backups/2026-12-13.sql

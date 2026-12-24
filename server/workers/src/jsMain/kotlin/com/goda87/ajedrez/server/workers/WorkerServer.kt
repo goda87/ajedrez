@@ -32,9 +32,10 @@ import kotlin.time.Duration.Companion.minutes
  * single Ktor process. Each request runs in `ctx.storage.transactionSync` (a Durable Object forbids `BEGIN`).
  */
 @JsExport
+@Suppress("TooManyFunctions") // Every entry point index.js calls: one per runtime event, request kind and backup step.
 public class WorkerServer(private val ctx: dynamic, env: dynamic) {
     private val sql: dynamic = ctx.storage.sql
-    private val backend = DurableObjectBackend(sql)
+    private val backend = DurableObjectBackend(sql, ctx.storage)
 
     /** The real clock; tests set theirs before [start]. */
     internal var clock: Clock = Clock.System
@@ -57,12 +58,13 @@ public class WorkerServer(private val ctx: dynamic, env: dynamic) {
                 "CREATE TABLE IF NOT EXISTS ajedrez_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)",
                 emptyArray(),
             )
+            database = SyncSqlDriver(backend).migrateServerDatabase()
+            // After the schema, whose profiles it points at: erasing a profile takes its row with it.
             backend.execute(
-                "CREATE TABLE IF NOT EXISTS ajedrez_presence (profile_id TEXT PRIMARY KEY NOT NULL, " +
-                    "left_at INTEGER NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS ajedrez_presence (profile_id TEXT PRIMARY KEY NOT NULL " +
+                    "REFERENCES profile(id) ON DELETE CASCADE, left_at INTEGER NOT NULL)",
                 emptyArray(),
             )
-            database = SyncSqlDriver(backend).migrateServerDatabase()
             presence.load()
             // The first backup comes a day after the object first started, not at once.
             if (meta(BACKUP_KEY) == null) setMeta(BACKUP_KEY, clock.now().toEpochMilliseconds().toString())
@@ -87,19 +89,23 @@ public class WorkerServer(private val ctx: dynamic, env: dynamic) {
      * objects); the answer is `{ status, body, headers }`.
      */
     public fun handle(request: dynamic): dynamic {
-        val response = router.handle(
-            ApiRequest(
-                method = request.method.unsafeCast<String>(),
-                path = request.path.unsafeCast<String>(),
-                query = entries(request.query),
-                headers = entries(request.headers),
-                body = request.body.unsafeCast<String?>(),
-                clientAddress = request.clientAddress.unsafeCast<String?>().orEmpty(),
-            ),
-        )
+        val apiRequest = apiRequest(request)
+        val response = router.handle(apiRequest)
         events.flush(::send)
+        // Revoking a device or erasing a profile or family ends its event stream now, not at the next alarm.
+        if (apiRequest.method == "DELETE" && response.status in SUCCESS) closeRevokedSockets()
         return response.toJs()
     }
+
+    /** An error `index.js` answers itself (a body over its limit), as the router answers its own. */
+    public fun refuse(request: dynamic, status: Int, code: String): dynamic =
+        router.refuse(apiRequest(request), status, code).toJs()
+
+    /**
+     * The backup routes of `index.js`: `null` to go ahead, or the refusal (rate limit, token) to send back. The same
+     * checks as `POST /v1/admin/command`.
+     */
+    public fun admitAdmin(request: dynamic): dynamic = router.admitAdmin(apiRequest(request))?.toJs()
 
     /**
      * `WS /v1/events?ticket=…`: the session the ticket stands for, as `{ tags, attachment }` for
@@ -127,7 +133,9 @@ public class WorkerServer(private val ctx: dynamic, env: dynamic) {
 
     /**
      * The alarm: settles live games that fell due, closes the streams of revoked sessions and, once a day, returns
-     * the backup for `index.js` to put in R2 (`null` when none is due).
+     * the backup for `index.js` to put in R2 (`null` when none is due). The day counts as backed up only once
+     * `index.js` reports the copy stored ([backupStored]); a failed one is retried a few minutes later
+     * ([backupFailed]).
      */
     public fun alarm(): String? {
         try {
@@ -141,46 +149,84 @@ public class WorkerServer(private val ctx: dynamic, env: dynamic) {
         events.flush(::send)
         closeRevokedSockets()
         val now = clock.now().toEpochMilliseconds()
-        val lastBackup = meta(BACKUP_KEY)?.toLongOrNull() ?: 0L
-        if (now - lastBackup < BACKUP_EVERY.inWholeMilliseconds) return null
-        return inTransaction {
-            setMeta(BACKUP_KEY, now.toString())
-            SqlDump.dump(backend)
+        inTransaction { setMeta(SESSION_CHECK_KEY, now.toString()) }
+        if (now < backupDue()) return null
+        return inTransaction { SqlDump.dump(backend) }
+    }
+
+    /** The copy [alarm] returned is in R2: the next one is due in a day. */
+    public fun backupStored() {
+        inTransaction {
+            setMeta(BACKUP_KEY, clock.now().toEpochMilliseconds().toString())
+            backend.execute("DELETE FROM ajedrez_meta WHERE key = ?", arrayOf(BACKUP_RETRY_KEY))
         }
+    }
+
+    /** Storing it failed: try again in a few minutes, not at once in a loop. */
+    public fun backupFailed() {
+        inTransaction { setMeta(BACKUP_RETRY_KEY, clock.now().toEpochMilliseconds().toString()) }
+    }
+
+    private fun backupDue(): Long {
+        val daily = (meta(BACKUP_KEY)?.toLongOrNull() ?: 0L) + BACKUP_EVERY.inWholeMilliseconds
+        val retry = meta(BACKUP_RETRY_KEY)?.toLongOrNull()?.plus(BACKUP_RETRY.inWholeMilliseconds) ?: 0L
+        return maxOf(daily, retry)
     }
 
     /** When the alarm should next ring (epoch ms), or `null` when nothing is waiting. */
     public fun nextAlarm(): Double? {
         val now = clock.now().toEpochMilliseconds()
         val sockets = ctx.getWebSockets().unsafeCast<Array<dynamic>>().isNotEmpty()
-        val lastBackup = meta(BACKUP_KEY)?.toLongOrNull() ?: now
+        // From the last check, not from now: each request asks again, and `now + 1 minute` would keep moving the
+        // check away for as long as requests keep coming.
+        val sessionCheck = if (sockets) {
+            val last = meta(SESSION_CHECK_KEY)?.toLongOrNull()
+                ?: now.also { inTransaction { setMeta(SESSION_CHECK_KEY, it.toString()) } }
+            last + SESSION_CHECK.inWholeMilliseconds
+        } else {
+            null
+        }
         val candidates = listOfNotNull(
             services.games.nextLiveDue()?.plus(ALARM_SLACK_MS),
-            (now + SESSION_CHECK.inWholeMilliseconds).takeIf { sockets },
-            lastBackup + BACKUP_EVERY.inWholeMilliseconds,
+            sessionCheck,
+            backupDue(),
         )
         return candidates.minOrNull()?.coerceAtLeast(now + ALARM_SLACK_MS)?.toDouble()
     }
 
-    /** Whether a request's `Authorization` header carries `ADMIN_TOKEN`: the backup routes of `index.js` ask. */
-    public fun isAdmin(authorization: String?): Boolean = config.isAdmin(authorization)
-
     /** A backup now, outside the daily alarm (`POST /v1/admin/backup`). */
     public fun backupNow(): String = inTransaction { SqlDump.dump(backend) }
 
-    /** `admin restore`: loads a backup into this object, which must be new (no data yet). */
-    public fun restore(dump: String) {
+    /**
+     * `admin restore`: loads a backup into this object, which must be new (no data yet). `null` when done, or why it
+     * was refused (not a backup, another schema version, data already here).
+     */
+    public fun restore(dump: String): String? = try {
         inTransaction { SqlDump.restore(backend, dump) }
+        null
+    } catch (refused: IllegalArgumentException) {
+        refused.message ?: "refused"
     }
 
     /** The backup key in R2 for today: one file a day, `backups/2026-12-13.sql`. */
     public fun backupKey(): String = "backups/${clock.now().toString().take(DATE_LENGTH)}.sql"
 
     private fun closeRevokedSockets() {
+        val now = clock.now().toEpochMilliseconds()
         ctx.getWebSockets().unsafeCast<Array<dynamic>>().forEach { socket ->
-            val sessionId = socket.deserializeAttachment()?.sessionId.unsafeCast<String?>()
+            val attachment = socket.deserializeAttachment()
+            val sessionId = attachment?.sessionId.unsafeCast<String?>()
             if (sessionId == null || !services.tokens.isActive(sessionId)) {
-                socket.close(POLICY_VIOLATION, ErrorCodes.UNAUTHORIZED)
+                // One broken socket must not stop the others closing, nor the alarm's backup.
+                try {
+                    socket.close(POLICY_VIOLATION, ErrorCodes.UNAUTHORIZED)
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") _: Throwable,
+                ) {
+                }
+                // Away from now on, with the usual grace: the runtime sends no close event for a socket we closed.
+                val profileId = attachment?.profileId.unsafeCast<String?>()
+                if (profileId != null) inTransaction { presence.disconnected(profileId, now) }
             }
         }
     }
@@ -199,6 +245,15 @@ public class WorkerServer(private val ctx: dynamic, env: dynamic) {
     }
 
     private fun <T> inTransaction(block: () -> T): T = ctx.storage.transactionSync(block).unsafeCast<T>()
+
+    private fun apiRequest(request: dynamic) = ApiRequest(
+        method = request.method.unsafeCast<String>(),
+        path = request.path.unsafeCast<String>(),
+        query = entries(request.query),
+        headers = entries(request.headers),
+        body = request.body.unsafeCast<String?>(),
+        clientAddress = request.clientAddress.unsafeCast<String?>().orEmpty(),
+    )
 
     private fun meta(key: String): String? =
         backend.query("SELECT value FROM ajedrez_meta WHERE key = ?", arrayOf(key)).firstOrNull()?.get(0)?.toString()
@@ -237,10 +292,11 @@ public class WorkerServer(private val ctx: dynamic, env: dynamic) {
 
         fun disconnected(profileId: String, now: Long) {
             if (open(profileId) > 0) return
+            // Only for a profile that still exists: an erased one's stream closes after its row is gone.
             backend.execute(
-                "INSERT INTO ajedrez_presence (profile_id, left_at) VALUES (?, ?) " +
+                "INSERT INTO ajedrez_presence (profile_id, left_at) SELECT id, ? FROM profile WHERE id = ? " +
                     "ON CONFLICT (profile_id) DO UPDATE SET left_at = excluded.left_at",
-                arrayOf(profileId, now.toDouble()),
+                arrayOf(now.toDouble(), profileId),
             )
         }
 
@@ -257,7 +313,11 @@ public class WorkerServer(private val ctx: dynamic, env: dynamic) {
 
     private companion object {
         const val BACKUP_KEY = "last_backup"
+        const val BACKUP_RETRY_KEY = "backup_failed_at"
+        const val SESSION_CHECK_KEY = "last_session_check"
         val BACKUP_EVERY = 1.days
+        val BACKUP_RETRY = 5.minutes
+        val SUCCESS = 200..299
         val SESSION_CHECK = 1.minutes
         const val ALARM_SLACK_MS = 50L
         const val POLICY_VIOLATION = 1008
@@ -287,7 +347,10 @@ private class BufferedEvents : EventSink {
  * `ctx.storage.sql`. `rowsWritten` counts index rows too, so the rows a statement changed come from `changes()`;
  * transactions are the host's (`transactionSync`), never `BEGIN`.
  */
-private class DurableObjectBackend(private val sql: dynamic) : SqlBackend {
+private class DurableObjectBackend(private val sql: dynamic, private val storage: dynamic) : SqlBackend {
+    // Nested inside the request's own `transactionSync`: a service's failed transaction undoes only its writes.
+    override fun <T> atomically(block: () -> T): T = storage.transactionSync(block).unsafeCast<T>()
+
     override fun query(sql: String, args: Array<Any?>): Array<Array<Any?>> =
         exec(sql, args).raw().toArray().unsafeCast<Array<Array<Any?>>>()
 

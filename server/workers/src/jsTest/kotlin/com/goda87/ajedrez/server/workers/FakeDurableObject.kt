@@ -16,6 +16,9 @@ internal class FakeSocket(val tags: List<String>, attachment: dynamic) {
     val sent = mutableListOf<String>()
     var closedWith: Int? = null
 
+    /** A socket the runtime fails to close (already gone at the other end). */
+    var failOnClose = false
+
     @JsName("readyState")
     var readyState: Int = 1
 
@@ -29,6 +32,7 @@ internal class FakeSocket(val tags: List<String>, attachment: dynamic) {
         code: Int,
         @Suppress("UNUSED_PARAMETER") reason: String,
     ) {
+        if (failOnClose) error("socket already gone")
         closedWith = code
         readyState = CLOSED
     }
@@ -82,6 +86,14 @@ internal class FakeDurableObject {
             all.filter { tag == null || tag in it.tags }.toTypedArray()
         }
     }
+
+    /** Runs [query] straight on the database, as a test's back door. */
+    fun sql(query: String, vararg args: Any?) {
+        exec(db, query, arrayOf(*args))
+    }
+
+    fun count(table: String): Int =
+        exec(db, "SELECT count(*) AS n FROM $table", emptyArray()).one().n.unsafeCast<Int>()
 
     /** What `ctx.acceptWebSocket` keeps: the socket `index.js` would accept for an accepted ticket. */
     fun accept(accepted: dynamic): FakeSocket {

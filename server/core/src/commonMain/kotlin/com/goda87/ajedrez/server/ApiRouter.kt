@@ -121,22 +121,52 @@ public class ApiRouter(
     private val log: (String) -> Unit = {},
     /**
      * Runs each route's work. A Durable Object wraps it in `transactionSync`, since it cannot `BEGIN`: an unexpected
-     * failure rolls the whole request back. A refusal ([ApiProblem]) is an answer, and commits what was done before
-     * it, as each service's own transaction does on Ktor (a flag that fell before the move came, a 409).
+     * failure rolls the whole request back. A refusal ([ApiProblem]) is an answer: what a service's transaction wrote
+     * before it is undone by that transaction ([writeTransaction], nested), what earlier ones committed stays, as on
+     * Ktor (a flag that fell before the move came, then a 409).
      */
     private val transaction: (() -> ApiResponse) -> ApiResponse = { it() },
 ) {
     private val limiter = RateLimiter(config.limits) { services.clock.now().toEpochMilliseconds() }
     private val routes = buildRoutes()
 
-    public fun handle(request: ApiRequest): ApiResponse {
+    public fun handle(request: ApiRequest): ApiResponse = respond(request) { answer(request) }
+
+    /**
+     * An error the host answers itself, before the router could (a body over its limit): with the CORS headers and
+     * the log line of every other answer.
+     */
+    public fun refuse(request: ApiRequest, status: Int, code: String): ApiResponse =
+        respond(request) { error(status, code) }
+
+    /**
+     * For the host's own admin routes, which the router cannot answer because they wait on storage (R2 backups):
+     * the same rate limits and token check as `POST /v1/admin/command`. `null` lets the host go ahead; otherwise the
+     * refusal to send back, already logged.
+     */
+    public fun admitAdmin(request: ApiRequest): ApiResponse? {
+        var admitted = false
+        val response = respond(request) {
+            try {
+                limit(request, codes = true)
+                checkAdmin(request)
+                admitted = true
+                ApiResponse(Status.OK)
+            } catch (problem: ApiProblem) {
+                error(problem.status, problem.code)
+            }
+        }
+        return response.takeUnless { admitted }
+    }
+
+    private fun respond(request: ApiRequest, answer: () -> ApiResponse): ApiResponse {
         val started = TimeSource.Monotonic.markNow()
         val origin = request.header("Origin")
         val cors = cors(origin)
         val response = when {
             origin != null && cors == null -> ApiResponse(Status.FORBIDDEN)
             request.method == "OPTIONS" && origin != null -> preflight(request, cors.orEmpty())
-            else -> answer(request).withHeaders(cors.orEmpty())
+            else -> answer().withHeaders(cors.orEmpty())
         }
         if (request.path != HEALTH) {
             val ms = started.elapsedNow().inWholeMilliseconds
@@ -145,9 +175,22 @@ public class ApiRouter(
         return response
     }
 
-    private fun answer(request: ApiRequest): ApiResponse = try {
-        val (route, params) = match(request)
+    /** Before matching: probing paths that do not exist counts too. */
+    private fun limit(request: ApiRequest, codes: Boolean) {
         if (!limiter.allow("all", request.clientAddress, config.limits.perMinute)) throw ApiProblem.tooManyRequests()
+        if (codes && !limiter.allow("codes", request.clientAddress, config.limits.codesPerMinute)) {
+            throw ApiProblem.tooManyRequests()
+        }
+    }
+
+    private fun checkAdmin(request: ApiRequest) {
+        config.adminToken?.takeIf { it.length >= ApiConfig.MIN_ADMIN_TOKEN } ?: throw ApiProblem.notFound()
+        if (!config.isAdmin(request.header("Authorization"))) throw ApiProblem.unauthorized()
+    }
+
+    private fun answer(request: ApiRequest): ApiResponse = try {
+        limit(request, codes = false)
+        val (route, params) = match(request)
         if (route.codes && !limiter.allow("codes", request.clientAddress, config.limits.codesPerMinute)) {
             throw ApiProblem.tooManyRequests()
         }
@@ -161,20 +204,24 @@ public class ApiRouter(
     } catch (problem: ApiProblem) {
         error(problem.status, problem.code)
     } catch (
-        @Suppress("TooGenericExceptionCaught") failure: Exception,
+        // Throwable, as Ktor's handler: on Kotlin/JS a native JavaScript error (SQLite's, a TypeError) is no
+        // Kotlin Exception, and would escape without the JSON answer, the CORS headers and the redacted log line.
+        @Suppress("TooGenericExceptionCaught") failure: Throwable,
     ) {
-        // The path only: a query string may carry a secret (a WebSocket ticket).
-        log("Unhandled error on ${request.method} ${redactPath(request.path)}: ${failure::class.simpleName}")
+        // The path only: a query string may carry a secret (a WebSocket ticket). The type, never the message.
+        log("Unhandled error on ${request.method} ${redactPath(request.path)}: ${failure::class.simpleName ?: "Error"}")
         error(Status.INTERNAL, ErrorCodes.INTERNAL)
     }
 
     private fun match(request: ApiRequest): Pair<Route, Map<String, String>> {
-        val segments = request.path.trim('/').split('/').filter(String::isNotEmpty).map(::percentDecode)
+        // Every segment counts, empty ones too, as in Ktor: `/v1/invites//X/redeem` and `/v1/me/` match nothing.
+        val segments = request.path.removePrefix("/").split('/').map(::percentDecode)
         for (route in routes) {
             if (route.method != request.method || route.segments.size != segments.size) continue
             val params = mutableMapOf<String, String>()
             val matches = route.segments.zip(segments).all { (pattern, actual) ->
                 if (pattern.startsWith("{")) {
+                    if (actual.isEmpty()) return@all false
                     params[pattern.trim('{', '}')] = actual
                     true
                 } else {
@@ -373,8 +420,7 @@ public class ApiRouter(
 
     /** The [AdminCli] for a host without a shell, behind a long secret token compared in constant time. */
     private fun Call.admin(): ApiResponse {
-        config.adminToken?.takeIf { it.length >= ApiConfig.MIN_ADMIN_TOKEN } ?: throw ApiProblem.notFound()
-        if (!config.isAdmin(request.header("Authorization"))) throw ApiProblem.unauthorized()
+        checkAdmin(request)
         val command = receive<AdminCommand>()
         val output = mutableListOf<String>()
         val exitCode = AdminCli(services.database, services.clock, output::add).run(command.args)
@@ -494,15 +540,18 @@ internal fun percentDecode(segment: String): String {
     val bytes = mutableListOf<Byte>()
     var i = 0
     while (i < segment.length) {
-        val char = segment[i]
-        if (char == '%') {
+        if (segment[i] == '%') {
             ensure(i + ESCAPE <= segment.length) { ApiProblem.badRequest() }
-            val byte = segment.substring(i + 1, i + ESCAPE).toIntOrNull(HEX) ?: throw ApiProblem.badRequest()
-            bytes += byte.toByte()
+            val hex = segment.substring(i + 1, i + ESCAPE)
+            // Two hex digits exactly: toInt alone would take `%+A` or `%-1`.
+            ensure(hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) { ApiProblem.badRequest() }
+            bytes += hex.toInt(HEX).toByte()
             i += ESCAPE
         } else {
-            bytes += char.toString().encodeToByteArray().toList()
-            i++
+            // The run up to the next escape in one go, so a character outside the BMP (a surrogate pair) stays whole.
+            val end = segment.indexOf('%', i).takeIf { it >= 0 } ?: segment.length
+            bytes += segment.substring(i, end).encodeToByteArray().toList()
+            i = end
         }
     }
     return bytes.toByteArray().decodeToString()
@@ -523,7 +572,12 @@ internal class RateLimiter(private val limits: RateLimits, private val now: () -
     fun allow(bucket: String, address: String, limit: Int): Boolean {
         val time = now()
         val period = limits.period.inWholeMilliseconds
-        if (windows.size > MAX_TRACKED) windows.entries.removeAll { time - it.value.start >= period }
+        if (windows.size > MAX_TRACKED) {
+            windows.entries.removeAll { time - it.value.start >= period }
+            // Still too many live windows (that many addresses in one period): forget them all rather than grow
+            // without bound. As after a restart, it only lets a little more through.
+            if (windows.size > MAX_TRACKED) windows.clear()
+        }
         val key = "$bucket|$address"
         val window = windows[key]?.takeIf { time - it.start < period } ?: Window(time).also { windows[key] = it }
         if (window.used >= limit) return false
